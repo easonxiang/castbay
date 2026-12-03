@@ -1429,14 +1429,46 @@ fun MirroringVideo(
         AndroidView(
             factory = { context ->
                 SurfaceView(context).apply {
+                    val videoView = this
+                    addOnLayoutChangeListener { view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom ->
+                        if (left != oldLeft || top != oldTop || right != oldRight || bottom != oldBottom) {
+                            val frame = holder.surfaceFrame
+                            Log.i(
+                                "MirroringVideo",
+                                "SurfaceView bounds ${left},${top}-${right},${bottom}; " +
+                                    "surfaceFrame ${frame.width()}x${frame.height()} at ${frame.left},${frame.top}"
+                            )
+                        }
+                    }
                     holder.addCallback(object : SurfaceHolder.Callback {
                         override fun surfaceCreated(holder: SurfaceHolder) {
+                            val frame = holder.surfaceFrame
+                            Log.i(
+                                "MirroringVideo",
+                                "Surface created valid=${holder.surface.isValid}; " +
+                                    "surfaceFrame ${frame.width()}x${frame.height()} at ${frame.left},${frame.top}; " +
+                                    "view=${videoView.width}x${videoView.height}"
+                            )
                             viewModel.setVideoSurface(holder.surface)
                         }
 
-                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) = Unit
+                        override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                            val frame = holder.surfaceFrame
+                            Log.i(
+                                "MirroringVideo",
+                                "Surface changed ${width}x${height} format=$format; " +
+                                    "surfaceFrame ${frame.width()}x${frame.height()} at ${frame.left},${frame.top}; " +
+                                    "view=${videoView.width}x${videoView.height}"
+                            )
+                        }
 
                         override fun surfaceDestroyed(holder: SurfaceHolder) {
+                            val frame = holder.surfaceFrame
+                            Log.i(
+                                "MirroringVideo",
+                                "Surface destroyed; surfaceFrame ${frame.width()}x${frame.height()} at ${frame.left},${frame.top}; " +
+                                    "view=${videoView.width}x${videoView.height}"
+                            )
                             viewModel.setVideoSurface(null)
                         }
                     })

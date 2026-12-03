@@ -33,7 +33,9 @@ android {
         // Changed only for a release. versionName follows semantic versioning: the middle
         // number for new features (1.1.0), the last for fixes only (1.1.1), the first for big
         // changes. versionCode goes up by one with each release.
-        versionCode = 135
+        // 136 is reserved for the privately shared Issue 432 diagnostic APK; keep the next
+        // official build above it so that testers can upgrade without reinstalling.
+        versionCode = 137
         versionName = "1.11.0"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Only the ABIs the AirPlay library (airplay/) is built for: other libraries also ship x86
