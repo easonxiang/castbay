@@ -116,7 +116,7 @@ internal class MiPlayWfdSession(
 
         writeRequest(output, "PLAY $wfdUri/streamid=0", 3, "Session: $session\r\n")
         val play = readRtsp(input)
-        require(play.status == 200 && play.cseq == 3) { "Phone rejected WFD PLAY" }
+        require(play.status == 200 && play.cseq == 3) { "Phone rejected WFD PLAY (status=${play.status}, cseq=${play.cseq})" }
 
         val offset = readRtsp(input)
         require(offset.method == "TIME_OFFSET" && offset.cseq == 5) { "Expected TIME_OFFSET CSeq 5" }

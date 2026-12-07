@@ -9,7 +9,7 @@ import com.weenas.castbay.util.Log
 import java.nio.ByteBuffer
 import java.util.ArrayDeque
 
-/** AAC-LC/ADTS decoder. PCM is handed to CastBay's shared MusicPlayer/AudioTrack path. */
+/** AAC-LC decoder. Input is raw AAC with AudioSpecificConfig; output uses CastBay's shared path. */
 internal class MiPlayAacDecoder(private val onPcm: (ByteArray, Int) -> Unit) {
     private val thread = HandlerThread("CastBay-MiPlay-AAC").apply { start() }
     private val handler = Handler(thread.looper)
@@ -53,7 +53,8 @@ internal class MiPlayAacDecoder(private val onPcm: (ByteArray, Int) -> Unit) {
         return try {
             val format = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, SAMPLE_RATE, CHANNELS).apply {
                 setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-                setInteger(MediaFormat.KEY_IS_ADTS, 1)
+                setInteger(MediaFormat.KEY_IS_ADTS, 0)
+                setByteBuffer("csd-0", ByteBuffer.wrap(AAC_LC_48K_STEREO_CONFIG))
             }
             decoder.setCallback(Callback(decoder), handler)
             decoder.configure(format, null, null, 0)
@@ -175,5 +176,7 @@ internal class MiPlayAacDecoder(private val onPcm: (ByteArray, Int) -> Unit) {
         const val SAMPLE_RATE = 48000
         const val CHANNELS = 2
         const val MAX_PENDING = 128
+        // AAC-LC, 48 kHz (sampling_frequency_index=3), stereo (channel_config=2).
+        val AAC_LC_48K_STEREO_CONFIG = byteArrayOf(0x11, 0x90.toByte())
     }
 }

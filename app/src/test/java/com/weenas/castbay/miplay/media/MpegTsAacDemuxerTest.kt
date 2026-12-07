@@ -5,16 +5,17 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MpegTsAacDemuxerTest {
-    @Test fun extractsAdtsAacFromPatPmtAndPes() {
+    @Test fun extractsRawAacFromPatPmtAndPes() {
         val frames = mutableListOf<ByteArray>()
         val demuxer = MpegTsAacDemuxer(frames::add)
         demuxer.consume(tsPacket(pid = 0, start = true, payload = byteArrayOf(0) + pat()))
         demuxer.consume(tsPacket(pid = 0x100, start = true, payload = byteArrayOf(0) + pmt()))
-        val frame = byteArrayOf(0xff.toByte(), 0xf1.toByte(), 0x50, 0x80.toByte(), 0x01, 0x40, 0x00, 1, 2, 3)
+        val payload = byteArrayOf(1, 2, 3)
+        val frame = byteArrayOf(0xff.toByte(), 0xf1.toByte(), 0x50, 0x80.toByte(), 0x01, 0x40, 0x00) + payload
         demuxer.consume(tsPacket(pid = 0x101, start = true, payload = pes(frame)))
         demuxer.consume(tsPacket(pid = 0x101, start = true, payload = pes(byteArrayOf())))
         assertEquals(1, frames.size)
-        assertArrayEquals(frame, frames.single())
+        assertArrayEquals(payload, frames.single())
     }
 
     private fun pat() = byteArrayOf(
@@ -29,7 +30,7 @@ class MpegTsAacDemuxerTest {
     )
 
     private fun pes(payload: ByteArray) = byteArrayOf(
-        0, 0, 1, 0xc0.toByte(), 0, 0, 0x80.toByte(), 0, 0
+        0, 0, 1, 0xc0.toByte(), ((payload.size + 3) ushr 8).toByte(), (payload.size + 3).toByte(), 0x80.toByte(), 0, 0
     ) + payload
 
     private fun tsPacket(pid: Int, start: Boolean, payload: ByteArray): ByteArray =

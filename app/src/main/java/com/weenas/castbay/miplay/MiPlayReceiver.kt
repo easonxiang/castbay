@@ -398,7 +398,14 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
                 val pair = part.split('=', limit = 2)
                 pair[0] to pair.getOrElse(1) { "" }
             }
-            require(query["mirrorMode"] == "2") { "MiPlay offered an unsupported mirror mode" }
+            val mirrorMode = query["mirrorMode"]?.toIntOrNull()
+            require(mirrorMode != null && mirrorMode in 0..255) { "MiPlay OPEN omitted a valid mirror mode" }
+            // OPEN's mode is sender-selected metadata, not proof that a video
+            // stream is requested. This receiver remains audio-only: the WFD
+            // offer below advertises no video format and AAC audio only. Some
+            // Xiaomi phones send mode=1 for audio even though GetMirrorMode
+            // advertises the receiver's audio capability as mode=2.
+            Log.i(TAG, "MiPlay OPEN requested mirror mode=$mirrorMode; negotiating audio-only WFD")
             if (!claim(this, peerIp, phoneName)) error("MiPlay OPEN refused by CastBay access or occupied output slot")
             opened = true
             wfd?.close("reopened by the same phone")
