@@ -25,13 +25,18 @@ class NowPlayingSession(
     /** Main thread only. */
     private var session: MediaSession? = null
     private var lastCover: ByteArray? = null
+    private var trackNavigationAvailable = true
 
     private val callback = object : MediaSession.Callback() {
         override fun onPlay() = command("play", DacpClient.Command.PLAY)
         override fun onPause() = command("pause", DacpClient.Command.PAUSE)
         override fun onStop() = command("stop", DacpClient.Command.PAUSE)
-        override fun onSkipToNext() = command("next", DacpClient.Command.NEXT)
-        override fun onSkipToPrevious() = command("previous", DacpClient.Command.PREVIOUS)
+        override fun onSkipToNext() {
+            if (trackNavigationAvailable) command("next", DacpClient.Command.NEXT)
+        }
+        override fun onSkipToPrevious() {
+            if (trackNavigationAvailable) command("previous", DacpClient.Command.PREVIOUS)
+        }
 
         /** Media keys the system routed here (a steering wheel's, a remote's), for Diagnostics. */
         private fun command(name: String, command: DacpClient.Command) {
@@ -41,7 +46,7 @@ class NowPlayingSession(
     }
 
     /** Shows [nowPlaying], or releases the session when null. Callable from any thread. */
-    fun update(nowPlaying: NowPlaying?) {
+    fun update(nowPlaying: NowPlaying?, trackNavigationAvailable: Boolean = true) {
         main.post {
             if (nowPlaying == null) {
                 release()
@@ -51,8 +56,9 @@ class NowPlayingSession(
                 it.setCallback(callback, main)
                 session = it
             }
+            this.trackNavigationAvailable = trackNavigationAvailable
             active.setMetadata(metadata(nowPlaying))
-            active.setPlaybackState(playbackState(nowPlaying))
+            active.setPlaybackState(playbackState(nowPlaying, trackNavigationAvailable))
             active.isActive = true
         }
     }
@@ -96,12 +102,13 @@ class NowPlayingSession(
         return lastBitmap
     }
 
-    private fun playbackState(nowPlaying: NowPlaying): PlaybackState =
-        PlaybackState.Builder()
+    private fun playbackState(nowPlaying: NowPlaying, trackNavigationAvailable: Boolean): PlaybackState {
+        val actions = PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
+            PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP
+        return PlaybackState.Builder()
             .setActions(
-                PlaybackState.ACTION_PLAY or PlaybackState.ACTION_PAUSE or
-                    PlaybackState.ACTION_PLAY_PAUSE or PlaybackState.ACTION_STOP or
-                    PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                if (trackNavigationAvailable) actions or PlaybackState.ACTION_SKIP_TO_NEXT or PlaybackState.ACTION_SKIP_TO_PREVIOUS
+                else actions
             )
             .setState(
                 if (nowPlaying.playing) PlaybackState.STATE_PLAYING else PlaybackState.STATE_PAUSED,
@@ -110,6 +117,7 @@ class NowPlayingSession(
                 nowPlaying.positionAtMs
             )
             .build()
+    }
 
     private companion object {
         const val MAX_ART_SIZE = 512

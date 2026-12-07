@@ -4,8 +4,10 @@ import android.content.Context
 import com.weenas.castbay.miplay.auth.MiPlaySafety
 import com.weenas.castbay.miplay.control.MiPlayFrame
 import com.weenas.castbay.miplay.control.MiPlayFrameReader
+import com.weenas.castbay.miplay.control.MiPlayNotifications
 import com.weenas.castbay.miplay.discovery.MiPlayDiscovery
 import com.weenas.castbay.miplay.wfd.MiPlayWfdSession
+import com.weenas.castbay.service.DacpClient
 import com.weenas.castbay.util.Log
 import org.json.JSONObject
 import java.net.Inet4Address
@@ -31,7 +33,10 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         fun onPcm(pcm: ByteArray, sampleRate: Int)
         fun onPause()
         fun onResume()
+        /** Current sender state for MiPlay GET_STATE replies. */
+        fun isPlaying(): Boolean
         fun onMetadata(title: String?, artist: String?, album: String?)
+        fun onRemoteControlsReady()
         fun onVolume(percent: Int)
         fun currentVolume(): Int
         fun onEnded(peerIp: String, reason: String?)
@@ -90,6 +95,19 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         active.close(reason)
         return true
     }
+
+    /** Queue sender controls on the active control thread so encryption stays serialized. */
+    fun remoteControl(command: DacpClient.Command): Boolean {
+        val active = synchronized(leaseLock) { leaseOwner } ?: return false
+        val route = sessions.asSequence()
+            .filter { it.peerIp == active.peerIp && it.isReverseControlReady() }
+            .maxByOrNull { it.reverseControlReadyAtMs() }
+            ?: return false
+        return route.requestRemoteControl(command)
+    }
+
+    private fun hasReadyRemoteControlRoute(peerIp: String): Boolean =
+        sessions.any { it.peerIp == peerIp && it.isReverseControlReady() }
 
     private fun acceptLoop(server: ServerSocket) {
         while (this.server === server) {
@@ -150,6 +168,10 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         return true
     }
 
+    /** Xiaomi may send track changes on a second authenticated control socket from the same phone. */
+    private fun hasActiveLeaseForPeer(peerIp: String): Boolean =
+        synchronized(leaseLock) { leaseOwner?.let { it.peerIp == peerIp && !it.isClosed() } == true }
+
     private fun release(session: ControlSession, reason: String?) {
         val wasOwner = synchronized(leaseLock) {
             if (pendingOwner === session) pendingOwner = null
@@ -177,7 +199,11 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         private var authMessage: String? = null
         private var phoneAuthMessage: String? = null
         private var selectedHmacKey: ByteArray? = null
-        private var outgoingNotifySequence = 0
+        // HyperOS reserves 1..4 for the pre-auth channel; its secure route
+        // notifications begin at 5, with mediaInfoEx/GetMediaInfo at 8.
+        private var outgoingNotifySequence = 4
+        @Volatile private var reverseControlReady = false
+        @Volatile private var reverseControlReadyAtMs = 0L
         @Volatile private var lastActivityAt = android.os.SystemClock.elapsedRealtime()
         @Volatile private var wfd: MiPlayWfdSession? = null
 
@@ -314,6 +340,9 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
             }
             safetyPhase = SafetyPhase.SECURE
             Log.i(TAG, "MiPlay Safety mutual challenge verified; encrypted control enabled")
+            sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), MiPlayNotifications.scalar("mode", 2)))
+            sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), MiPlayNotifications.emptyMediaInfoEx()))
+            sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), MiPlayNotifications.scalar("state", 0)))
         }
 
         private fun decryptFirstSafety(payload: ByteArray): Pair<String, ByteArray>? {
@@ -345,6 +374,11 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         }
 
         private fun handleBusiness(frame: MiPlayFrame) {
+            Log.d(
+                TAG,
+                "MiPlay control frame command=0x${frame.command.toString(16)} " +
+                    "sequence=${frame.sequence} payloadBytes=${frame.payload.size} opened=$opened"
+            )
             when (frame.command) {
                 OPEN -> openWfd(frame)
                 CLOSE -> close("phone sent Close")
@@ -368,17 +402,42 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
                 GET_VOLUME -> reply(GET_VOLUME_ACK, frame.sequence, scalar(listener.currentVolume().coerceIn(0, 100)))
                 SET_MEDIA_INFO -> {
                     ack(SET_MEDIA_INFO_ACK, frame.sequence)
-                    parseMediaInfo(frame.payload)?.let { root ->
-                        val info = root.optJSONObject("mediaInfo") ?: root.optJSONObject("media_info") ?: root
-                        val metadata = MiPlayMetadataParser.parse(root)
-                        Log.i(TAG, "MiPlay media info received beforeOpen=${!opened} rootKeys=${root.keyNames()} fields=${info.keyNames()} parsed=${metadata != null}")
-                        metadata?.let { metadataGate.receive(it)?.let { ready -> listener.onMetadata(ready.title, ready.artist, ready.album) } }
-                    }
+                    receiveMediaInfo(frame.payload, frame.command)
                 }
-                GET_MEDIA_INFO -> ack(GET_MEDIA_INFO_ACK, frame.sequence)
+                ALONE_MEDIA_PLAYER_SET_MEDIA_INFO -> {
+                    send(MiPlayFrame(ALONE_MEDIA_PLAYER_SET_MEDIA_INFO_ACK, frame.sequence, byteArrayOf()))
+                    receiveMediaInfo(frame.payload, frame.command)
+                }
+                GET_MEDIA_INFO -> {
+                    val sequence = nextNotifySequence()
+                    sendNotify(MiPlayFrame(NOTIFY, sequence, MiPlayNotifications.emptyMediaInfoEx()))
+                    reverseControlReady = true
+                    reverseControlReadyAtMs = android.os.SystemClock.elapsedRealtime()
+                    Log.i(TAG, "MiPlay reverse-control callback advertised notifySequence=$sequence")
+                    if (opened || hasActiveLeaseForPeer(peerIp)) listener.onRemoteControlsReady()
+                }
+                PAUSE_MEDIA_PLAYER_ACK, RESUME_MEDIA_PLAYER_ACK,
+                PREVIOUS_MEDIA_PLAYER_ACK, NEXT_MEDIA_PLAYER_ACK -> Unit
                 GET_POSITION -> ack(GET_POSITION_ACK, frame.sequence)
                 HEARTBEAT -> ack(HEARTBEAT_ACK, frame.sequence)
-                GET_STATE -> reply(GET_STATE_ACK, frame.sequence, scalar(if (opened) 2 else 3))
+                GET_STATE -> reply(GET_STATE_ACK, frame.sequence, playbackStatePayload())
+                SET_MEDIA_STATE -> {
+                    ack(SET_MEDIA_STATE_ACK, frame.sequence)
+                    MiPlayPlaybackState.decode(frame.payload)?.let { playing ->
+                        // HyperOS can replay a cached paused snapshot while audio is
+                        // already flowing. PCM activity remains the authority for UI state.
+                        Log.d(TAG, "MiPlay SET_MEDIA_STATE snapshot playing=$playing acknowledged")
+                    } ?: Log.w(TAG, "MiPlay SET_MEDIA_STATE had an unknown payload")
+                }
+                ALONE_MEDIA_PLAYER_SET_STATE -> {
+                    send(MiPlayFrame(ALONE_MEDIA_PLAYER_SET_STATE_ACK, frame.sequence, byteArrayOf()))
+                    MiPlayPlaybackState.decode(frame.payload)?.let { playing ->
+                        Log.d(TAG, "MiPlay companion SET_STATE snapshot playing=$playing acknowledged")
+                    } ?: Log.w(TAG, "MiPlay companion SET_STATE had an unknown payload")
+                }
+                ALONE_MEDIA_PLAYER_GET_STATE -> send(
+                    MiPlayFrame(ALONE_MEDIA_PLAYER_GET_STATE_ACK, frame.sequence, playbackStatePayload())
+                )
                 GET_DEVICE_INFO -> reply(GET_DEVICE_INFO_ACK, frame.sequence, deviceInfo())
                 GET_MIRROR_MODE -> reply(GET_MIRROR_MODE_ACK, frame.sequence, scalar(2))
                 SET_LOCAL_DEVICE_INFO -> {
@@ -388,10 +447,30 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
                     }
                     ack(SET_LOCAL_DEVICE_INFO_ACK, frame.sequence)
                 }
-                SET_PLAY_SOURCE -> Unit // Newer clients omit it; observed clients do not wait for its ACK.
+                SET_PLAY_SOURCE -> {
+                    ack(SET_PLAY_SOURCE_ACK, frame.sequence)
+                    Log.i(TAG, "MiPlay play-source context registered")
+                }
                 ADD_MIRROR -> ack(ADD_MIRROR_ACK, frame.sequence)
                 SOURCE_CAPABILITY_UPDATE -> Unit // Optional capability hint, no ACK.
                 else -> error("Unknown MiPlay command 0x${frame.command.toString(16)}")
+            }
+        }
+
+        private fun receiveMediaInfo(payload: ByteArray, command: Int) {
+            val root = parseMediaInfo(payload) ?: return
+            val info = root.optJSONObject("mediaInfo") ?: root.optJSONObject("media_info") ?: root
+            val metadata = MiPlayMetadataParser.parse(root)
+            val companionUpdate = hasActiveLeaseForPeer(peerIp)
+            Log.i(
+                TAG,
+                "MiPlay media info command=0x${command.toString(16)} beforeOpen=${!opened} " +
+                    "companionUpdate=$companionUpdate rootKeys=${root.keyNames()} fields=${info.keyNames()} " +
+                    "artwork=${info.artworkShape()} parsed=${metadata != null}"
+            )
+            metadata?.let {
+                if (opened || companionUpdate) listener.onMetadata(it.title, it.artist, it.album)
+                else metadataGate.receive(it)?.let { ready -> listener.onMetadata(ready.title, ready.artist, ready.album) }
             }
         }
 
@@ -415,6 +494,7 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
             Log.i(TAG, "MiPlay OPEN requested mirror mode=$mirrorMode; negotiating audio-only WFD")
             if (!claim(this, peerIp, phoneName)) error("MiPlay OPEN refused by CastBay access or occupied output slot")
             opened = true
+            if (hasReadyRemoteControlRoute(peerIp)) listener.onRemoteControlsReady()
             metadataGate.onOpen()?.let {
                 listener.onMetadata(it.title, it.artist, it.album)
                 Log.i(TAG, "MiPlay pre-OPEN media info applied to active playback")
@@ -442,13 +522,31 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
                 }
                 Event.FirstMedia -> {
                     lastActivityAt = android.os.SystemClock.elapsedRealtime()
-                    sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), notifyPayload("first-audiopcm", 1)))
-                    sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), notifyPayload("state", 2)))
+                    sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), MiPlayNotifications.scalar("first-audiopcm", 1)))
+                    sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), MiPlayNotifications.scalar("state", 2)))
                     listener.onFirstMedia(peerIp, phoneName)
+                }
+                is Event.RemoteControl -> {
+                    val key = when (event.command) {
+                        DacpClient.Command.PLAY -> "key-resume"
+                        DacpClient.Command.PAUSE -> "key-pause"
+                        DacpClient.Command.PLAY_PAUSE -> error("MiPlay toggle must be resolved before dispatch")
+                        DacpClient.Command.PREVIOUS -> "key-prev"
+                        DacpClient.Command.NEXT -> "key-next"
+                    }
+                    sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), MiPlayNotifications.boolean(key)))
+                    Log.i(TAG, "MiPlay receiver control sent action=${event.command.path} notifySequence=${outgoingNotifySequence}")
                 }
                 is Event.MediaEnded -> close(event.reason ?: "MiPlay WFD media leg ended")
             }
         }
+
+        fun requestRemoteControl(command: DacpClient.Command): Boolean =
+            reverseControlReady && !closed.get() && events.offer(Event.RemoteControl(command))
+
+        fun isReverseControlReady(): Boolean = reverseControlReady && !closed.get()
+
+        fun reverseControlReadyAtMs(): Long = reverseControlReadyAtMs
 
         private fun ack(command: Int, sequence: Int) = send(MiPlayFrame(command, sequence, byteArrayOf()))
         private fun reply(command: Int, sequence: Int, payload: ByteArray) = send(MiPlayFrame(command, sequence, payload))
@@ -464,13 +562,12 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
             sendNotify(MiPlayFrame(NOTIFY, nextNotifySequence(), payload))
         }
 
-        private fun notifyPayload(tag: String, value: Int): ByteArray {
-            val bytes = tag.toByteArray(Charsets.US_ASCII)
-            return byteArrayOf(bytes.size.toByte()) + bytes + byteArrayOf(0x03, value.toByte())
-        }
-
         private fun sendNotify(frame: MiPlayFrame) = send(frame)
         private fun nextNotifySequence() = (++outgoingNotifySequence and 0xffff)
+
+        private fun playbackStatePayload(): ByteArray {
+            return MiPlayPlaybackState.encode(active = opened, playing = listener.isPlaying())
+        }
 
         private fun send(frame: MiPlayFrame, encrypt: Boolean = true) {
             var payload = frame.payload
@@ -530,11 +627,35 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
             .map { it.take(64) }
             .sorted()
             .joinToString(",")
+
+        /** Describe artwork metadata without logging a URL, inline image data, or track content. */
+        private fun JSONObject.artworkShape(): String = ARTWORK_KEYS.mapNotNull { key ->
+            if (!has(key) || isNull(key)) return@mapNotNull null
+            val value = opt(key)
+            val shape = when (value) {
+                is String -> {
+                    val kind = when {
+                        value.startsWith("data:image/", ignoreCase = true) -> "data-uri"
+                        value.startsWith("https://", ignoreCase = true) -> "https"
+                        value.startsWith("http://", ignoreCase = true) -> "http"
+                        value.length >= 128 -> "long-string"
+                        else -> "text"
+                    }
+                    "$kind:${value.length}"
+                }
+                is JSONObject -> "object"
+                is org.json.JSONArray -> "array"
+                null -> "null"
+                else -> value.javaClass.simpleName
+            }
+            "$key=$shape"
+        }.joinToString(",").ifEmpty { "none" }
     }
 
     private sealed interface Event {
         data object RtspReady : Event
         data object FirstMedia : Event
+        data class RemoteControl(val command: DacpClient.Command) : Event
         data class MediaEnded(val reason: String?) : Event
     }
 
@@ -546,6 +667,7 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         const val PRE_AUTH_TIMEOUT_MS = 15_000L
         const val SESSION_IDLE_TIMEOUT_MS = 180_000L
         const val MAX_LOGGED_MEDIA_INFO_KEYS = 32
+        val ARTWORK_KEYS = arrayOf("mArt", "mCoverUrl", "artwork", "artworkUrl", "coverUrl", "albumArtUrl")
         const val OPEN = 0x0000
         const val CLOSE = 0x0002
         const val PAUSE = 0x0004
@@ -560,12 +682,24 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         const val GET_POSITION_ACK = 0x0011
         const val SET_MEDIA_INFO = 0x0012
         const val SET_MEDIA_INFO_ACK = 0x0013
+        const val ALONE_MEDIA_PLAYER_SET_MEDIA_INFO = 0x0418
+        const val ALONE_MEDIA_PLAYER_SET_MEDIA_INFO_ACK = 0x0419
         const val GET_MEDIA_INFO = 0x0014
         const val GET_MEDIA_INFO_ACK = 0x0015
+        const val PAUSE_MEDIA_PLAYER_ACK = 0x0045
+        const val RESUME_MEDIA_PLAYER_ACK = 0x0047
+        const val PREVIOUS_MEDIA_PLAYER_ACK = 0x004b
+        const val NEXT_MEDIA_PLAYER_ACK = 0x004d
         const val HEARTBEAT = 0x001a
         const val HEARTBEAT_ACK = 0x001b
         const val GET_STATE = 0x001c
         const val GET_STATE_ACK = 0x001d
+        const val SET_MEDIA_STATE = 0x005e
+        const val SET_MEDIA_STATE_ACK = 0x005f
+        const val ALONE_MEDIA_PLAYER_GET_STATE = 0x0410
+        const val ALONE_MEDIA_PLAYER_GET_STATE_ACK = 0x0411
+        const val ALONE_MEDIA_PLAYER_SET_STATE = 0x0414
+        const val ALONE_MEDIA_PLAYER_SET_STATE_ACK = 0x0415
         const val GET_DEVICE_INFO = 0x001e
         const val GET_DEVICE_INFO_ACK = 0x001f
         const val NOTIFY = 0x0022
@@ -578,6 +712,7 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         const val SOURCE_VERSION = 0x0036
         const val SOURCE_VERSION_ACK = 0x0037
         const val SET_PLAY_SOURCE = 0x0040
+        const val SET_PLAY_SOURCE_ACK = 0x0041
         const val SET_LOCAL_DEVICE_INFO = 0x0058
         const val SET_LOCAL_DEVICE_INFO_ACK = 0x0059
         const val SOURCE_CAPABILITY_UPDATE = 0x0416

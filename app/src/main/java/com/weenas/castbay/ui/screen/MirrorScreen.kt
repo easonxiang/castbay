@@ -246,7 +246,8 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
                         nowPlaying = song,
                         onCommand = viewModel::remoteControl,
                         onSkip = viewModel::skipMusic,
-                        canChangeTrack = !stream.isDlna,
+                        canChangeTrack = !stream.isDlna && (!stream.isMiPlay || stream.miPlayRemoteControlsReady),
+                        showSideControls = !stream.isMiPlay || stream.miPlayRemoteControlsReady,
                         onSeek = if (stream.isDlna) viewModel::seekMusic else null,
                         lyrics = (lyrics as? LyricsLookup.Found)?.lyrics,
                         lyricsEnabled = settings.showLyrics,
@@ -840,6 +841,8 @@ fun AudioPlayback(
     onSkip: (Boolean) -> Unit,
     /** Previous/next track: AirPlay senders can; a DLNA sender's playlist is its own. */
     canChangeTrack: Boolean = true,
+    /** MiPlay track navigation is not wired yet; hide the non-functional side buttons. */
+    showSideControls: Boolean = true,
     /**
      * Moves to a time, for music played here (DLNA): the progress bar can then be dragged.
      * Null for AirPlay music, which the phone plays out and can't be asked to seek.
@@ -998,7 +1001,10 @@ fun AudioPlayback(
                 // Centred under the progress bar, as in Apple Music. The screen's focus (and so
                 // the remote's OK) starts on play/pause.
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-                    MusicControls(nowPlaying.playing, onCommand, onSkip, canChangeTrack, playModifier = modifier)
+                    MusicControls(
+                        nowPlaying.playing, onCommand, onSkip, canChangeTrack,
+                        showSideControls = showSideControls, playModifier = modifier
+                    )
                 }
             }
         }
@@ -1017,13 +1023,14 @@ private fun MusicControls(
     onCommand: (DacpClient.Command) -> Unit,
     onSkip: (Boolean) -> Unit,
     canChangeTrack: Boolean,
+    showSideControls: Boolean,
     playModifier: Modifier
 ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        if (!canChangeTrack) {
+        if (showSideControls && !canChangeTrack) {
             MediaButton(MediaIcons.Back10, R.string.music_rewind, MEDIA_BUTTON_SIZE, iconScale = 0.58f) { onSkip(false) }
         }
-        if (canChangeTrack) {
+        if (showSideControls && canChangeTrack) {
             MediaButton(MediaIcons.Previous, R.string.music_previous, MEDIA_BUTTON_SIZE) {
                 onCommand(DacpClient.Command.PREVIOUS)
             }
@@ -1034,10 +1041,10 @@ private fun MusicControls(
             PLAY_BUTTON_SIZE,
             playModifier
         ) { onCommand(DacpClient.Command.PLAY_PAUSE) }
-        if (canChangeTrack) {
+        if (showSideControls && canChangeTrack) {
             MediaButton(MediaIcons.Next, R.string.music_next, MEDIA_BUTTON_SIZE) { onCommand(DacpClient.Command.NEXT) }
         }
-        if (!canChangeTrack) {
+        if (showSideControls && !canChangeTrack) {
             MediaButton(MediaIcons.Ahead10, R.string.music_fast_forward, MEDIA_BUTTON_SIZE, iconScale = 0.58f) { onSkip(true) }
         }
     }

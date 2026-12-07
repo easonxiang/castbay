@@ -62,12 +62,18 @@ class AudioRenderer {
      * sender means it heard: [playAtUs], in [System.currentTimeMillis] time (µs), 0 if unknown.
      * [compressedBytes]: size of the ALAC frame [pcm] was decoded from, for the bitrate stat.
      */
-    fun renderPcm(pcm: ByteArray, playAtUs: Long, compressedBytes: Int = 0, sampleRate: Int = SAMPLE_RATE) {
+    fun renderPcm(
+        pcm: ByteArray,
+        playAtUs: Long,
+        compressedBytes: Int = 0,
+        sampleRate: Int = SAMPLE_RATE,
+        fallbackDelayUs: Long = MusicPlayer.DEFAULT_FALLBACK_DELAY_US
+    ) {
         if (pcm.isEmpty()) return
         inputRate.record(compressedBytes)
         val codec = if (sampleRate == MIPLAY_SAMPLE_RATE) MIPLAY_STATS.codec else ALAC_STATS.codec
         if (activeStats?.codec != codec) activeStats = if (codec == MIPLAY_STATS.codec) MIPLAY_STATS else ALAC_STATS
-        music.queue(pcm, playAtUs, sampleRate)
+        music.queue(pcm, playAtUs, sampleRate, fallbackDelayUs)
     }
 
     /** How long music is heard after it arrives, as the sender times it. */

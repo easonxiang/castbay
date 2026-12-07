@@ -36,7 +36,7 @@ class MusicPlayer(private val volume: () -> Float) {
     @Volatile private var paused = false
 
     /** How long music waits between arriving and being heard, per the sender; for the UI. */
-    @Volatile var delayMs = FALLBACK_DELAY_US / 1000
+    @Volatile var delayMs = DEFAULT_FALLBACK_DELAY_US / 1000
         private set
 
     /** How late (positive) or early the last frame was heard, for tests and logs. */
@@ -53,9 +53,15 @@ class MusicPlayer(private val volume: () -> Float) {
 
     /** [playAtUs]: when to hear it, in [System.currentTimeMillis] time (µs); 0 when unknown. */
     @Synchronized
-    fun queue(pcm: ByteArray, playAtUs: Long, sampleRate: Int = DEFAULT_SAMPLE_RATE) {
+    fun queue(
+        pcm: ByteArray,
+        playAtUs: Long,
+        sampleRate: Int = DEFAULT_SAMPLE_RATE,
+        fallbackDelayUs: Long = DEFAULT_FALLBACK_DELAY_US
+    ) {
         if (pcm.isEmpty() || paused) return
         require(sampleRate in MIN_SAMPLE_RATE..MAX_SAMPLE_RATE)
+        require(fallbackDelayUs in 0..MAX_FALLBACK_DELAY_US)
         if (queuedSampleRate != sampleRate) {
             queue.clear()
             nextFallbackDueUs = 0
@@ -65,7 +71,7 @@ class MusicPlayer(private val volume: () -> Float) {
         val now = nowUs()
         // Without the sender's clock, frames follow on from the last: a sender sends its first
         // two seconds in a burst, which timed by arrival would all be due at once.
-        val due = if (playAtUs > 0) playAtUs else maxOf(now + FALLBACK_DELAY_US, nextFallbackDueUs)
+        val due = if (playAtUs > 0) playAtUs else maxOf(now + fallbackDelayUs, nextFallbackDueUs)
         nextFallbackDueUs = due + pcm.size / BYTES_PER_FRAME * 1_000_000L / sampleRate
         delayMs = ((due - now) / 1000).coerceAtLeast(0)
         if (queue.size >= MAX_QUEUED) {
@@ -370,7 +376,8 @@ class MusicPlayer(private val volume: () -> Float) {
         /** 16-bit stereo. */
         private const val BYTES_PER_FRAME = 4
         /** Music heard this long after arriving when the sender's clock isn't known yet. */
-        private const val FALLBACK_DELAY_US = 500_000L
+        const val DEFAULT_FALLBACK_DELAY_US = 500_000L
+        private const val MAX_FALLBACK_DELAY_US = 3_000_000L
         /** The track itself: small, so it starts soon and holds little that a flush throws away. */
         private const val TRACK_BUFFER_MS = 250
         /** About five seconds of 352-sample frames, over twice what senders send ahead. */

@@ -115,12 +115,34 @@ internal class MiPlayWfdSession(
         rtspSession = session
 
         writeRequest(output, "PLAY $wfdUri/streamid=0", 3, "Session: $session\r\n")
-        val play = readRtsp(input)
-        require(play.status == 200 && play.cseq == 3) { "Phone rejected WFD PLAY (status=${play.status}, cseq=${play.cseq})" }
+        var playResponseReceived = false
+        var timeOffsetReceived = false
+        while (!playResponseReceived || !timeOffsetReceived) {
+            val message = readRtsp(input)
+            if (message.status != 0) {
+                require(!playResponseReceived && message.status == 200 && message.cseq == 3) {
+                    "Phone rejected WFD PLAY (status=${message.status}, cseq=${message.cseq})"
+                }
+                playResponseReceived = true
+                continue
+            }
 
-        val offset = readRtsp(input)
-        require(offset.method == "TIME_OFFSET" && offset.cseq == 5) { "Expected TIME_OFFSET CSeq 5" }
-        writeResponse(output, offset.cseq, "", session)
+            when (message.method) {
+                "TIME_OFFSET" -> {
+                    require(!timeOffsetReceived && message.cseq == 5) { "Unexpected TIME_OFFSET CSeq ${message.cseq}" }
+                    if (!playResponseReceived) {
+                        Log.i(TAG, "MiPlay TIME_OFFSET arrived before PLAY response; acknowledging in order")
+                    }
+                    writeResponse(output, message.cseq, "", session)
+                    timeOffsetReceived = true
+                }
+                "OPTIONS", "GET_PARAMETER", "SET_PARAMETER" -> {
+                    Log.d(TAG, "MiPlay RTSP request interleaved with PLAY setup: ${message.method} CSeq ${message.cseq}")
+                    writeResponse(output, message.cseq, "", session)
+                }
+                else -> error("Unexpected RTSP request during WFD PLAY: ${message.method} CSeq ${message.cseq}")
+            }
+        }
         Log.i(TAG, "MiPlay reverse RTSP ready; auxiliary keepalive and media sockets connected")
     }
 

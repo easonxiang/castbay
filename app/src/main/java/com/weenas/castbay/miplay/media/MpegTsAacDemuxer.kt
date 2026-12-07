@@ -71,19 +71,22 @@ internal class MpegTsAacDemuxer(private val onAacPayload: (ByteArray) -> Unit) {
         val end = minOf(offset + 3 + sectionLength - 4, packet.size)
         val programInfo = ((packet[offset + 10].toInt() and 0x0f) shl 8) or (packet[offset + 11].toInt() and 0xff)
         var i = offset + 12 + programInfo
+        val streams = mutableListOf<String>()
+        var selectedAudioPid = -1
         while (i + 5 <= end) {
             val streamType = packet[i].toInt() and 0xff
             val pid = ((packet[i + 1].toInt() and 0x1f) shl 8) or (packet[i + 2].toInt() and 0xff)
             val infoLength = ((packet[i + 3].toInt() and 0x0f) shl 8) or (packet[i + 4].toInt() and 0xff)
+            streams += "0x${streamType.toString(16)}:$pid"
             if (streamType == AAC_ADTS_STREAM_TYPE) {
                 audioPid = pid
-                if (!loggedPmt) {
-                    loggedPmt = true
-                    Log.i(TAG, "MiPlay TS PMT selected AAC-ADTS pid=$audioPid")
-                }
-                return
+                selectedAudioPid = pid
             }
             i += 5 + infoLength
+        }
+        if (!loggedPmt && selectedAudioPid >= 0) {
+            loggedPmt = true
+            Log.i(TAG, "MiPlay TS PMT streams=${streams.joinToString(",")}; selected AAC-ADTS pid=$selectedAudioPid")
         }
     }
 

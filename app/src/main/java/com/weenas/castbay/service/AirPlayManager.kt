@@ -15,6 +15,8 @@ class AirPlayManager private constructor(private val context: Context) {
         private const val DEFAULT_VIDEO_WIDTH = 1920
         private const val DEFAULT_VIDEO_HEIGHT = 1080
         private const val PAUSE_CHECK_MS = 500L
+        /** MiPlay has no sender playback timestamps; retain one second to absorb delivery jitter. */
+        private const val MIPLAY_FALLBACK_DELAY_US = 1_000_000L
         /** A mirroring sender reports every second; older than this, it stopped. */
         private const val SENDER_REPORT_STALE_MS = 3000L
         /**
@@ -952,7 +954,15 @@ class AirPlayManager private constructor(private val context: Context) {
     /** Controls the sender's playback (music apps), from the TV remote or the screen. */
     fun remoteControl(command: DacpClient.Command) {
         Log.d(TAG, "Remote control: ${command.path}")
-        if (currentStreamInfo.isMiPlay) return
+        if (currentStreamInfo.isMiPlay) {
+            val resolved = if (command == DacpClient.Command.PLAY_PAUSE) {
+                if (nowPlaying.playing) DacpClient.Command.PAUSE else DacpClient.Command.PLAY
+            } else command
+            if (!miPlayReceiver.remoteControl(resolved)) {
+                Log.i(TAG, "MiPlay remote control is unavailable until the phone advertises mediaInfoEx")
+            }
+            return
+        }
         if (dlnaMusicPlaying()) {
             // DLNA music plays in this app; track changes belong to the sender's playlist.
             when (command) {
@@ -1039,11 +1049,16 @@ class AirPlayManager private constructor(private val context: Context) {
     private val miPlayLock = Any()
     @Volatile private var miPlayReserved = false
     @Volatile private var miPlaySenderId = ""
+    /** MiPlay can report Pause before its first audio frame arrives. */
+    @Volatile private var miPlaySenderPaused = false
+    private val miPlayPcmActivityDetector = com.weenas.castbay.miplay.MiPlayPcmActivityDetector()
     private val miPlayReceiver = com.weenas.castbay.miplay.MiPlayReceiver(context, object : com.weenas.castbay.miplay.MiPlayReceiver.Listener {
         override fun admit(peerIp: String, phoneName: String) = admitMiPlay(peerIp, phoneName)
 
         override fun onConnecting(peerIp: String, phoneName: String) {
             if (!miPlayReserved) return
+            miPlaySenderPaused = false
+            miPlayPcmActivityDetector.reset()
             currentError = null
             currentStreamInfo = StreamInfo(
                 sourceName = phoneName.ifBlank { context.getString(R.string.now_playing_untitled) },
@@ -1055,10 +1070,13 @@ class AirPlayManager private constructor(private val context: Context) {
 
         override fun onFirstMedia(peerIp: String, phoneName: String) {
             if (!currentStreamInfo.isMiPlay) return
-            nowPlaying = nowPlaying.resumed()
+            if (!miPlaySenderPaused) nowPlaying = nowPlaying.resumed()
             currentStreamInfo = currentStreamInfo.copy(nowPlaying = nowPlaying, sourceName = nowPlaying.title ?: phoneName)
             currentState = AirPlayConnectionState.Streaming
-            mediaSession.update(nowPlaying)
+            mediaSession.update(
+                nowPlaying,
+                trackNavigationAvailable = !currentStreamInfo.isMiPlay || currentStreamInfo.miPlayRemoteControlsReady
+            )
             mainHandler.removeCallbacks(pauseWatchdog)
             mainHandler.postDelayed(pauseWatchdog, PAUSE_CHECK_MS)
             Log.i(TAG, "MiPlay audio stream started from ${Log.personal(phoneName)}")
@@ -1066,24 +1084,52 @@ class AirPlayManager private constructor(private val context: Context) {
 
         override fun onPcm(pcm: ByteArray, sampleRate: Int) {
             if (!currentStreamInfo.isMiPlay) return
-            audioRenderer.renderPcm(pcm, 0, sampleRate = sampleRate)
-            lastAudioAtMs = android.os.SystemClock.elapsedRealtime()
+            val now = android.os.SystemClock.elapsedRealtime()
+            when (miPlayPcmActivityDetector.onPcm(pcm, now, currentlyPlaying = nowPlaying.playing)) {
+                com.weenas.castbay.miplay.MiPlayPcmActivityDetector.Transition.PLAYING -> {
+                    miPlaySenderPaused = false
+                    updateNowPlaying { it.resumed() }
+                    Log.i(TAG, "MiPlay audio resumed after sustained PCM activity")
+                }
+                com.weenas.castbay.miplay.MiPlayPcmActivityDetector.Transition.PAUSED -> {
+                    miPlaySenderPaused = true
+                    updateNowPlaying { it.paused() }
+                    Log.i(TAG, "MiPlay audio paused after sustained PCM silence")
+                }
+                null -> Unit
+            }
+            audioRenderer.renderPcm(pcm, 0, sampleRate = sampleRate, fallbackDelayUs = MIPLAY_FALLBACK_DELAY_US)
+            lastAudioAtMs = now
         }
 
         override fun onPause() {
             if (!currentStreamInfo.isMiPlay) return
-            audioRenderer.pauseMusic()
+            miPlaySenderPaused = true
+            miPlayPcmActivityDetector.reset()
             updateNowPlaying { it.paused() }
         }
 
         override fun onResume() {
             if (!currentStreamInfo.isMiPlay) return
-            audioRenderer.resumeMusic()
+            miPlaySenderPaused = false
             updateNowPlaying { it.resumed() }
         }
 
+        override fun isPlaying(): Boolean = !miPlaySenderPaused
+
         override fun onMetadata(title: String?, artist: String?, album: String?) {
-            if (miPlayReserved) updateNowPlaying { it.copy(title = title, artist = artist, album = album) }
+            if (miPlayReserved) updateNowPlaying {
+                val trackChanged = title != it.title || artist != it.artist || album != it.album
+                it.copy(title = title, artist = artist, album = album, coverArt = if (trackChanged) null else it.coverArt)
+            }
+        }
+
+        override fun onRemoteControlsReady() {
+            if (!currentStreamInfo.isMiPlay || currentStreamInfo.miPlayRemoteControlsReady) return
+            currentStreamInfo = currentStreamInfo.copy(miPlayRemoteControlsReady = true)
+            notifyStateChange(currentState)
+            mediaSession.update(nowPlaying, trackNavigationAvailable = true)
+            Log.i(TAG, "MiPlay reverse media controls are ready")
         }
 
         override fun onVolume(percent: Int) {
@@ -1097,6 +1143,8 @@ class AirPlayManager private constructor(private val context: Context) {
         override fun onEnded(peerIp: String, reason: String?) {
             miPlayReserved = false
             miPlaySenderId = ""
+            miPlaySenderPaused = false
+            miPlayPcmActivityDetector.reset()
             if (currentStreamInfo.isMiPlay) {
                 mainHandler.removeCallbacks(pauseWatchdog)
                 audioRenderer.stop()
@@ -1153,6 +1201,8 @@ class AirPlayManager private constructor(private val context: Context) {
         hlsPlayer.stop()
         miPlaySenderId = deviceId
         miPlayReserved = true
+        miPlaySenderPaused = false
+        miPlayPcmActivityDetector.reset()
         Log.i(TAG, "MiPlay sender admitted: ${Log.personal(phoneName)} at ${Log.personal(peerIp)}")
         true
     }
@@ -1345,7 +1395,10 @@ class AirPlayManager private constructor(private val context: Context) {
         if (currentStreamInfo.isAudioOnly) {
             currentStreamInfo = currentStreamInfo.copy(nowPlaying = nowPlaying)
             notifyStateChange(currentState)
-            mediaSession.update(nowPlaying)
+            mediaSession.update(
+                nowPlaying,
+                trackNavigationAvailable = !currentStreamInfo.isMiPlay || currentStreamInfo.miPlayRemoteControlsReady
+            )
         }
     }
 

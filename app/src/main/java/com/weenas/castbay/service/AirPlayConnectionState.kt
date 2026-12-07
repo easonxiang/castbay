@@ -33,6 +33,8 @@ data class StreamInfo(
     val isDlna: Boolean = false,
     /** Xiaomi MiPlay (Mi Broadcast) audio, decoded locally from AAC-LC. */
     val isMiPlay: Boolean = false,
+    /** MiPlay reverse media controls are enabled after the sender's mediaInfoEx handshake. */
+    val miPlayRemoteControlsReady: Boolean = false,
     /** A computer casting with CastBay Desktop (CastBay Link), as mirroring. */
     val isDesktop: Boolean = false,
     /**
