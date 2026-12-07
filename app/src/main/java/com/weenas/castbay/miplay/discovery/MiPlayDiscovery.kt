@@ -26,7 +26,7 @@ internal class MiPlayDiscovery(context: Context) {
             serviceName = instance
             serviceType = SERVICE_TYPE
             port = DISCOVERY_PORT
-            txt.forEach { (key, value) -> setAttribute(key, value.toByteArray(Charsets.UTF_8)) }
+            txt.forEach { (key, value) -> setAttribute(key, value) }
         }
         val registration = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {

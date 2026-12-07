@@ -15,6 +15,7 @@ import java.net.Socket
 import java.net.SocketException
 import java.security.MessageDigest
 import java.security.SecureRandom
+import java.util.Collections
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
@@ -39,7 +40,7 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
     private val app = context.applicationContext
     private val discovery = MiPlayDiscovery(app)
     private val preferences = app.getSharedPreferences("miplay_playback", Context.MODE_PRIVATE)
-    private val sessions = ConcurrentHashMap.newKeySet<ControlSession>()
+    private val sessions = Collections.newSetFromMap(ConcurrentHashMap<ControlSession, Boolean>())
     private val leaseLock = Any()
     @Volatile private var leaseOwner: ControlSession? = null
     private var pendingOwner: ControlSession? = null
