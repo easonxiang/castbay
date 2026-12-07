@@ -62,11 +62,12 @@ class AudioRenderer {
      * sender means it heard: [playAtUs], in [System.currentTimeMillis] time (µs), 0 if unknown.
      * [compressedBytes]: size of the ALAC frame [pcm] was decoded from, for the bitrate stat.
      */
-    fun renderPcm(pcm: ByteArray, playAtUs: Long, compressedBytes: Int = 0) {
+    fun renderPcm(pcm: ByteArray, playAtUs: Long, compressedBytes: Int = 0, sampleRate: Int = SAMPLE_RATE) {
         if (pcm.isEmpty()) return
         inputRate.record(compressedBytes)
-        if (activeStats?.codec != ALAC_STATS.codec) activeStats = ALAC_STATS
-        music.queue(pcm, playAtUs)
+        val codec = if (sampleRate == MIPLAY_SAMPLE_RATE) MIPLAY_STATS.codec else ALAC_STATS.codec
+        if (activeStats?.codec != codec) activeStats = if (codec == MIPLAY_STATS.codec) MIPLAY_STATS else ALAC_STATS
+        music.queue(pcm, playAtUs, sampleRate)
     }
 
     /** How long music is heard after it arrives, as the sender times it. */
@@ -95,6 +96,11 @@ class AudioRenderer {
             }
         }
     }
+
+    /** Pause/resume the shared timed music output (used by MiPlay's control channel). */
+    fun pauseMusic() = music.pause()
+
+    fun resumeMusic() = music.resume()
 
     /** What is being played, for the stats overlay; null when no audio is active. */
     fun stats(): AudioStats? = activeStats?.copy(bitrateBps = inputRate.bitsPerSecond())
@@ -279,6 +285,10 @@ class AudioRenderer {
         /** AirPlay's fixed ALAC format, decoded by Apple's reference decoder in the app. */
         private val ALAC_STATS = AudioStats(
             "ALAC", sampleRate = 44100, channels = 2, bitsPerSample = 16, decoder = "Apple ALAC (in app)"
+        )
+        private const val MIPLAY_SAMPLE_RATE = 48000
+        private val MIPLAY_STATS = AudioStats(
+            "AAC-LC", sampleRate = MIPLAY_SAMPLE_RATE, channels = 2, bitsPerSample = 16, decoder = "Android MediaCodec"
         )
     }
 }

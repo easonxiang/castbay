@@ -166,6 +166,9 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     SwitchSetting(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
         viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
     }
+    SwitchSetting(stringResource(R.string.setting_miplay), settings.miPlayEnabled) { enabled ->
+        viewModel.updateSettings { it.copy(miPlayEnabled = enabled) }
+    }
     CardDivider()
     AccessSetting(settings, viewModel)
     CardDivider()

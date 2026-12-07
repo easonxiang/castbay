@@ -31,6 +31,8 @@ data class StreamInfo(
     val isAudioOnly: Boolean = false,
     /** Cast over DLNA (video, or music with [isAudioOnly]) rather than AirPlay. */
     val isDlna: Boolean = false,
+    /** Xiaomi MiPlay (Mi Broadcast) audio, decoded locally from AAC-LC. */
+    val isMiPlay: Boolean = false,
     /** A computer casting with CastBay Desktop (CastBay Link), as mirroring. */
     val isDesktop: Boolean = false,
     /**

@@ -124,6 +124,7 @@
     <string name="setting_codec_h264_only">僅限 H.264</string>
     <string name="setting_desktop">電腦投放（映灣電腦端）</string>
     <string name="setting_dlna">DLNA 投放（App 內建投放按鈕）</string>
+    <string name="setting_miplay">小米妙播音樂投放</string>
     <string name="setting_password_field">密碼</string>
     <string name="setting_password_too_short">至少 %1$d 位數字。</string>
     <string name="setting_password_help">裝置透過 AirPlay 投放至電視時，必須輸入這組密碼。</string>

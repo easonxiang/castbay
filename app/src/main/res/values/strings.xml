@@ -130,6 +130,7 @@
     <string name="setting_codec_h264_only">H.264 only</string>
     <string name="setting_desktop">Desktop casting (CastBay Desktop)</string>
     <string name="setting_dlna">DLNA casting (apps\' cast button)</string>
+    <string name="setting_miplay">MiPlay music casting</string>
     <string name="setting_password_field">Password</string>
     <string name="setting_password_too_short">Use at least %1$d digits.</string>
     <string name="setting_password_help">Devices must enter this to AirPlay to the TV.</string>

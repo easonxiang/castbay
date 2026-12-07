@@ -1,6 +1,7 @@
 package com.weenas.castbay.service
 
 import android.content.Context
+import com.weenas.castbay.R
 import com.weenas.castbay.util.Log
 import com.weenas.castbay.util.UsageStats
 import android.view.Surface
@@ -214,6 +215,7 @@ class AirPlayManager private constructor(private val context: Context) {
     private fun onAudioFocusLost() {
         val stream = currentStreamInfo
         when {
+            stream.isMiPlay -> Unit // MiPlay has no phone-control channel; its sender owns pause/resume.
             stream.isAudioOnly -> remoteControl(DacpClient.Command.PAUSE)
             stream.isVideoPlayback || stream.isDlna -> hlsPlayer.setRate(0f)
         }
@@ -238,6 +240,7 @@ class AirPlayManager private constructor(private val context: Context) {
             val deviceId = AccessPolicy.dlnaDeviceId(address)
             val onScreen = when {
                 desktopCasting() -> desktopSenderId
+                miPlayReserved -> miPlaySenderId
                 airPlayBusy() -> airPlaySenderId.ifEmpty { "airplay" }
                 dlnaCasting() -> dlnaSenderId
                 else -> null
@@ -264,6 +267,7 @@ class AirPlayManager private constructor(private val context: Context) {
                 throw com.weenas.castbay.dlna.Soap.Fault(701, refusal)
             }
             if (!opening) return
+            if (miPlayReserved) miPlayReceiver.stopActiveSession("DLNA took over the audio output")
             endDesktopSession()
             knownDevices.put(KnownDevice(deviceId, dlnaDeviceName(sender, address), "DLNA", allowed = true))
             if (_deviceRequest.value?.deviceId == deviceId) _deviceRequest.value = null
@@ -271,9 +275,15 @@ class AirPlayManager private constructor(private val context: Context) {
         }
 
         override fun open(url: String, media: com.weenas.castbay.dlna.DlnaMedia) {
-            this.url = url
-            this.media = media
-            start(url, media)
+            synchronized(miPlayLock) {
+                if (miPlayReserved && !activeSettings.allowTakeover) {
+                    throw com.weenas.castbay.dlna.Soap.Fault(701, "Another device is casting to this TV")
+                }
+                if (miPlayReserved) miPlayReceiver.stopActiveSession("DLNA took over the audio output")
+                this.url = url
+                this.media = media
+                start(url, media)
+            }
         }
 
         private fun start(url: String, media: com.weenas.castbay.dlna.DlnaMedia) {
@@ -289,6 +299,11 @@ class AirPlayManager private constructor(private val context: Context) {
             audioRenderer.stop()
             applyVolume()
             hlsPlayer.play(url, 0f, media.mimeType, media.subtitles) {
+                if (miPlayReserved || videoSource != VideoSource.DLNA) {
+                    Log.i(TAG, "Ignoring a late DLNA start callback after another source took over")
+                    hlsPlayer.stop()
+                    return@play
+                }
                 currentError = null
                 if (media.isAudio) {
                     // Music apps' casts get the music screen: cover, title, lyrics, controls.
@@ -422,7 +437,11 @@ class AirPlayManager private constructor(private val context: Context) {
                 val stream = currentStreamInfo
                 // The statistics have no counter for computers yet.
                 if (!stream.isDesktop) UsageStats.castStarted(
-                    if (stream.isDlna) "dlna" else "airplay",
+                    when {
+                        stream.isMiPlay -> "miplay"
+                        stream.isDlna -> "dlna"
+                        else -> "airplay"
+                    },
                     when {
                         stream.isVideoPlayback -> "video"
                         stream.isAudioOnly -> "music"
@@ -546,6 +565,13 @@ class AirPlayManager private constructor(private val context: Context) {
         currentState = AirPlayConnectionState.Registering
         mainHandler.removeCallbacks(startupWatchdog)
         mainHandler.postDelayed(startupWatchdog, STARTUP_TIMEOUT_MS)
+        if (settings.miPlayEnabled) {
+            Thread({
+                if (!miPlayReceiver.start(settings.advertisedName)) {
+                    Log.w(TAG, "MiPlay did not start; AirPlay and other receivers remain available")
+                }
+            }, "MiPlay-start").apply { isDaemon = true; start() }
+        }
         // DLNA (video apps' own cast buttons, e.g. Bilibili's) runs beside AirPlay.
         if (settings.dlnaEnabled) Thread({
             val backgroundTiming = StartupTiming("dlna.start")
@@ -617,6 +643,7 @@ class AirPlayManager private constructor(private val context: Context) {
         mainHandler.removeCallbacks(autoRetry)
         retryScheduled = false
         nativeBridge.stop()
+        miPlayReceiver.stop()
         hidePairingPin()
         discoveryAdvertiser.stop()
         dlna.stop()
@@ -652,6 +679,7 @@ class AirPlayManager private constructor(private val context: Context) {
 
     fun onNativeStreamStopped() {
         lastHeartbeatAtMs = 0L
+        if (currentStreamInfo.isMiPlay) return
         audioRenderer.stop()
         // An AirPlay session that ended while a computer casts must stop its old music, but
         // must not clear the desktop's picture or media state.
@@ -674,6 +702,12 @@ class AirPlayManager private constructor(private val context: Context) {
     }
 
     private fun onNativeConnectionStarted() {
+        // UxPlay reports the socket before admission. Keep MiPlay visible until this sender
+        // passes AccessPolicy and actually takes over.
+        if (miPlayReserved) {
+            Log.i(TAG, "Keeping the current MiPlay session while an AirPlay sender is checked")
+            return
+        }
         // UxPlay reports a socket connection before it asks [admitSender] whether the sender may
         // cast. Keep the current picture and state while takeover is disabled; a rejected sender
         // must not replace a desktop (or other) session with a false Connecting screen.
@@ -746,6 +780,10 @@ class AirPlayManager private constructor(private val context: Context) {
     }
 
     private fun onVideoPlay(url: String, startPositionSec: Float) {
+        if (miPlayReserved) {
+            nativeBridge.disconnect()
+            return
+        }
         // AirPlay video replaces any mirroring session (or DLNA video) on this receiver.
         displayCastOn = false
         videoSource = VideoSource.AIRPLAY
@@ -764,6 +802,7 @@ class AirPlayManager private constructor(private val context: Context) {
      * from "Connecting" to what is playing.
      */
     private fun onPcmAudio(pcm: ByteArray, playAtUs: Long, compressedBytes: Int) {
+        if (miPlayReserved) return
         audioRenderer.renderPcm(pcm, playAtUs, compressedBytes)
         val now = android.os.SystemClock.elapsedRealtime()
         lastAudioAtMs = now
@@ -913,6 +952,7 @@ class AirPlayManager private constructor(private val context: Context) {
     /** Controls the sender's playback (music apps), from the TV remote or the screen. */
     fun remoteControl(command: DacpClient.Command) {
         Log.d(TAG, "Remote control: ${command.path}")
+        if (currentStreamInfo.isMiPlay) return
         if (dlnaMusicPlaying()) {
             // DLNA music plays in this app; track changes belong to the sender's playlist.
             when (command) {
@@ -950,27 +990,27 @@ class AirPlayManager private constructor(private val context: Context) {
      * they need approval, only once allowed on the TV (asked now, so they try again after).
      * Must answer at once (the protocol's only thread is waiting).
      */
-    private fun admitSender(deviceId: String, name: String, model: String): Boolean {
+    private fun admitSender(deviceId: String, name: String, model: String): Boolean = synchronized(miPlayLock) {
         val label = name.trim().ifEmpty { model }
         // A second AirPlay sender is refused (or let take over) by UxPlay; one while DLNA plays, here.
         val decision = AccessPolicy.decide(
             activeSettings, deviceId, knownDevices.find(deviceId),
-            dlnaSenderId.takeIf { dlnaCasting() } ?: desktopSenderId.takeIf { desktopCasting() },
+            miPlaySenderId.takeIf { miPlayReserved } ?: dlnaSenderId.takeIf { dlnaCasting() } ?: desktopSenderId.takeIf { desktopCasting() },
             AccessPolicy.airPlayNeedsApproval(activeSettings)
         )
         when (decision) {
             AccessPolicy.Decision.BLOCKED -> {
                 Log.i(TAG, "Refused blocked AirPlay sender: ${Log.personal(label)} ($model)")
-                return false
+                return@synchronized false
             }
             AccessPolicy.Decision.BUSY -> {
                 Log.i(TAG, "Refused AirPlay sender ${Log.personal(label)} ($model): another device is casting")
-                return false
+                return@synchronized false
             }
             AccessPolicy.Decision.ASK -> {
                 Log.i(TAG, "New AirPlay sender needs approval: ${Log.personal(label)} ($model)")
                 _deviceRequest.value = DeviceRequest(deviceId, label, model)
-                return false
+                return@synchronized false
             }
             AccessPolicy.Decision.ADMIT -> {}
         }
@@ -979,6 +1019,7 @@ class AirPlayManager private constructor(private val context: Context) {
         // Admitted: a PIN it was entering, or a request it made, is done with.
         hidePairingPin()
         if (_deviceRequest.value?.deviceId == deviceId) _deviceRequest.value = null
+        if (miPlayReserved) miPlayReceiver.stopActiveSession("AirPlay took over the audio output")
         endDesktopSession()
         val previous = airPlaySenderId
         airPlaySender = label
@@ -989,10 +1030,132 @@ class AirPlayManager private constructor(private val context: Context) {
             notifyStateChange(currentState)
         }
         if (previous.isNotEmpty() && deviceId != previous) onSenderTakeover()
-        return true
+        true
     }
 
     private val knownDevices = KnownDevices(context)
+
+    /** MiPlay has one active peer; the same lock serializes its admission against other sources. */
+    private val miPlayLock = Any()
+    @Volatile private var miPlayReserved = false
+    @Volatile private var miPlaySenderId = ""
+    private val miPlayReceiver = com.weenas.castbay.miplay.MiPlayReceiver(context, object : com.weenas.castbay.miplay.MiPlayReceiver.Listener {
+        override fun admit(peerIp: String, phoneName: String) = admitMiPlay(peerIp, phoneName)
+
+        override fun onConnecting(peerIp: String, phoneName: String) {
+            if (!miPlayReserved) return
+            currentError = null
+            currentStreamInfo = StreamInfo(
+                sourceName = phoneName.ifBlank { context.getString(R.string.now_playing_untitled) },
+                isAudioOnly = true, isMiPlay = true, audioSampleRate = 48_000,
+                audioChannels = 2, sender = phoneName
+            )
+            currentState = AirPlayConnectionState.Connecting
+        }
+
+        override fun onFirstMedia(peerIp: String, phoneName: String) {
+            if (!currentStreamInfo.isMiPlay) return
+            nowPlaying = nowPlaying.resumed()
+            currentStreamInfo = currentStreamInfo.copy(nowPlaying = nowPlaying, sourceName = nowPlaying.title ?: phoneName)
+            currentState = AirPlayConnectionState.Streaming
+            mediaSession.update(nowPlaying)
+            mainHandler.removeCallbacks(pauseWatchdog)
+            mainHandler.postDelayed(pauseWatchdog, PAUSE_CHECK_MS)
+            Log.i(TAG, "MiPlay audio stream started from ${Log.personal(phoneName)}")
+        }
+
+        override fun onPcm(pcm: ByteArray, sampleRate: Int) {
+            if (!currentStreamInfo.isMiPlay) return
+            audioRenderer.renderPcm(pcm, 0, sampleRate = sampleRate)
+            lastAudioAtMs = android.os.SystemClock.elapsedRealtime()
+        }
+
+        override fun onPause() {
+            if (!currentStreamInfo.isMiPlay) return
+            audioRenderer.pauseMusic()
+            updateNowPlaying { it.paused() }
+        }
+
+        override fun onResume() {
+            if (!currentStreamInfo.isMiPlay) return
+            audioRenderer.resumeMusic()
+            updateNowPlaying { it.resumed() }
+        }
+
+        override fun onMetadata(title: String?, artist: String?, album: String?) {
+            if (miPlayReserved) updateNowPlaying { it.copy(title = title, artist = artist, album = album) }
+        }
+
+        override fun onVolume(percent: Int) {
+            audioRenderer.setVolume(percent.coerceIn(0, 100) / 100f)
+            reportSenderVolume(percent.coerceIn(0, 100) / 100f)
+        }
+
+        override fun currentVolume(): Int = context.getSharedPreferences("miplay_playback", Context.MODE_PRIVATE)
+            .getInt("volume", 80).coerceIn(0, 100)
+
+        override fun onEnded(peerIp: String, reason: String?) {
+            miPlayReserved = false
+            miPlaySenderId = ""
+            if (currentStreamInfo.isMiPlay) {
+                mainHandler.removeCallbacks(pauseWatchdog)
+                audioRenderer.stop()
+                nowPlaying = NowPlaying()
+                mediaSession.update(null)
+                currentStreamInfo = StreamInfo()
+                currentState = AirPlayConnectionState.Discovering
+            }
+            Log.i(TAG, "MiPlay session ended${reason?.let { ": $it" }.orEmpty()}")
+        }
+    })
+
+    private fun admitMiPlay(peerIp: String, phoneName: String): Boolean = synchronized(miPlayLock) {
+        val deviceId = "miplay:$peerIp"
+        val onScreen = when {
+            desktopCasting() -> desktopSenderId
+            dlnaCasting() -> dlnaSenderId
+            airPlayStreaming() || currentState == AirPlayConnectionState.Connecting -> airPlaySenderId.ifEmpty { "airplay-pending" }
+            else -> null
+        }
+        val decision = AccessPolicy.decide(
+            activeSettings, deviceId, knownDevices.find(deviceId), onScreen,
+            needsApproval = activeSettings.access != ReceiverSettings.ACCESS_OPEN
+        )
+        when (decision) {
+            AccessPolicy.Decision.BLOCKED -> {
+                Log.i(TAG, "Refused blocked MiPlay sender at ${Log.personal(peerIp)}")
+                return@synchronized false
+            }
+            AccessPolicy.Decision.BUSY -> {
+                Log.i(TAG, "Refused MiPlay sender at ${Log.personal(peerIp)}: another source is active")
+                return@synchronized false
+            }
+            AccessPolicy.Decision.ASK -> {
+                val displayName = phoneName.ifBlank { peerIp }
+                Log.i(TAG, "New MiPlay sender needs TV approval: ${Log.personal(displayName)}")
+                _deviceRequest.value = DeviceRequest(deviceId, displayName, "MiPlay")
+                return@synchronized false
+            }
+            AccessPolicy.Decision.ADMIT -> Unit
+        }
+        knownDevices.put(KnownDevice(deviceId, phoneName.ifBlank { peerIp }, "MiPlay", allowed = true))
+        if (_deviceRequest.value?.deviceId == deviceId) _deviceRequest.value = null
+        if (desktopCasting()) endDesktopSession()
+        if (dlnaOnScreen()) onVideoStopped(null)
+        else if (videoSource == VideoSource.DLNA) hlsPlayer.stop()
+        videoSource = null
+        if (airPlayStreaming() || currentState == AirPlayConnectionState.Connecting) nativeBridge.disconnect()
+        mainHandler.removeCallbacks(stopAwaitingNext)
+        mainHandler.removeCallbacks(dlnaMusicProgress)
+        nowPlaying = NowPlaying()
+        mediaSession.update(null)
+        audioRenderer.stop()
+        hlsPlayer.stop()
+        miPlaySenderId = deviceId
+        miPlayReserved = true
+        Log.i(TAG, "MiPlay sender admitted: ${Log.personal(phoneName)} at ${Log.personal(peerIp)}")
+        true
+    }
 
     // CastBay Desktop (CastBay Link): the receiver side of a computer casting its screen.
     @Volatile private var desktopSession: com.weenas.castbay.service.desktop.LinkSession? = null
@@ -1019,7 +1182,7 @@ class AirPlayManager private constructor(private val context: Context) {
         linkServer.endSession()
     }
 
-    private val linkHost = object : com.weenas.castbay.service.desktop.LinkHost {
+    private val linkHost: com.weenas.castbay.service.desktop.LinkHost = object : com.weenas.castbay.service.desktop.LinkHost {
         override val receiverName: String get() = activeSettings.advertisedName
 
         override fun settings() = activeSettings
@@ -1028,6 +1191,7 @@ class AirPlayManager private constructor(private val context: Context) {
             val settings = activeSettings
             val onScreen = when {
                 desktopCasting() -> desktopSenderId
+                miPlayReserved -> miPlaySenderId
                 dlnaCasting() -> dlnaSenderId
                 airPlayStreaming() -> airPlaySenderId.ifEmpty { "airplay" }
                 else -> null
@@ -1064,22 +1228,30 @@ class AirPlayManager private constructor(private val context: Context) {
         override fun videoFormats() = if (desktopH265Works) listOf("h264", "h265") else listOf("h264")
 
         override fun sessionStarted(session: com.weenas.castbay.service.desktop.LinkSession, deviceId: String, name: String, width: Int, height: Int, fps: Int, h265: Boolean) {
-            Log.i(TAG, "Desktop sender: ${Log.personal(name)}, ${width}x$height, ${if (h265) "H.265" else "H.264"}")
-            synchronized(desktopLock) {
-                // Another sender on screen (a second device taking over is allowed): it makes way.
-                if (dlnaOnScreen()) stopDlnaVideo()
-                if (airPlayStreaming()) nativeBridge.disconnect()
-                mainHandler.removeCallbacks(stopAwaitingNext)
-                desktopSession = session
-                desktopSenderId = deviceId
-                videoRenderer.configure(width, height, h265)
-                displayCastOn = false
-                currentStreamInfo = StreamInfo(
-                    sourceName = name, sourceModel = "CastBay Desktop", videoWidth = width, videoHeight = height,
-                    videoFps = fps, audioSampleRate = 0, audioChannels = 0, isMirroring = true, isPlaying = true, isDesktop = true, sender = name
-                )
-                currentError = null
-                currentState = AirPlayConnectionState.Streaming
+            synchronized(miPlayLock) {
+                if (miPlayReserved && !activeSettings.allowTakeover) {
+                    Log.i(TAG, "Refusing late desktop start while MiPlay owns the output")
+                    linkServer.endSession()
+                    return@synchronized
+                }
+                Log.i(TAG, "Desktop sender: ${Log.personal(name)}, ${width}x$height, ${if (h265) "H.265" else "H.264"}")
+                if (miPlayReserved) miPlayReceiver.stopActiveSession("CastBay Desktop took over the output")
+                synchronized(desktopLock) {
+                    // Another sender on screen (a second device taking over is allowed): it makes way.
+                    if (dlnaOnScreen()) stopDlnaVideo()
+                    if (airPlayStreaming()) nativeBridge.disconnect()
+                    mainHandler.removeCallbacks(stopAwaitingNext)
+                    desktopSession = session
+                    desktopSenderId = deviceId
+                    videoRenderer.configure(width, height, h265)
+                    displayCastOn = false
+                    currentStreamInfo = StreamInfo(
+                        sourceName = name, sourceModel = "CastBay Desktop", videoWidth = width, videoHeight = height,
+                        videoFps = fps, audioSampleRate = 0, audioChannels = 0, isMirroring = true, isPlaying = true, isDesktop = true, sender = name
+                    )
+                    currentError = null
+                    currentState = AirPlayConnectionState.Streaming
+                }
             }
         }
 
@@ -1183,6 +1355,10 @@ class AirPlayManager private constructor(private val context: Context) {
      */
     fun endCasting() {
         Log.i(TAG, "Casting ended from the TV")
+        if (miPlayReserved) {
+            miPlayReceiver.stopActiveSession("stopped from the TV")
+            return
+        }
         if (desktopCasting()) {
             synchronized(desktopLock) {
                 desktopSession = null
@@ -1328,6 +1504,10 @@ class AirPlayManager private constructor(private val context: Context) {
 
     /** The protocol core forwards complete Annex B frames here for MediaCodec decoding. */
     fun onNativeVideoData(data: ByteArray, presentationTimeUs: Long, isH265: Boolean) {
+        if (miPlayReserved) {
+            nativeBridge.disconnect()
+            return
+        }
         var stream = currentStreamInfo
         if (!stream.isMirroring) {
             // The decoder is sized to the display offered to senders (up to 4K with H.265).

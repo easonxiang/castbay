@@ -19,6 +19,7 @@ Nothing, unless you choose to. CastBay does not collect personal information, an
 - AirPlay mirroring and music travel only between your phone and TV, on your local network.
 - When an app casts a video or song (AirPlay video or DLNA), the TV fetches it directly from the address that app provides, just as if you watched it on the TV. The service providing the content is responsible for its data handling.
 - CastBay announces its device name on your local network so your phone can find it.
+- If **MiPlay music casting** is enabled in Settings, CastBay also advertises a MiPlay receiver on your local network and accepts audio from a compatible Xiaomi phone. The phone name, local network address and playback metadata are used and displayed on the TV and may appear in its local logs; they are not sent automatically. If you choose to upload a problem report, phone names and music metadata are removed before sending, while local network addresses may remain as explained below. You can turn MiPlay off in Settings.
 
 ## Lyrics (optional)
 

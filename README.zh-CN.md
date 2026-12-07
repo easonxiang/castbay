@@ -27,7 +27,7 @@
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/weenas/castbay"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="通过 Obtainium 获取更新" height="60"></a>
 </p>
 
-映湾投屏可以把 Android TV、电视盒子、车载屏幕或平板变成接收端，让 iPhone、iPad 和 Mac 投屏、播放音乐和视频，也能接收视频及音乐 App 内置的投屏按钮（DLNA）。**映湾电脑端**还可以把 Windows 或 Linux 电脑的屏幕或窗口投到电视上（[下载](https://castbay.weenas.com/zh/download) · [使用指南](https://castbay.weenas.com/zh/desktop-guide) · [源码](desktop/)）。免费、开源、无广告。
+映湾投屏可以把 Android TV、电视盒子、车载屏幕或平板变成接收端，让 iPhone、iPad 和 Mac 投屏、播放音乐和视频，也能接收视频及音乐 App 内置的投屏按钮（DLNA）。还可接收小米手机通过妙播发起的音乐投屏。**映湾电脑端**还可以把 Windows 或 Linux 电脑的屏幕或窗口投到电视上（[下载](https://castbay.weenas.com/zh/download) · [使用指南](https://castbay.weenas.com/zh/desktop-guide) · [源码](desktop/)）。免费、开源、无广告。
 
 <p align="center"><img src="https://raw.githubusercontent.com/weenas/castbay/main/web/src/assets/screens/home.webp" alt="映湾投屏电视主界面" width="100%"></p>
 <p align="center"><em>主界面：随时等待投屏，显示手机上看到的名称和网络。</em></p>
@@ -44,6 +44,7 @@
 - **音乐播放**：显示模糊专辑封面背景，可选同步歌词（来自 lrclib.net）和圆形播放控制。AirPlay 音乐以 ALAC 无损格式接收；实际格式和音质还取决于发送端及音频输出路径。
 - **视频投放**：兼容的 AirPlay 视频（例如 YouTube、爱奇艺）由电视直接从来源播放，并可选择音轨和字幕。
 - **DLNA**：接收哔哩哔哩、爱奇艺、网易云音乐、QQ 音乐等 App 内置的投屏按钮，支持 iPhone 和 Android 手机；可投放视频（MP4、MKV、WebM、FLV、HLS、DASH 等）和音乐（MP3、AAC、FLAC 等），不支持图片。详见[兼容性说明](https://castbay.weenas.com/zh/compatibility)。
+- **小米妙播音乐投屏**：接收兼容小米手机在局域网内发送的 AAC 音乐；可在设置中关闭。当前仅接收音乐，不支持视频或屏幕镜像。
 - **遥控器或触摸屏操作**：播放时按遥控器下键或触摸屏幕打开快捷菜单，可调整画面比例、查看播放统计、选择音轨和字幕、暂停或快进视频。媒体按键（例如方向盘上的按键）可暂停和切换曲目；连按两次返回键可结束投放，按 Home 可让播放继续。
 - **注重隐私**：可选择允许任何设备、仅允许电视上已授权的设备、首次输入电视显示的 PIN 码或输入密码；也可单独允许或屏蔽设备，以及决定是否接受另一台设备接管。无需账号；只有用户主动选择时才会发送问题报告（发送前会移除个人信息）或匿名使用统计。
 - **多语言**：应用支持英语、简体中文和繁体中文；映湾电脑端支持英语和简体中文。欢迎在 [Hosted Weblate](https://hosted.weblate.org/engage/castbay/) 参与翻译。新语言达到较完整的翻译进度后会加入应用的语言列表；尚未翻译的文本会显示为英语。
@@ -67,6 +68,7 @@ AirPlay 和 DLNA 视频由电视直接从网络获取（类似 Apple TV），因
 - **音频输出**：使用 AudioTrack；AirPlay 音乐按每个音频帧的 NTP 时间播放，镜像音频则在收到后播放。
 - **视频播放**：通过 Media3/ExoPlayer 播放 AirPlay（HLS）视频、DLNA 视频和音乐。
 - **DLNA**：应用内置 UPnP 媒体渲染器，包含 SSDP、AVTransport/RenderingControl 和 GENA 事件。
+- **MiPlay**：独立的 DNS-SD 发现与控制接收模块，通过 Wi-Fi Display 接收 AAC-LC/MPEG-TS 音频，并输出到共享音乐播放器；使用接收器统一的单一投屏源许可策略。
 - **mDNS 发现**：使用 Android NsdManager 发布 UxPlay 生成的 TXT 记录。
 
 ## 从源码构建

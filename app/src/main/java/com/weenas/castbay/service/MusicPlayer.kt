@@ -24,7 +24,7 @@ import java.util.concurrent.atomic.AtomicInteger
  * [IDLE_CLOSE_MS].
  */
 class MusicPlayer(private val volume: () -> Float) {
-    private class Frame(val pcm: ByteArray, val dueUs: Long)
+    private class Frame(val pcm: ByteArray, val dueUs: Long, val sampleRate: Int)
 
     private val queue = LinkedBlockingDeque<Frame>()
     /** Bumped by [flush] and [stop]: the writer then closes its track and starts afresh. */
@@ -32,6 +32,8 @@ class MusicPlayer(private val volume: () -> Float) {
     @Volatile private var track: AudioTrack? = null
     /** When the next frame is due, when the sender's clock is unknown; 0 after a flush. */
     @Volatile private var nextFallbackDueUs = 0L
+    @Volatile private var queuedSampleRate = DEFAULT_SAMPLE_RATE
+    @Volatile private var paused = false
 
     /** How long music waits between arriving and being heard, per the sender; for the UI. */
     @Volatile var delayMs = FALLBACK_DELAY_US / 1000
@@ -51,19 +53,26 @@ class MusicPlayer(private val volume: () -> Float) {
 
     /** [playAtUs]: when to hear it, in [System.currentTimeMillis] time (µs); 0 when unknown. */
     @Synchronized
-    fun queue(pcm: ByteArray, playAtUs: Long) {
-        if (pcm.isEmpty()) return
+    fun queue(pcm: ByteArray, playAtUs: Long, sampleRate: Int = DEFAULT_SAMPLE_RATE) {
+        if (pcm.isEmpty() || paused) return
+        require(sampleRate in MIN_SAMPLE_RATE..MAX_SAMPLE_RATE)
+        if (queuedSampleRate != sampleRate) {
+            queue.clear()
+            nextFallbackDueUs = 0
+            generation.incrementAndGet()
+            queuedSampleRate = sampleRate
+        }
         val now = nowUs()
         // Without the sender's clock, frames follow on from the last: a sender sends its first
         // two seconds in a burst, which timed by arrival would all be due at once.
         val due = if (playAtUs > 0) playAtUs else maxOf(now + FALLBACK_DELAY_US, nextFallbackDueUs)
-        nextFallbackDueUs = due + pcm.size / BYTES_PER_FRAME * 1_000_000L / SAMPLE_RATE
+        nextFallbackDueUs = due + pcm.size / BYTES_PER_FRAME * 1_000_000L / sampleRate
         delayMs = ((due - now) / 1000).coerceAtLeast(0)
         if (queue.size >= MAX_QUEUED) {
             Log.w(TAG, "Music queue full; dropping a frame")
             return
         }
-        queue.add(Frame(pcm, due))
+        queue.add(Frame(pcm, due, sampleRate))
     }
 
     /** Drops music not yet heard: the sender paused, sought or changed track, or left. */
@@ -74,7 +83,29 @@ class MusicPlayer(private val volume: () -> Float) {
         generation.incrementAndGet()
     }
 
-    fun stop() = flush()
+    @Synchronized
+    fun pause() {
+        paused = true
+        queue.clear()
+        nextFallbackDueUs = 0
+        generation.incrementAndGet()
+    }
+
+    @Synchronized
+    fun resume() {
+        queue.clear()
+        nextFallbackDueUs = 0
+        generation.incrementAndGet()
+        paused = false
+    }
+
+    @Synchronized
+    fun stop() {
+        paused = false
+        queue.clear()
+        nextFallbackDueUs = 0
+        generation.incrementAndGet()
+    }
 
     fun setVolume(gain: Float) {
         track?.let { runCatching { it.setVolume(gain) } }
@@ -112,7 +143,8 @@ class MusicPlayer(private val volume: () -> Float) {
                     Diagnostics.record("music", text)
                 }
             }
-            val active = session ?: Session(seen).also { session = it }
+            val active = session?.takeIf { it.sampleRate == frame.sampleRate }
+                ?: Session(seen, frame.sampleRate).also { session?.close(); session = it }
             if (!active.play(frame)) {
                 active.close()
                 session = null
@@ -121,8 +153,8 @@ class MusicPlayer(private val volume: () -> Float) {
     }
 
     /** One track, timed from its first frame until closed. Writer thread only. */
-    private inner class Session(private val generation: Int) {
-        private val out = createTrack().also { track = it }
+    private inner class Session(private val generation: Int, val sampleRate: Int) {
+        private val out = createTrack(sampleRate).also { track = it }
         private val timestamp = AudioTimestamp()
         /** Frames written to [out]. */
         private var written = 0L
@@ -214,7 +246,7 @@ class MusicPlayer(private val volume: () -> Float) {
         /** When the frame at [position] will be heard ([System.currentTimeMillis] µs), once the track reports it. */
         private fun heardUs(position: Long): Long? {
             if (!out.getTimestamp(timestamp) || timestamp.framePosition <= 0) return null
-            val monotonicNs = timestamp.nanoTime + (position - timestamp.framePosition) * 1_000_000_000L / SAMPLE_RATE
+            val monotonicNs = timestamp.nanoTime + (position - timestamp.framePosition) * 1_000_000_000L / sampleRate
             return (monotonicNs - System.nanoTime()) / 1000 + nowUs()
         }
 
@@ -249,9 +281,9 @@ class MusicPlayer(private val volume: () -> Float) {
             return true
         }
 
-        private fun framesFor(us: Long) = us * SAMPLE_RATE / 1_000_000
+        private fun framesFor(us: Long) = us * sampleRate / 1_000_000
 
-        private fun durationUs(pcm: ByteArray) = pcm.size / BYTES_PER_FRAME * 1_000_000L / SAMPLE_RATE
+        private fun durationUs(pcm: ByteArray) = pcm.size / BYTES_PER_FRAME * 1_000_000L / sampleRate
 
         /**
          * What made the music stutter, logged and noted in Diagnostics every so often when there
@@ -305,9 +337,9 @@ class MusicPlayer(private val volume: () -> Float) {
         }
     }
 
-    private fun createTrack(): AudioTrack {
+    private fun createTrack(sampleRate: Int): AudioTrack {
         val channelMask = AudioFormat.CHANNEL_OUT_STEREO
-        val minBuffer = AudioTrack.getMinBufferSize(SAMPLE_RATE, channelMask, AudioFormat.ENCODING_PCM_16BIT)
+        val minBuffer = AudioTrack.getMinBufferSize(sampleRate, channelMask, AudioFormat.ENCODING_PCM_16BIT)
         return AudioTrack.Builder()
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -317,13 +349,13 @@ class MusicPlayer(private val volume: () -> Float) {
             )
             .setAudioFormat(
                 AudioFormat.Builder()
-                    .setSampleRate(SAMPLE_RATE)
+                    .setSampleRate(sampleRate)
                     .setChannelMask(channelMask)
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .build()
             )
             .setTransferMode(AudioTrack.MODE_STREAM)
-            .setBufferSizeInBytes(maxOf(minBuffer * 2, SAMPLE_RATE * TRACK_BUFFER_MS / 1000 * BYTES_PER_FRAME))
+            .setBufferSizeInBytes(maxOf(minBuffer * 2, sampleRate * TRACK_BUFFER_MS / 1000 * BYTES_PER_FRAME))
             .build()
             .also { it.setVolume(volume()) }
     }
@@ -332,7 +364,9 @@ class MusicPlayer(private val volume: () -> Float) {
 
     companion object {
         private const val TAG = "CastBayMusic"
-        private const val SAMPLE_RATE = 44100
+        private const val DEFAULT_SAMPLE_RATE = 44100
+        private const val MIN_SAMPLE_RATE = 8000
+        private const val MAX_SAMPLE_RATE = 192000
         /** 16-bit stereo. */
         private const val BYTES_PER_FRAME = 4
         /** Music heard this long after arriving when the sender's clock isn't known yet. */
