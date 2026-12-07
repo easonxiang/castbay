@@ -166,6 +166,7 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         val peerIp: String = socket.inetAddress.hostAddress ?: ""
         private val closed = AtomicBoolean()
         private val events = LinkedBlockingQueue<Event>()
+        private val metadataGate = MiPlayMetadataGate()
         private var phoneName = peerIp
         private var opened = false
         private var authenticated = false
@@ -367,8 +368,11 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
                 GET_VOLUME -> reply(GET_VOLUME_ACK, frame.sequence, scalar(listener.currentVolume().coerceIn(0, 100)))
                 SET_MEDIA_INFO -> {
                     ack(SET_MEDIA_INFO_ACK, frame.sequence)
-                    parseMediaInfo(frame.payload)?.let { info ->
-                        listener.onMetadata(info.optStringOrNull("title"), info.optStringOrNull("artist"), info.optStringOrNull("album"))
+                    parseMediaInfo(frame.payload)?.let { root ->
+                        val info = root.optJSONObject("mediaInfo") ?: root.optJSONObject("media_info") ?: root
+                        val metadata = MiPlayMetadataParser.parse(root)
+                        Log.i(TAG, "MiPlay media info received beforeOpen=${!opened} rootKeys=${root.keyNames()} fields=${info.keyNames()} parsed=${metadata != null}")
+                        metadata?.let { metadataGate.receive(it)?.let { ready -> listener.onMetadata(ready.title, ready.artist, ready.album) } }
                     }
                 }
                 GET_MEDIA_INFO -> ack(GET_MEDIA_INFO_ACK, frame.sequence)
@@ -378,7 +382,10 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
                 GET_DEVICE_INFO -> reply(GET_DEVICE_INFO_ACK, frame.sequence, deviceInfo())
                 GET_MIRROR_MODE -> reply(GET_MIRROR_MODE_ACK, frame.sequence, scalar(2))
                 SET_LOCAL_DEVICE_INFO -> {
-                    parseMediaInfo(frame.payload)?.optStringOrNull("sourceName")?.let { phoneName = it.take(120) }
+                    parseMediaInfo(frame.payload)?.let { root ->
+                        (root.optJSONObject("mediaInfo") ?: root.optJSONObject("media_info") ?: root)
+                            .optStringOrNull("sourceName")?.let { phoneName = it.take(120) }
+                    }
                     ack(SET_LOCAL_DEVICE_INFO_ACK, frame.sequence)
                 }
                 SET_PLAY_SOURCE -> Unit // Newer clients omit it; observed clients do not wait for its ACK.
@@ -408,6 +415,10 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
             Log.i(TAG, "MiPlay OPEN requested mirror mode=$mirrorMode; negotiating audio-only WFD")
             if (!claim(this, peerIp, phoneName)) error("MiPlay OPEN refused by CastBay access or occupied output slot")
             opened = true
+            metadataGate.onOpen()?.let {
+                listener.onMetadata(it.title, it.artist, it.album)
+                Log.i(TAG, "MiPlay pre-OPEN media info applied to active playback")
+            }
             wfd?.close("reopened by the same phone")
             val next = MiPlayWfdSession(
                 target,
@@ -511,9 +522,14 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
             .getString("device_name", "CastBay").orEmpty().ifBlank { "CastBay" }
 
         private fun parseMediaInfo(bytes: ByteArray): JSONObject? = try {
-            val root = JSONObject(String(bytes, Charsets.UTF_8))
-            root.optJSONObject("mediaInfo") ?: root.optJSONObject("media_info") ?: root
+            JSONObject(String(bytes, Charsets.UTF_8))
         } catch (_: Exception) { null }
+
+        private fun JSONObject.keyNames(): String = keys().asSequence()
+            .take(MAX_LOGGED_MEDIA_INFO_KEYS)
+            .map { it.take(64) }
+            .sorted()
+            .joinToString(",")
     }
 
     private sealed interface Event {
@@ -529,6 +545,7 @@ internal class MiPlayReceiver(context: Context, private val listener: Listener) 
         const val CONTROL_POLL_MS = 500
         const val PRE_AUTH_TIMEOUT_MS = 15_000L
         const val SESSION_IDLE_TIMEOUT_MS = 180_000L
+        const val MAX_LOGGED_MEDIA_INFO_KEYS = 32
         const val OPEN = 0x0000
         const val CLOSE = 0x0002
         const val PAUSE = 0x0004
