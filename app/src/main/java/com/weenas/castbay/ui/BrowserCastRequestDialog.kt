@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
@@ -70,7 +71,7 @@ fun BrowserCastRequestDialog(
                         .clip(CircleShape)
                 )
             } else {
-                val initial = displayName.firstOrNull()?.uppercaseChar()?.toString() ?: "Y"
+                val initial = firstCodePointInitial(displayName)
                 Box(
                     modifier = Modifier
                         .size(48.dp)
@@ -89,6 +90,7 @@ fun BrowserCastRequestDialog(
             Spacer(modifier = Modifier.width(14.dp))
             Text(
                 text = displayName,
+                modifier = Modifier.widthIn(max = 260.dp),
                 color = Color.White,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -108,12 +110,30 @@ fun BrowserCastRequestDialog(
     }
 }
 
+private const val MAX_AVATAR_DIMENSION = 4096
+private const val MAX_AVATAR_TARGET_PX = 128
+
+internal fun firstCodePointInitial(name: String): String {
+    if (name.isEmpty()) return "Y"
+    val cp = name.codePointAt(0)
+    return String(Character.toChars(cp)).uppercase()
+}
+
+internal fun computeAvatarSampleSize(width: Int, height: Int, maxTargetPx: Int = MAX_AVATAR_TARGET_PX): Int {
+    if (width <= 0 || height <= 0 || width > MAX_AVATAR_DIMENSION || height > MAX_AVATAR_DIMENSION) return 0
+    var sampleSize = 1
+    while (width / (sampleSize * 2) >= maxTargetPx && height / (sampleSize * 2) >= maxTargetPx) {
+        sampleSize *= 2
+    }
+    return sampleSize
+}
+
 private suspend fun loadAvatarBitmap(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
         val connection = (URL(url).openConnection() as? HttpURLConnection) ?: return@runCatching null
         connection.connectTimeout = AVATAR_TIMEOUT_MS
         connection.readTimeout = AVATAR_TIMEOUT_MS
-        connection.instanceFollowRedirects = true
+        connection.instanceFollowRedirects = false
         try {
             if (connection.responseCode !in 200..299) return@runCatching null
             connection.inputStream.use { input ->
@@ -128,7 +148,12 @@ private suspend fun loadAvatarBitmap(url: String): ImageBitmap? = withContext(Di
                     buffer.write(chunk, 0, read)
                 }
                 val bytes = buffer.toByteArray()
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                val sampleSize = computeAvatarSampleSize(bounds.outWidth, bounds.outHeight)
+                if (sampleSize <= 0) return@runCatching null
+                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)?.asImageBitmap()
             }
         } finally {
             connection.disconnect()

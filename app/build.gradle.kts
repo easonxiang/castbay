@@ -52,6 +52,8 @@ android {
         resValue("string", "relay_url", if (serverUrl == null) "https://cast.weenas.com" else "")
         val remoteCastUrl = project.findProperty("castbay.remoteCastUrl") as String?
         resValue("string", "remote_cast_url", remoteCastUrl ?: "https://cast.weenas.com")
+        val avatarOrigin = project.findProperty("castbay.avatarOrigin") as String?
+        resValue("string", "avatar_origin", avatarOrigin ?: "https://id.weenas.com")
         // The in-app updater and the daily update check. Store builds (F-Droid) turn both off
         // with -Pcastbay.selfUpdate=false: the store updates the app, and doesn't allow it to.
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())

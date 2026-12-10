@@ -386,7 +386,7 @@ class BrowserCastReceiver(
             "keepalive" -> Unit
             "peer-joined" -> {
                 Log.i(TAG, "A browser requested to cast to this TV")
-                approvalGate.onPeerJoined(canStart(), parseRequester(message))
+                approvalGate.onPeerJoined(canStart(), parseRequester(message, appContext.getString(com.weenas.castbay.R.string.avatar_origin)))
             }
             "offer" -> {
                 if (approvalGate.isPending()) {
@@ -639,16 +639,33 @@ class BrowserCastReceiver(
         private val FACTORY_LOCK = Any()
         @Volatile private var factoryInitialized = false
 
-        internal fun parseRequester(message: JSONObject): BrowserCastRequester {
+        private const val DEFAULT_AVATAR_ORIGIN = "https://id.weenas.com"
+
+        internal fun isValidAvatarUrl(rawUrl: String, allowedOrigin: String = DEFAULT_AVATAR_ORIGIN): Boolean {
+            val uri = runCatching { java.net.URI(rawUrl) }.getOrNull() ?: return false
+            val expected = runCatching { java.net.URI(allowedOrigin) }.getOrNull() ?: return false
+            if (!uri.scheme.equals("https", ignoreCase = true)) return false
+            if (!expected.scheme.equals("https", ignoreCase = true)) return false
+            if (uri.userInfo != null || uri.rawUserInfo != null) return false
+            val host = uri.host ?: return false
+            val expectedHost = expected.host ?: return false
+            if (!host.equals(expectedHost, ignoreCase = true)) return false
+            if (uri.port != expected.port) return false
+            val path = uri.rawPath ?: return false
+            return path.startsWith("/avatars/") && path.length > "/avatars/".length
+        }
+
+        internal fun parseRequester(
+            message: JSONObject,
+            allowedOrigin: String = DEFAULT_AVATAR_ORIGIN
+        ): BrowserCastRequester {
             val requester = message.optJSONObject("requester") ?: return BrowserCastRequester()
-            val displayName = requester.takeUnless { it.isNull("displayName") }
-                ?.optString("displayName")
+            val displayName = (requester.opt("displayName") as? String)
                 ?.trim()
                 ?.takeIf(String::isNotEmpty)
-            val avatarUrl = requester.takeUnless { it.isNull("avatarUrl") }
-                ?.optString("avatarUrl")
+            val avatarUrl = (requester.opt("avatarUrl") as? String)
                 ?.trim()
-                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                ?.takeIf { isValidAvatarUrl(it, allowedOrigin) }
             return BrowserCastRequester(displayName = displayName, avatarUrl = avatarUrl)
         }
     }

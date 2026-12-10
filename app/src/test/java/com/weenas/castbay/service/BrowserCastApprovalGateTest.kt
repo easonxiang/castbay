@@ -150,25 +150,55 @@ class BrowserCastApprovalGateTest {
     }
 
     @Test
-    fun parseRequesterExtractsValidFieldsAndFallsBackOnInvalidOrMissing() {
+    fun parseRequesterExtractsValidFieldsAndRejectsUnsafeUrlsAndNonStrings() {
         val full = BrowserCastReceiver.parseRequester(
             org.json.JSONObject(
-                """{"type":"peer-joined","requester":{"displayName":"  Alice  ","avatarUrl":"https://cdn.example.com/a.png"}}"""
+                """{"type":"peer-joined","requester":{"displayName":"  Alice  ","avatarUrl":"https://id.weenas.com/avatars/abc123"}}"""
             )
         )
         assertEquals("Alice", full.displayName)
-        assertEquals("https://cdn.example.com/a.png", full.avatarUrl)
+        assertEquals("https://id.weenas.com/avatars/abc123", full.avatarUrl)
 
         val bare = BrowserCastReceiver.parseRequester(
             org.json.JSONObject("""{"type":"peer-joined"}""")
         )
         assertEquals(BrowserCastRequester(displayName = null, avatarUrl = null), bare)
 
-        val emptyAndBadUrl = BrowserCastReceiver.parseRequester(
+        val nonStrings = BrowserCastReceiver.parseRequester(
             org.json.JSONObject(
-                """{"type":"peer-joined","requester":{"displayName":"   ","avatarUrl":"javascript:alert(1)"}}"""
+                """{"type":"peer-joined","requester":{"displayName":12345,"avatarUrl":{"url":"https://id.weenas.com/avatars/a"}}}"""
             )
         )
-        assertEquals(BrowserCastRequester(displayName = null, avatarUrl = null), emptyAndBadUrl)
+        assertEquals(BrowserCastRequester(displayName = null, avatarUrl = null), nonStrings)
+
+        val invalidUrls = listOf(
+            "javascript:alert(1)",
+            "http://id.weenas.com/avatars/abc123",
+            "https://cdn.example.com/a.png",
+            "https://evil.example/avatars/abc123",
+            "https://id.weenas.com@evil.example/avatars/abc123",
+            "https://id.weenas.com:8443/avatars/abc123",
+            "https://id.weenas.com/other/a.png",
+            "https://id.weenas.com/avatars/"
+        )
+        for (badUrl in invalidUrls) {
+            val parsed = BrowserCastReceiver.parseRequester(
+                org.json.JSONObject(
+                    """{"type":"peer-joined","requester":{"displayName":"   ","avatarUrl":"$badUrl"}}"""
+                )
+            )
+            assertEquals("Expected $badUrl to be rejected", BrowserCastRequester(displayName = null, avatarUrl = null), parsed)
+        }
+    }
+
+    @Test
+    fun avatarSampleSizeAndCodePointInitialHandleBoundsAndSurrogates() {
+        assertEquals(0, com.weenas.castbay.ui.computeAvatarSampleSize(0, 100))
+        assertEquals(0, com.weenas.castbay.ui.computeAvatarSampleSize(5000, 100))
+        assertEquals(1, com.weenas.castbay.ui.computeAvatarSampleSize(128, 128))
+        assertEquals(8, com.weenas.castbay.ui.computeAvatarSampleSize(1024, 1024))
+        assertEquals("😀", com.weenas.castbay.ui.firstCodePointInitial("😀Alice"))
+        assertEquals("A", com.weenas.castbay.ui.firstCodePointInitial("alice"))
+        assertEquals("Y", com.weenas.castbay.ui.firstCodePointInitial(""))
     }
 }
