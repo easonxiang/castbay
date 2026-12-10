@@ -200,5 +200,7 @@ class BrowserCastApprovalGateTest {
         assertEquals("😀", com.weenas.castbay.ui.firstCodePointInitial("😀Alice"))
         assertEquals("A", com.weenas.castbay.ui.firstCodePointInitial("alice"))
         assertEquals("Y", com.weenas.castbay.ui.firstCodePointInitial(""))
+        assertEquals("Reject (60s)", com.weenas.castbay.ui.formatRejectCountdown("Reject", 60))
+        assertEquals("拒绝 (0s)", com.weenas.castbay.ui.formatRejectCountdown("拒绝", -1))
     }
 }

@@ -143,8 +143,8 @@
     <string name="web_cast_default_requester">映湾帐号用户</string>
     <string name="web_cast_init_failed">电视无法启动浏览器投屏。</string>
     <string name="web_cast_direct_failed">媒体直连失败，请检查两台设备是否能在网络中互相访问。</string>
-    <string name="web_cast_request_title">有浏览器想要投屏到这台电视</string>
-    <string name="web_cast_request_help">允许后将开始屏幕镜像。60 秒内未确认将自动拒绝。</string>
+    <string name="web_cast_request_title">想要投屏到这台电视</string>
+    <string name="web_cast_request_help">允许后将开始屏幕镜像。</string>
     <string name="web_cast_allow">允许</string>
     <string name="web_cast_reject">拒绝</string>
     <string name="setting_dlna">DLNA 投屏（App 自带投屏按钮）</string>

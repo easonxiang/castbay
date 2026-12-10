@@ -15,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,6 +34,7 @@ import androidx.compose.ui.unit.sp
 import com.weenas.castbay.R
 import com.weenas.castbay.service.BrowserCastRequester
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.net.HttpURLConnection
@@ -40,6 +42,10 @@ import java.net.URL
 
 private const val MAX_AVATAR_BYTES = 512 * 1024
 private const val AVATAR_TIMEOUT_MS = 3_000
+private const val REQUEST_TIMEOUT_SECONDS = 60
+
+internal fun formatRejectCountdown(label: String, remainingSeconds: Int): String =
+    "$label (${remainingSeconds.coerceAtLeast(0)}s)"
 
 /**
  * Prompts the TV user when a browser joins a pairing room (`peer-joined`), so remote-controlled
@@ -54,9 +60,19 @@ fun BrowserCastRequestDialog(
     val displayName = requester.displayName?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.web_cast_default_requester)
     var avatarBitmap by remember(requester.avatarUrl) { mutableStateOf<ImageBitmap?>(null) }
+    var remainingSeconds by remember(requester) { mutableIntStateOf(REQUEST_TIMEOUT_SECONDS) }
 
     LaunchedEffect(requester.avatarUrl) {
         avatarBitmap = requester.avatarUrl?.let { loadAvatarBitmap(it) }
+    }
+
+    LaunchedEffect(requester) {
+        remainingSeconds = REQUEST_TIMEOUT_SECONDS
+        while (remainingSeconds > 0) {
+            delay(1_000L)
+            remainingSeconds -= 1
+        }
+        onAnswer(false)
     }
 
     CastBayDialog(onDismiss = { onAnswer(false) }, showBrand = false) {
@@ -103,7 +119,7 @@ fun BrowserCastRequestDialog(
             title = stringResource(R.string.web_cast_request_title),
             help = stringResource(R.string.web_cast_request_help),
             allowLabel = stringResource(R.string.web_cast_allow),
-            declineLabel = stringResource(R.string.web_cast_reject),
+            declineLabel = formatRejectCountdown(stringResource(R.string.web_cast_reject), remainingSeconds),
             focusKey = requester,
             onAnswer = onAnswer
         )
