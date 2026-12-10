@@ -223,7 +223,13 @@ class AirPlayManager private constructor(private val context: Context) {
     @Volatile private var activeSettings = ReceiverSettings()
     private val _browserCastCode = kotlinx.coroutines.flow.MutableStateFlow<String?>(null)
     val browserCastCode: kotlinx.coroutines.flow.StateFlow<String?> = _browserCastCode
+    private val _browserCastPairingState = kotlinx.coroutines.flow.MutableStateFlow<BrowserCastPairingState>(BrowserCastPairingState.Empty)
+    val browserCastPairingState: kotlinx.coroutines.flow.StateFlow<BrowserCastPairingState> = _browserCastPairingState
     @Volatile private var browserCastReceiver: BrowserCastReceiver? = null
+
+    fun refreshBrowserCastPairing() {
+        browserCastReceiver?.start()
+    }
 
     /** Who started the video in [hlsPlayer]: AirPlay (e.g. YouTube) or DLNA (e.g. Bilibili's cast button). */
     private enum class VideoSource { AIRPLAY, DLNA }
@@ -582,7 +588,10 @@ class AirPlayManager private constructor(private val context: Context) {
                 onStopped = ::onBrowserCastStopped,
                 onFailure = ::onBrowserCastFailure,
                 onSignalingReady = ::onBrowserCastSignalingReady,
-                onPairingCode = { _browserCastCode.value = it },
+                onPairingState = {
+                    _browserCastPairingState.value = it
+                    _browserCastCode.value = it.displayedCode
+                },
                 onVideoSizeChanged = ::onBrowserCastVideoSizeChanged,
                 onApprovalRequested = ::onBrowserCastApprovalRequested
             )
@@ -645,6 +654,7 @@ class AirPlayManager private constructor(private val context: Context) {
         browserCastReceiver?.stop()
         browserCastReceiver = null
         _browserCastCode.value = null
+        _browserCastPairingState.value = BrowserCastPairingState.Empty
         _browserCastRequest.value = null
         desktopSession = null
         desktopSenderId = ""

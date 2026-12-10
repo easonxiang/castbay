@@ -136,6 +136,14 @@
     <string name="web_cast_home_url">cast.weenas.com</string>
     <string name="web_cast_home_code">Pairing code: %1$s</string>
     <string name="web_cast_scan_hint">Scan with your phone to cast</string>
+    <string name="pairing_scan_or_open">Scan, or open in a computer browser</string>
+    <string name="pairing_enter_code">Enter code %1$s</string>
+    <string name="pairing_code_placeholder">··· ···</string>
+    <string name="pairing_updating">Updating pairing code…</string>
+    <string name="pairing_failed">Couldn’t update the pairing code.</string>
+    <string name="pairing_refresh">Refresh code</string>
+    <string name="quick_more_settings">More settings</string>
+    <string name="network_settings_unavailable">Network settings aren’t available on this TV.</string>
     <string name="web_cast_signal_failed">Could not reach the pairing service. Check the TV\'s internet connection.</string>
     <string name="web_cast_busy">Another device is already casting. Stop it first or allow takeover in Settings.</string>
     <string name="web_cast_default_requester">Yingwan Account User</string>

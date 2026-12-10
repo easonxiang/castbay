@@ -3,6 +3,12 @@ package com.weenas.castbay.ui.screen
 import com.weenas.castbay.ui.usingKeys
 import android.view.SurfaceHolder
 import android.view.SurfaceView
+import android.content.ComponentName
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.provider.Settings
+import android.text.format.DateFormat
+import android.widget.Toast
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -52,14 +58,22 @@ import androidx.compose.foundation.basicMarquee
 import com.weenas.castbay.ui.MediaIcons
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import com.weenas.castbay.ui.LocalBackgroundImage
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
@@ -75,6 +89,13 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontFamily
 import com.weenas.castbay.service.NetworkStatus
+import com.weenas.castbay.service.BrowserCastPairingState
+import com.weenas.castbay.ui.HomeLayoutMode
+import com.weenas.castbay.ui.NetworkSettingsTarget
+import com.weenas.castbay.ui.formatHomeClock
+import com.weenas.castbay.ui.formatPairingCode
+import com.weenas.castbay.ui.homeLayoutMode
+import com.weenas.castbay.ui.networkSettingsTargets
 import android.Manifest
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -99,13 +120,18 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.foundation.focusGroup
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import java.util.Date
+import java.util.Locale
 import com.weenas.castbay.service.AirPlayConnectionState
 import com.weenas.castbay.viewmodel.AirPlayViewModel
 import com.weenas.castbay.ui.timedMeasure
@@ -115,6 +141,9 @@ import com.weenas.castbay.ui.timedComposition
 @Composable
 fun MirrorScreen(viewModel: AirPlayViewModel) {
     val state by viewModel.state.collectAsState()
+    if (state.connectionState == AirPlayConnectionState.Streaming) {
+        androidx.compose.runtime.SideEffect { viewModel.setHomeQuickSettingsOpen(false) }
+    }
 
     // Mirroring and AirPlay video own the whole screen: no app bar, no padding, just the picture.
     val stream = state.streamInfo
@@ -443,18 +472,27 @@ private val HOME_STATUS_MIN_HEIGHT = 190.dp
 private val SHORT_HOME_STATUS_MIN_HEIGHT = 88.dp
 private val SHORT_HOME_HEIGHT = 500.dp
 
-/**
- * The home screen in every receiver state: the brand at the top, [status] in the middle and the
- * buttons below, with the status area a fixed minimum height so the brand and buttons don't
- * move when the receiver starts, stops or waits.
- */
+/** The brand and status area keep one geometry while receiver and pairing states change. */
 @Composable
 private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, status: @Composable ColumnScope.() -> Unit) {
     val crashNotice by viewModel.crashNotice.collectAsState()
     val consentNeeded by viewModel.consentNeeded.collectAsState()
     val settings by viewModel.settings.collectAsState()
-    val browserCastCode by viewModel.browserCastCode.collectAsState()
-    val activeCode = browserCastCode?.takeIf { settings.webCastingEnabled && it.isNotBlank() }
+    val pairingState by viewModel.browserCastPairingState.collectAsState()
+    val quickSettingsOpen by viewModel.homeQuickSettingsOpen.collectAsState()
+    val settingsFocus = remember { FocusRequester() }
+    val panelFirstFocus = remember { FocusRequester() }
+    var panelWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(quickSettingsOpen) {
+        if (quickSettingsOpen) {
+            withFrameNanos { panelFirstFocus.requestFocus() }
+            panelWasOpen = true
+        } else if (panelWasOpen) {
+            delay(160)
+            settingsFocus.requestFocus()
+            panelWasOpen = false
+        }
+    }
     var showReceiverInfo by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Let the brand, status and controls reach the screen before composing the secondary
@@ -463,58 +501,56 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
         showReceiverInfo = true
     }
     timedComposition("home.screen") {
-        HomeLayout(actions = {
-            HomeActions(viewModel, focusFirst = !(consentNeeded && showNotice))
-        }, info = {
-            if (showReceiverInfo) {
-                timedComposition("home.receiver-info") { ReceiverInfo(viewModel = viewModel) }
-            }
-        }, pairing = activeCode?.let { code ->
-            { BrowserCastPairing(code) }
-        }) {
+        Box(Modifier.fillMaxSize()) {
+            HomeLayout(
+                header = {
+                    HomeHeader(
+                        viewModel = viewModel,
+                        deviceName = settings.advertisedName,
+                        focusFirst = !(consentNeeded && showNotice),
+                        settingsFocus = settingsFocus,
+                        onSettingsClick = { viewModel.setHomeQuickSettingsOpen(true) }
+                    )
+                },
+                rightPanel = {
+                    if (settings.webCastingEnabled) {
+                        BrowserCastPairingCard(
+                            state = pairingState,
+                            onRefresh = viewModel::refreshBrowserCastPairing
+                        )
+                    } else if (showReceiverInfo) {
+                        timedComposition("home.receiver-info") { ReceiverInfo(viewModel = viewModel) }
+                    } else {
+                        ReceiverInfoPlaceholder()
+                    }
+                }
+            ) {
             val statusBlock: @Composable () -> Unit = {
                 val notice = crashNotice
                 if (notice != null && showNotice) CrashNoticeCard(notice, viewModel)
                 else if (consentNeeded && showNotice) ConsentCard(viewModel)
                 else status()
             }
-            if (activeCode != null) {
-                timedComposition("home.primary") {
-                    BrandTitle(modifier = Modifier.timedMeasure("home.brand"))
-                    Spacer(modifier = Modifier.height(6.dp))
-                    BrandSlogan(fontSize = 18.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    Spacer(modifier = Modifier.height(4.dp))
-                    Text(stringResource(R.string.app_tagline), fontSize = 16.sp, color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    Box(
-                        modifier = Modifier.weight(1f).fillMaxWidth().padding(vertical = 10.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        BrowserCastPairing(activeCode)
-                    }
-                    Column(
-                        modifier = Modifier.timedMeasure("home.status"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
-                    ) { statusBlock() }
-                }
-            } else {
                 timedComposition("home.primary") {
                     BrandTitle(modifier = Modifier.timedMeasure("home.brand"))
                     Spacer(modifier = Modifier.height(12.dp))
-                    // Centred like the lines around it, and small enough for the English one to fit a line.
                     BrandSlogan(fontSize = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(6.dp))
-                    // Centred like the slogan above it: the English one takes two lines.
                     Text(stringResource(R.string.app_tagline), fontSize = 18.sp, color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(16.dp))
-                    Column(
-                        modifier = Modifier.heightIn(min = if (LocalShortHome.current) SHORT_HOME_STATUS_MIN_HEIGHT else HOME_STATUS_MIN_HEIGHT)
-                            .timedMeasure("home.status"),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+                    val statusHeight = if (LocalShortHome.current) SHORT_HOME_STATUS_MIN_HEIGHT else HOME_STATUS_MIN_HEIGHT
+                    Box(
+                        Modifier.fillMaxWidth().height(statusHeight).verticalScroll(rememberScrollState()).timedMeasure("home.status"),
+                        contentAlignment = Alignment.Center
                     ) { statusBlock() }
-                }
             }
+            }
+            QuickSettingsOverlay(
+                viewModel = viewModel,
+                visible = quickSettingsOpen,
+                firstFocus = panelFirstFocus,
+                onDismiss = { viewModel.setHomeQuickSettingsOpen(false) }
+            )
         }
     }
 }
@@ -592,14 +628,65 @@ private fun ConsentCard(viewModel: AirPlayViewModel) {
     }
 }
 
+@Composable
+private fun HomeHeader(
+    viewModel: AirPlayViewModel,
+    deviceName: String,
+    focusFirst: Boolean,
+    settingsFocus: FocusRequester,
+    onSettingsClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val widthDp = LocalConfiguration.current.screenWidthDp
+    var now by remember { mutableStateOf(Date()) }
+    LaunchedEffect(Unit) {
+        while (true) {
+            val current = System.currentTimeMillis()
+            now = Date(current)
+            delay(60_000L - current % 60_000L)
+        }
+    }
+    Box(Modifier.fillMaxWidth().height(64.dp)) {
+        Text(
+            formatHomeClock(now, DateFormat.is24HourFormat(context), Locale.getDefault()),
+            color = Color.White,
+            fontSize = 17.sp,
+            modifier = Modifier.align(Alignment.CenterStart).padding(start = if (widthDp >= 840) 48.dp else 16.dp)
+        )
+        Text(
+            deviceName,
+            color = Color.White,
+            fontSize = 18.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            modifier = Modifier.align(Alignment.Center).fillMaxWidth(if (widthDp >= 840) 0.38f else 0.24f)
+        )
+        Row(
+            modifier = Modifier.align(Alignment.CenterEnd).padding(end = if (widthDp >= 840) 48.dp else 16.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (widthDp >= 840) 10.dp else 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NetworkHomeAction(viewModel)
+            HomeActions(viewModel, focusFirst, settingsFocus, onSettingsClick)
+        }
+    }
+}
+
 /** Settings, Help and About shortcuts stay in the upper-right corner of the home screen. */
 @Composable
-private fun HomeActions(viewModel: AirPlayViewModel, focusFirst: Boolean = true) {
+private fun HomeActions(
+    viewModel: AirPlayViewModel,
+    focusFirst: Boolean,
+    settingsFocus: FocusRequester,
+    onSettingsClick: () -> Unit
+) {
     val update by viewModel.update.collectAsState()
     Row(
         modifier = Modifier.timedMeasure("home.actions"),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.Top
+        verticalAlignment = Alignment.CenterVertically
     ) {
         HomeAction(
             label = stringResource(R.string.about), kind = HomeActionKind.ABOUT, badge = update != null,
@@ -613,9 +700,208 @@ private fun HomeActions(viewModel: AirPlayViewModel, focusFirst: Boolean = true)
         )
         HomeAction(
             label = stringResource(R.string.settings), kind = HomeActionKind.SETTINGS,
-            modifier = if (focusFirst && viewModel.homeFocus == "settings") Modifier.initialFocus() else Modifier,
-            onClick = { viewModel.navigateToSettings() }
+            modifier = (if (focusFirst && viewModel.homeFocus == "settings") Modifier.initialFocus() else Modifier)
+                .focusRequester(settingsFocus),
+            onClick = onSettingsClick
         )
+    }
+}
+
+@Composable
+private fun NetworkHomeAction(viewModel: AirPlayViewModel) {
+    val network by viewModel.network.collectAsState()
+    var focused by remember { mutableStateOf(false) }
+    val label = networkLabel(network)
+    val context = LocalContext.current
+    Surface(
+        onClick = {
+            if (!openNetworkSettings(context, network.type)) {
+                Toast.makeText(context, context.getString(R.string.network_settings_unavailable), Toast.LENGTH_SHORT).show()
+            }
+        },
+        shape = RoundedCornerShape(18.dp),
+        color = if (focused) Color(0xFF5441A8) else Color.Transparent,
+        border = if (focused) BorderStroke(2.dp, Color.White) else null,
+        modifier = Modifier
+            .onFocusChanged { focused = it.hasFocus }
+            .animateContentSize()
+            .height(44.dp)
+            .widthIn(min = 48.dp)
+            .semantics { contentDescription = label }
+    ) {
+        Row(
+            Modifier.padding(horizontal = if (focused) 12.dp else 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NetworkGlyph(network.type, Modifier.size(24.dp))
+            if (focused) Text(label, color = Color.White, fontSize = 16.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun NetworkGlyph(type: NetworkStatus.Type, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier) {
+        val color = Color.White
+        val stroke = Stroke(width = size.minDimension * 0.09f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
+        val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.72f)
+        when (type) {
+            NetworkStatus.Type.WIFI -> {
+                for (scale in listOf(0.8f, 0.55f, 0.3f)) {
+                    drawArc(color, 225f, 90f, false,
+                        androidx.compose.ui.geometry.Offset(center.x - size.width * scale / 2f, center.y - size.height * scale / 2f),
+                        androidx.compose.ui.geometry.Size(size.width * scale, size.height * scale), style = stroke)
+                }
+                drawCircle(color, size.minDimension * 0.07f, center)
+            }
+            NetworkStatus.Type.ETHERNET -> {
+                val left = size.width * 0.22f
+                val top = size.height * 0.22f
+                drawRoundRect(color, androidx.compose.ui.geometry.Offset(left, top),
+                    androidx.compose.ui.geometry.Size(size.width * 0.56f, size.height * 0.50f),
+                    cornerRadius = androidx.compose.ui.geometry.CornerRadius(size.minDimension * 0.08f), style = stroke)
+                for (i in 0..2) {
+                    val x = size.width * (0.38f + i * 0.12f)
+                    drawLine(color, androidx.compose.ui.geometry.Offset(x, size.height * 0.72f),
+                        androidx.compose.ui.geometry.Offset(x, size.height * 0.88f), stroke.width)
+                }
+            }
+            NetworkStatus.Type.OTHER -> {
+                drawCircle(color, size.minDimension * 0.30f, center, style = stroke)
+                drawLine(color, androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.14f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.5f, size.height * 0.46f), stroke.width)
+            }
+            NetworkStatus.Type.NONE -> {
+                drawCircle(color, size.minDimension * 0.30f, center, style = stroke)
+                drawLine(color, androidx.compose.ui.geometry.Offset(size.width * 0.24f, size.height * 0.24f),
+                    androidx.compose.ui.geometry.Offset(size.width * 0.76f, size.height * 0.76f), stroke.width)
+            }
+        }
+    }
+}
+
+private fun openNetworkSettings(context: android.content.Context, type: NetworkStatus.Type): Boolean {
+    val packageManager = context.packageManager
+    for (target in networkSettingsTargets(type)) {
+        val intent = when (target) {
+            NetworkSettingsTarget.XIAOMI_ETHERNET -> Intent("com.xiaomi.mitv.settings.ETHERNET_SETTINGS")
+            NetworkSettingsTarget.XIAOMI_WIFI -> Intent().setComponent(ComponentName(
+                "com.xiaomi.mitv.settings", "com.xiaomi.mitv.settings.MitvWifiActivity"
+            ))
+            NetworkSettingsTarget.ANDROID_TV_NETWORK -> Intent().setComponent(ComponentName(
+                "com.android.tv.settings", "com.android.tv.settings.connectivity.NetworkActivity"
+            ))
+            NetworkSettingsTarget.WIFI_SETTINGS -> Intent(Settings.ACTION_WIFI_SETTINGS)
+            NetworkSettingsTarget.SYSTEM_SETTINGS -> Intent(Settings.ACTION_SETTINGS)
+            NetworkSettingsTarget.TCL_SETTINGS -> Intent().setComponent(ComponentName(
+                "com.tcl.settings", "com.tcl.settings.ui.MainActivity"
+            ))
+        }
+        val opened = runCatching {
+            val activity = packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY)?.activityInfo
+                ?: return@runCatching false
+            if (!activity.enabled || !activity.exported) return@runCatching false
+            context.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            true
+        }.getOrDefault(false)
+        if (opened) return true
+    }
+    return false
+}
+
+@Composable
+private fun QuickSettingsOverlay(
+    viewModel: AirPlayViewModel,
+    visible: Boolean,
+    firstFocus: FocusRequester,
+    onDismiss: () -> Unit
+) {
+    BackHandler(enabled = visible, onBack = onDismiss)
+    val configuration = LocalConfiguration.current
+    val wide = homeLayoutMode(configuration.screenWidthDp) == HomeLayoutMode.WIDE
+    val panelWidth = minOf(420, (configuration.screenWidthDp - 32).coerceAtLeast(1)).dp
+    val endPadding = if (wide) 48.dp else 16.dp
+    val transition = androidx.compose.animation.core.updateTransition(visible, label = "quick-settings")
+    val scrimAlpha by transition.animateFloat(label = "quick-settings-scrim") { if (it) 0.28f else 0f }
+    Box(Modifier.fillMaxSize().zIndex(5f)) {
+        Box(
+            Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrimAlpha))
+                .clickable(enabled = visible, indication = null, interactionSource = remember { MutableInteractionSource() }) { onDismiss() }
+                .focusProperties { canFocus = false }
+        )
+        Box(Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = endPadding)) {
+            AnimatedVisibility(
+                visible = visible,
+                enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f)),
+                exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f))
+            ) {
+                QuickSettingsPanel(viewModel, panelWidth, firstFocus, onDismiss)
+            }
+        }
+    }
+}
+
+@Composable
+@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
+private fun QuickSettingsPanel(
+    viewModel: AirPlayViewModel,
+    width: androidx.compose.ui.unit.Dp,
+    firstFocus: FocusRequester,
+    onDismiss: () -> Unit
+) {
+    val settings by viewModel.settings.collectAsState()
+    val shortScreen = LocalConfiguration.current.screenHeightDp < SHORT_HOME_HEIGHT.value.toInt()
+    Column(
+        modifier = Modifier.width(width).heightIn(max = (LocalConfiguration.current.screenHeightDp - 88).coerceAtLeast(160).dp)
+            .clip(RoundedCornerShape(24.dp)).background(Color(0xE6211638))
+            .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(24.dp))
+            .focusGroup().focusProperties { exit = { FocusRequester.Cancel } }
+            .then(if (shortScreen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Text(stringResource(R.string.settings), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+        QuickToggle(
+            label = stringResource(R.string.setting_web_casting),
+            checked = settings.webCastingEnabled,
+            modifier = Modifier.focusRequester(firstFocus)
+        ) { enabled -> viewModel.updateSettings { it.copy(webCastingEnabled = enabled) } }
+        QuickToggle(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
+            viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
+        }
+        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+        AccessSetting(settings, viewModel)
+        ChoiceSetting(
+            label = stringResource(R.string.setting_takeover),
+            value = if (settings.allowTakeover) QUICK_TAKEOVER_ALLOW else QUICK_TAKEOVER_REFUSE,
+            choices = listOf(QUICK_TAKEOVER_REFUSE, QUICK_TAKEOVER_ALLOW),
+            display = { stringResource(if (it == QUICK_TAKEOVER_ALLOW) R.string.setting_takeover_allow else R.string.setting_takeover_refuse) }
+        ) { choice -> viewModel.updateSettings { it.copy(allowTakeover = choice == QUICK_TAKEOVER_ALLOW) } }
+        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
+        TextButton(onClick = { onDismiss(); viewModel.navigateToSettings() }) {
+            Text(stringResource(R.string.quick_more_settings), color = Color(0xFF79D9F7), fontSize = 16.sp)
+        }
+    }
+}
+
+private const val QUICK_TAKEOVER_REFUSE = "Refuse"
+private const val QUICK_TAKEOVER_ALLOW = "Allow"
+
+@Composable
+private fun QuickToggle(label: String, checked: Boolean, modifier: Modifier = Modifier, onChanged: (Boolean) -> Unit) {
+    var focused by remember { mutableStateOf(false) }
+    Row(
+        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
+            .background(if (focused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
+            .onFocusChanged { focused = it.hasFocus }
+            .toggleable(value = checked, role = Role.Switch, onValueChange = onChanged)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
+        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -759,9 +1045,8 @@ private val LocalShortHome = staticCompositionLocalOf { false }
  */
 @Composable
 private fun HomeLayout(
-    actions: @Composable () -> Unit,
-    info: @Composable () -> Unit,
-    pairing: (@Composable () -> Unit)? = null,
+    header: @Composable () -> Unit,
+    rightPanel: @Composable () -> Unit,
     primary: @Composable ColumnScope.() -> Unit
 ) {
     // The home screen only needs the activity's configured window size to choose its layout.
@@ -770,98 +1055,109 @@ private fun HomeLayout(
     val configuration = LocalConfiguration.current
     val maxWidth = configuration.screenWidthDp.dp
     val maxHeight = configuration.screenHeightDp.dp
-    val needsVerticalScroll = maxHeight < SHORT_HOME_HEIGHT
-    Box(modifier = Modifier.fillMaxSize().timedMeasure("home.layout")) {
-        if (maxWidth >= 840.dp) {
-            val padding = if (maxHeight < SHORT_HOME_HEIGHT) 12.dp else 24.dp
-            val side = maxHeight - padding * 2
-            CompositionLocalProvider(LocalShortHome provides (maxHeight < SHORT_HOME_HEIGHT)) {
-                Row(modifier = Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = padding)) {
+    val shortScreen = maxHeight < SHORT_HOME_HEIGHT
+    val wide = homeLayoutMode(maxWidth.value.toInt()) == HomeLayoutMode.WIDE
+    Column(modifier = Modifier.fillMaxSize().timedMeasure("home.layout")) {
+        header()
+        CompositionLocalProvider(LocalShortHome provides shortScreen) {
+            if (wide) {
+                Row(Modifier.fillMaxSize().padding(horizontal = 48.dp, vertical = 24.dp)) {
                     Column(
-                        modifier = Modifier.weight(1f)
-                            .then(if (needsVerticalScroll && pairing == null) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                            .then(if (pairing != null) Modifier.height(side) else Modifier.heightIn(min = side))
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .then(if (shortScreen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                             .timedMeasure("home.primary"),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = if (pairing != null) Arrangement.SpaceBetween else Arrangement.Center,
+                        verticalArrangement = Arrangement.Center,
                         content = { timedComposition("home.primary.content") { primary() } }
                     )
-                    Spacer(modifier = Modifier.width(48.dp))
+                    Spacer(Modifier.width(48.dp))
                     Box(
-                        modifier = Modifier.weight(1f)
-                            .then(if (needsVerticalScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
-                            .heightIn(min = side)
-                            .padding(top = if (maxHeight < SHORT_HOME_HEIGHT) 64.dp else 0.dp)
+                        modifier = Modifier.weight(1f).fillMaxHeight()
+                            .then(if (shortScreen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                             .timedMeasure("home.receiver-info"),
                         contentAlignment = Alignment.Center
                     ) {
-                        timedComposition("home.receiver-info.content") { info() }
+                        timedComposition("home.receiver-info.content") { rightPanel() }
                     }
                 }
-            }
-        } else {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .verticalScroll(rememberScrollState())
-                    // Reserve a slim top lane for the three corner shortcuts so they never cover
-                    // the brand or status on a tall, narrow screen.
-                    .padding(start = 24.dp, end = 24.dp, top = 88.dp, bottom = 24.dp)
-                    .timedMeasure("home.narrow-content"),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center
-            ) {
-                timedComposition("home.primary.content") { primary() }
-                Spacer(modifier = Modifier.height(32.dp))
-                timedComposition("home.receiver-info.content") { info() }
+            } else {
+                Column(
+                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        .padding(horizontal = 24.dp, vertical = 24.dp).timedMeasure("home.narrow-content"),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    timedComposition("home.primary.content") { primary() }
+                    Spacer(Modifier.height(24.dp))
+                    timedComposition("home.receiver-info.content") { rightPanel() }
+                }
             }
         }
-        Box(
-            modifier = Modifier.align(Alignment.TopEnd)
-                .padding(top = if (maxHeight < SHORT_HOME_HEIGHT) 12.dp else 24.dp, end = if (maxWidth >= 840.dp) 48.dp else 24.dp)
-        ) { actions() }
     }
 }
 
 @Composable
-private fun BrowserCastPairing(code: String) {
-    val url = "https://cast.weenas.com/?code=$code"
-    val bitmap = remember(url) { QrCode.bitmap(url, 320)?.asImageBitmap() } ?: return
-    val qrSize = ((LocalConfiguration.current.screenHeightDp - 330).coerceIn(112, 200)).dp
+private fun BrowserCastPairingCard(state: BrowserCastPairingState, onRefresh: () -> Unit) {
+    val configuration = LocalConfiguration.current
+    val qrSize = when {
+        configuration.screenHeightDp < SHORT_HOME_HEIGHT.value.toInt() -> 112.dp
+        configuration.screenWidthDp >= 840 -> 176.dp
+        else -> 144.dp
+    }
+    val code = state.displayedCode
+    val isReady = state is BrowserCastPairingState.Ready
+    val contentAlpha by animateFloatAsState(if (isReady) 1f else 0.42f, tween(180), label = "pairing-code-state")
+    val qrUrl = code?.let { "https://cast.weenas.com/?code=$it" }
+    val qrBitmap = remember(qrUrl) { qrUrl?.let { QrCode.bitmap(it, 320)?.asImageBitmap() } }
     Column(
+        modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp).height(400.dp)
+            .clip(RoundedCornerShape(24.dp)).background(Color(0x1FFFFFFF)).padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        verticalArrangement = Arrangement.Center
     ) {
-        Image(
-            bitmap,
-            contentDescription = stringResource(R.string.web_cast_home_url),
-            modifier = Modifier.size(qrSize).clip(RoundedCornerShape(10.dp)),
-            contentScale = ContentScale.FillBounds
-        )
-        Text(
-            stringResource(R.string.web_cast_scan_hint),
-            color = Color.White,
-            fontSize = 16.sp,
-            fontWeight = FontWeight.SemiBold
-        )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(R.string.pairing_scan_or_open), color = Color(0xFFE0E0E5), fontSize = 16.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            Text(stringResource(R.string.web_cast_home_url), color = Color(0xFF79D9F7), fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Box(Modifier.size(qrSize).graphicsLayer { alpha = contentAlpha }, contentAlignment = Alignment.Center) {
+                if (qrBitmap != null) {
+                    Image(
+                        bitmap = qrBitmap,
+                        contentDescription = stringResource(R.string.web_cast_home_url),
+                        modifier = Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)),
+                        contentScale = ContentScale.FillBounds
+                    )
+                } else {
+                    Box(Modifier.fillMaxSize().clip(RoundedCornerShape(10.dp)).background(Color.White.copy(alpha = 0.08f)))
+                }
+            }
             Text(
-                stringResource(R.string.web_cast_home_url),
+                stringResource(R.string.pairing_enter_code, code?.let(::formatPairingCode) ?: stringResource(R.string.pairing_code_placeholder)),
                 color = Color(0xFF79D9F7),
-                fontSize = 15.sp
-            )
-            Text(
-                stringResource(R.string.web_cast_home_code, code),
-                color = Color(0xFFFFB36B),
-                fontSize = 22.sp,
+                fontSize = 21.sp,
                 fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
+                letterSpacing = 1.sp,
+                modifier = Modifier.graphicsLayer { alpha = contentAlpha }
             )
         }
+        Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
+            when (state) {
+                BrowserCastPairingState.Empty,
+                is BrowserCastPairingState.Refreshing -> Text(stringResource(R.string.pairing_updating), color = Color(0xFFE0E0E5), fontSize = 15.sp)
+                is BrowserCastPairingState.Failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(R.string.pairing_failed), color = Color(0xFFFFB4AB), fontSize = 14.sp)
+                    TextButton(onClick = onRefresh) { Text(stringResource(R.string.action_retry)) }
+                }
+                is BrowserCastPairingState.Ready -> TextButton(onClick = onRefresh) { Text(stringResource(R.string.pairing_refresh)) }
+            }
+        }
     }
+}
+
+@Composable
+private fun ReceiverInfoPlaceholder() {
+    Box(
+        Modifier.fillMaxWidth().widthIn(max = 720.dp).height(400.dp)
+            .clip(RoundedCornerShape(16.dp)).background(Color(0x1FFFFFFF))
+    )
 }
 
 /**
@@ -880,12 +1176,13 @@ fun ReceiverInfo(viewModel: AirPlayViewModel, compact: Boolean = false) {
         modifier = Modifier
             .widthIn(max = 720.dp)
             .fillMaxWidth()
+            .height(400.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(Color(0x1FFFFFFF))
             .padding(horizontal = 32.dp, vertical = if (compact) 14.dp else 24.dp)
+            .verticalScroll(rememberScrollState())
             .timedMeasure("home.receiver-info.content")
     ) {
-        InfoRow(stringResource(R.string.info_name), settings.advertisedName)
         InfoRow(stringResource(R.string.info_network), networkLabel(network))
         if (network.type == NetworkStatus.Type.WIFI && network.ssid == null) {
             if (!viewModel.canReadWifiName()) {

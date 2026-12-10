@@ -38,6 +38,9 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     val state: StateFlow<AirPlayUiState> = _state.asStateFlow()
     private val _settings = MutableStateFlow(settingsStore.load())
     val settings: StateFlow<ReceiverSettings> = _settings.asStateFlow()
+    private val _homeQuickSettingsOpen = MutableStateFlow(false)
+    val homeQuickSettingsOpen: StateFlow<Boolean> = _homeQuickSettingsOpen.asStateFlow()
+    fun setHomeQuickSettingsOpen(open: Boolean) { _homeQuickSettingsOpen.value = open }
 
     private val networkMonitor = com.weenas.castbay.service.NetworkMonitor(application).also { it.start() }
     /** The TV's network (type, Wi-Fi name, IP) for the home screen. */
@@ -48,6 +51,8 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     val pairingPin get() = manager.pairingPin
     /** Short-lived room code for a desktop browser (only populated when the setting is on). */
     val browserCastCode get() = manager.browserCastCode
+    val browserCastPairingState get() = manager.browserCastPairingState
+    fun refreshBrowserCastPairing() = manager.refreshBrowserCastPairing()
     /** Whether a paired browser is waiting for TV-side confirmation before sending an offer. */
     val browserCastRequest get() = manager.browserCastRequest
     fun answerBrowserCastRequest(allow: Boolean) = manager.answerBrowserCastRequest(allow)
@@ -408,7 +413,10 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     var homeFocus: String = "settings"
         private set
 
-    fun navigateToSettings() = navigateTo("settings")
+    fun navigateToSettings() {
+        setHomeQuickSettingsOpen(false)
+        navigateTo("settings")
+    }
 
     fun navigateToAbout() = navigateTo("about")
 

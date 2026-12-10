@@ -41,7 +41,7 @@ class BrowserCastReceiver(
     private val onStopped: () -> Unit,
     private val onFailure: (String) -> Unit,
     private val onSignalingReady: () -> Unit,
-    private val onPairingCode: (String?) -> Unit,
+    private val onPairingState: (BrowserCastPairingState) -> Unit,
     private val onVideoSizeChanged: (Int, Int) -> Unit,
     private val onApprovalRequested: (BrowserCastRequester?) -> Unit
 ) {
@@ -51,8 +51,9 @@ class BrowserCastReceiver(
         .replaceFirst(Regex("^https:"), "wss:")
         .replaceFirst(Regex("^http:"), "ws:")
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
-    private val _pairingCode = MutableStateFlow<String?>(null)
-    val pairingCode: StateFlow<String?> = _pairingCode
+    private val _pairingState = MutableStateFlow<BrowserCastPairingState>(BrowserCastPairingState.Empty)
+    val pairingState: StateFlow<BrowserCastPairingState> = _pairingState
+    private val pairingStateMachine = BrowserCastPairingStateMachine()
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
@@ -141,9 +142,13 @@ class BrowserCastReceiver(
     private var eglBase: EglBase? = null
 
     fun start() {
+        val (requestGeneration, pendingState) = pairingStateMachine.beginRefresh()
+        val previousCode = pendingState.displayedCode
         closed = false
         activeCall?.cancel()
         activeCall = null
+        socket?.close(1000, "pairing refreshed")
+        socket = null
         mainHandler.removeCallbacks(reconnectSignaling)
         mainHandler.removeCallbacks(restartAfterReject)
         remoteScreenRotation = 0
@@ -151,8 +156,9 @@ class BrowserCastReceiver(
         webRtcPlaybackStats = null
         previousVideoBytesReceived = null
         previousVideoBytesAtMs = 0L
-        _pairingCode.value = null
-        onPairingCode(null)
+        mainHandler.post {
+            if (isCurrent(requestGeneration)) publishPairingState(pendingState)
+        }
         Log.i(TAG, "Registering browser-cast pairing")
         val request = Request.Builder()
             .url("$remoteCastBase/api/remote-cast/pairing")
@@ -161,8 +167,9 @@ class BrowserCastReceiver(
         client.newCall(request).also { activeCall = it }.enqueue(object : okhttp3.Callback {
             override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                 if (activeCall === call) activeCall = null
-                if (closed || call.isCanceled()) return
+                if (!isCurrent(requestGeneration) || call.isCanceled()) return
                 Log.w(TAG, "Could not register browser-cast pairing: ${e.javaClass.simpleName}: ${e.message}")
+                postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
                 postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
                 scheduleSignalingReconnect()
             }
@@ -170,60 +177,65 @@ class BrowserCastReceiver(
             override fun onResponse(call: okhttp3.Call, response: Response) {
                 if (activeCall === call) activeCall = null
                 response.use {
-                    if (closed || call.isCanceled()) return
+                    if (!isCurrent(requestGeneration) || call.isCanceled()) return
                     val payload = if (it.isSuccessful) runCatching { JSONObject(it.body?.string().orEmpty()) }.getOrNull() else null
                     val code = payload?.optString("code")?.takeIf { value -> value.matches(Regex("\\d{6}")) }
                     val token = payload?.optString("receiverToken")?.takeIf { value -> value.matches(Regex("[a-f0-9]{64}")) }
                     if (code == null || token == null) {
                         Log.w(TAG, "Browser-cast pairing registration failed with HTTP ${it.code}")
+                        postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
                         postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
                         scheduleSignalingReconnect()
                         return
                     }
-                    _pairingCode.value = code
-                    onPairingCode(code)
                     Log.i(TAG, "Browser-cast pairing registered successfully")
-                    connectSignaling(code, token)
+                    connectSignaling(code, token, requestGeneration, previousCode)
                 }
             }
         })
     }
 
-    private fun connectSignaling(code: String, token: String) {
-        if (closed) return
+    private fun connectSignaling(code: String, token: String, requestGeneration: Long, previousCode: String?) {
+        if (!isCurrent(requestGeneration)) return
         val request = Request.Builder()
             .url("$remoteCastWsBase/api/remote-cast/socket?code=$code&role=receiver&token=$token&approval=1")
             .build()
-        socket = client.newWebSocket(request, object : WebSocketListener() {
+        val newSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (webSocket !== socket || closed) return
+                if (!isCurrent(requestGeneration)) return
                 reconnectAttempt = 0
                 mainHandler.removeCallbacks(keepalive)
                 mainHandler.postDelayed(keepalive, KEEPALIVE_INTERVAL_MS)
                 Log.i(TAG, "Browser-cast signaling connected; pairing code is active")
+                postPairingState(BrowserCastPairingState.Ready(code), requestGeneration)
                 postSignalingReady()
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (webSocket !== socket || closed) return
+                if (!isCurrent(requestGeneration)) return
                 handleMessage(text)
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (webSocket !== socket || closed) return
+                if (!isCurrent(requestGeneration)) return
                 mainHandler.removeCallbacks(keepalive)
                 Log.w(TAG, "Browser-cast signaling failed: ${t.javaClass.simpleName}: ${t.message}; http=${response?.code}")
+                postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
                 postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
                 scheduleSignalingReconnect()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                if (webSocket !== socket || closed) return
+                if (!isCurrent(requestGeneration)) return
                 mainHandler.removeCallbacks(keepalive)
+                postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
                 postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
                 scheduleSignalingReconnect()
             }
         })
+        synchronized(lock) {
+            if (isCurrent(requestGeneration)) socket = newSocket else newSocket.cancel()
+        }
     }
 
     fun setVideoSink(value: VideoSink?) {
@@ -342,14 +354,14 @@ class BrowserCastReceiver(
 
     fun stop() {
         closed = true
+        pairingStateMachine.stop()
         activeCall?.cancel()
         activeCall = null
         mainHandler.removeCallbacks(reconnectSignaling)
         mainHandler.removeCallbacks(restartAfterReject)
         mainHandler.removeCallbacks(keepalive)
         approvalGate.reset()
-        _pairingCode.value = null
-        onPairingCode(null)
+        publishPairingState(BrowserCastPairingState.Empty)
         socket?.close(1000, "receiver stopped")
         socket = null
         synchronized(lock) { releasePeerLocked() }
@@ -360,6 +372,19 @@ class BrowserCastReceiver(
         eglBase?.release()
         eglBase = null
         client.dispatcher.executorService.execute { client.connectionPool.evictAll() }
+    }
+
+    private fun isCurrent(requestGeneration: Long): Boolean = !closed && pairingStateMachine.isCurrent(requestGeneration)
+
+    private fun postPairingState(state: BrowserCastPairingState, requestGeneration: Long) {
+        mainHandler.post {
+            if (!closed && pairingStateMachine.publish(requestGeneration, state)) publishPairingState(state)
+        }
+    }
+
+    private fun publishPairingState(state: BrowserCastPairingState) {
+        _pairingState.value = state
+        onPairingState(state)
     }
 
     private fun releasePeerLocked() {
@@ -434,7 +459,8 @@ class BrowserCastReceiver(
             }
             "expired" -> {
                 endSession()
-                stop()
+                // The old code is already invalid, but keep it visible as a dimmed placeholder
+                // while the replacement code and signaling socket are being established.
                 start()
             }
         }
