@@ -423,7 +423,7 @@ class BrowserCastReceiver(
                     Log.d(TAG, "Applied remote ICE candidate: ${connection?.addIceCandidate(ice)}")
                 }
             }
-            "peer-left" -> {
+            "peer-left", "leave" -> {
                 val hadPeer = synchronized(lock) { peer != null }
                 approvalGate.onPeerLeft()
                 endSession()
