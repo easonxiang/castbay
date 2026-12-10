@@ -1,36 +1,21 @@
-// How Cloudflare publishes the website: Workers Builds runs `npx astro build` in web/, then
-// `npx wrangler deploy`, which uploads dist/ as static assets. /guide serves guide.html and
-// /zh/ zh/index.html, by default; an address with no page gets 404.html. Only /api/* runs
-// the Worker (worker/index.js) (and /latest.json, which it only counts), which keeps reports sent from the app in the R2 bucket
-// castbay-reports (created by hand, with a rule deleting objects after 90 days) and opt-in usage
-// statistics in the D1 database castbay-stats (schema: migrations/, applied by hand with
-// `npx wrangler d1 migrations apply castbay-stats --remote`; a daily cron deletes year-old rows and reads GitHub's download counters; an optional secret GITHUB_TOKEN lifts the API's rate limit).
+// Thin showcase Worker for castbay.weenas.com: serves static assets (dist/),
+// counts /latest.json update checks best-effort via CAST_OPS, and forwards
+// /api/stats, /api/stats/delete, and /api/reports to cast-ops.
 {
   "name": "castbay",
   "main": "worker/index.js",
   "compatibility_date": "2026-09-01",
-  "assets": {
-    "directory": "./dist",
-    // The Worker serves /latest.json from the assets itself (counting the once-a-day update checks).
-    "binding": "ASSETS",
-    "not_found_handling": "404-page",
-    "run_worker_first": ["/api/*", "/latest.json", "/google4a41bd36656ece7a.html"]
-  },
-  "r2_buckets": [{ "binding": "REPORTS", "bucket_name": "castbay-reports" }],
-  "d1_databases": [{ "binding": "STATS", "database_name": "castbay-stats", "database_id": "d2366198-eb53-4ad9-ae52-6bd388d84768" }],
-  "triggers": { "crons": ["17 3 * * *"] },
-  "ratelimits": [
-    // At most 5 reports a minute from one address.
-    { "name": "UPLOAD_LIMIT", "namespace_id": "1001", "simple": { "limit": 5, "period": 60 } },
-    // Statistics: a week's backlog at most, a few times a day.
-    { "name": "STATS_LIMIT", "namespace_id": "1002", "simple": { "limit": 20, "period": 60 } }
-  ],
-  "vars": {
-    // cast.weenas.com, the relay for devices that can't reach Cloudflare (worker/index.js).
-    "RELAY_IPS": "45.195.196.12"
-  },
   "routes": [
     { "pattern": "castbay.weenas.com", "custom_domain": true },
     { "pattern": "castbay.yingwan.net", "custom_domain": true }
+  ],
+  "assets": {
+    "directory": "dist",
+    "binding": "ASSETS",
+    "not_found_handling": "404-page",
+    "run_worker_first": ["/latest.json", "/api/*", "/google4a41bd36656ece7a.html"]
+  },
+  "services": [
+    { "binding": "CAST_OPS", "service": "cast-ops" }
   ]
 }
