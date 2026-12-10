@@ -195,19 +195,21 @@ class BrowserCastReceiver(
         })
     }
 
-    private fun connectSignaling(code: String, token: String, requestGeneration: Long, previousCode: String?) {
+    private fun connectSignaling(pairingCode: String, token: String, requestGeneration: Long, previousCode: String?) {
         if (!isCurrent(requestGeneration)) return
+        var signalingOpened = false
         val request = Request.Builder()
-            .url("$remoteCastWsBase/api/remote-cast/socket?code=$code&role=receiver&token=$token&approval=1")
+            .url("$remoteCastWsBase/api/remote-cast/socket?code=$pairingCode&role=receiver&token=$token&approval=1")
             .build()
         val newSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (!isCurrent(requestGeneration)) return
+                signalingOpened = true
                 reconnectAttempt = 0
                 mainHandler.removeCallbacks(keepalive)
                 mainHandler.postDelayed(keepalive, KEEPALIVE_INTERVAL_MS)
                 Log.i(TAG, "Browser-cast signaling connected; pairing code is active")
-                postPairingState(BrowserCastPairingState.Ready(code), requestGeneration)
+                postPairingState(BrowserCastPairingState.Ready(pairingCode), requestGeneration)
                 postSignalingReady()
             }
 
@@ -220,7 +222,7 @@ class BrowserCastReceiver(
                 if (!isCurrent(requestGeneration)) return
                 mainHandler.removeCallbacks(keepalive)
                 Log.w(TAG, "Browser-cast signaling failed: ${t.javaClass.simpleName}: ${t.message}; http=${response?.code}")
-                postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
+                postPairingState(BrowserCastPairingState.Failed(if (signalingOpened) pairingCode else previousCode), requestGeneration)
                 postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
                 scheduleSignalingReconnect()
             }
@@ -228,7 +230,7 @@ class BrowserCastReceiver(
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (!isCurrent(requestGeneration)) return
                 mainHandler.removeCallbacks(keepalive)
-                postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
+                postPairingState(BrowserCastPairingState.Failed(if (signalingOpened) pairingCode else previousCode), requestGeneration)
                 postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
                 scheduleSignalingReconnect()
             }
