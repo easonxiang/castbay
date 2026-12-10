@@ -2,7 +2,8 @@ package com.weenas.castbay.service
 
 data class BrowserCastRequester(
     val displayName: String? = null,
-    val avatarUrl: String? = null
+    val avatarUrl: String? = null,
+    val deadlineElapsedMs: Long = 0L
 )
 
 /**
@@ -28,7 +29,7 @@ internal class BrowserCastApprovalGate(
     fun isPending(): Boolean = synchronized(lock) { pending }
 
     fun onPeerJoined(canStart: Boolean, requester: BrowserCastRequester? = null) {
-        val shouldPrompt = synchronized(lock) {
+        val pendingRequester = synchronized(lock) {
             if (pending) return
             if (!canStart) {
                 sendSignal("reject")
@@ -44,9 +45,9 @@ internal class BrowserCastApprovalGate(
             pending = true
             val expectedGeneration = ++generation
             cancelTimeout = scheduleTimeout(timeoutMs) { onTimeout(expectedGeneration) }
-            true
+            (requester ?: BrowserCastRequester()).copy(deadlineElapsedMs = now + timeoutMs)
         }
-        if (shouldPrompt) onPendingChanged(requester ?: BrowserCastRequester())
+        onPendingChanged(pendingRequester)
     }
 
     fun answer(allow: Boolean) {

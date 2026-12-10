@@ -140,7 +140,8 @@ class BrowserCastApprovalGateTest {
         val h = Harness()
         val requester = BrowserCastRequester(
             displayName = "Alice",
-            avatarUrl = "https://cdn.example.com/alice.png"
+            avatarUrl = "https://cdn.example.com/alice.png",
+            deadlineElapsedMs = 61_000L
         )
         h.gate.onPeerJoined(canStart = true, requester = requester)
         assertEquals(listOf<BrowserCastRequester?>(requester), h.requesterEvents)
@@ -202,5 +203,10 @@ class BrowserCastApprovalGateTest {
         assertEquals("Y", com.weenas.castbay.ui.firstCodePointInitial(""))
         assertEquals("Reject (60s)", com.weenas.castbay.ui.formatRejectCountdown("Reject", 60))
         assertEquals("拒绝 (0s)", com.weenas.castbay.ui.formatRejectCountdown("拒绝", -1))
+        // Mid-way dialog display derives remaining seconds from monotonic deadline
+        assertEquals(40, com.weenas.castbay.ui.remainingSecondsUntil(deadlineElapsedMs = 70_000L, nowElapsedMs = 30_000L))
+        assertEquals(1, com.weenas.castbay.ui.remainingSecondsUntil(deadlineElapsedMs = 70_000L, nowElapsedMs = 69_001L))
+        assertEquals(0, com.weenas.castbay.ui.remainingSecondsUntil(deadlineElapsedMs = 70_000L, nowElapsedMs = 70_000L))
+        assertEquals(0, com.weenas.castbay.ui.remainingSecondsUntil(deadlineElapsedMs = 0L, nowElapsedMs = 10_000L))
     }
 }

@@ -42,7 +42,12 @@ import java.net.URL
 
 private const val MAX_AVATAR_BYTES = 512 * 1024
 private const val AVATAR_TIMEOUT_MS = 3_000
-private const val REQUEST_TIMEOUT_SECONDS = 60
+
+internal fun remainingSecondsUntil(deadlineElapsedMs: Long, nowElapsedMs: Long): Int {
+    if (deadlineElapsedMs <= 0L) return 0
+    val remainingMs = (deadlineElapsedMs - nowElapsedMs).coerceAtLeast(0L)
+    return ((remainingMs + 999L) / 1000L).toInt()
+}
 
 internal fun formatRejectCountdown(label: String, remainingSeconds: Int): String =
     "$label (${remainingSeconds.coerceAtLeast(0)}s)"
@@ -60,19 +65,26 @@ fun BrowserCastRequestDialog(
     val displayName = requester.displayName?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.web_cast_default_requester)
     var avatarBitmap by remember(requester.avatarUrl) { mutableStateOf<ImageBitmap?>(null) }
-    var remainingSeconds by remember(requester) { mutableIntStateOf(REQUEST_TIMEOUT_SECONDS) }
+    var remainingSeconds by remember(requester) {
+        mutableIntStateOf(
+            remainingSecondsUntil(requester.deadlineElapsedMs, android.os.SystemClock.elapsedRealtime())
+        )
+    }
 
     LaunchedEffect(requester.avatarUrl) {
         avatarBitmap = requester.avatarUrl?.let { loadAvatarBitmap(it) }
     }
 
     LaunchedEffect(requester) {
-        remainingSeconds = REQUEST_TIMEOUT_SECONDS
-        while (remainingSeconds > 0) {
-            delay(1_000L)
-            remainingSeconds -= 1
+        while (true) {
+            val next = remainingSecondsUntil(
+                requester.deadlineElapsedMs,
+                android.os.SystemClock.elapsedRealtime()
+            )
+            remainingSeconds = next
+            if (next <= 0) break
+            delay(250L)
         }
-        onAnswer(false)
     }
 
     CastBayDialog(onDismiss = { onAnswer(false) }, showBrand = false) {
