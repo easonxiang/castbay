@@ -43,7 +43,7 @@ class BrowserCastReceiver(
     private val onSignalingReady: () -> Unit,
     private val onPairingCode: (String?) -> Unit,
     private val onVideoSizeChanged: (Int, Int) -> Unit,
-    private val onApprovalRequested: (Boolean) -> Unit
+    private val onApprovalRequested: (BrowserCastRequester?) -> Unit
 ) {
     private val appContext = context.applicationContext
     private val remoteCastBase = appContext.getString(com.weenas.castbay.R.string.remote_cast_url).trimEnd('/')
@@ -128,8 +128,8 @@ class BrowserCastReceiver(
             val sent = send(JSONObject().put("type", type))
             Log.i(TAG, "Sent browser-cast approval signal type=$type, sent=$sent")
         },
-        onPendingChanged = { pending ->
-            mainHandler.post { if (!closed) onApprovalRequested(pending) }
+        onPendingChanged = { requester ->
+            mainHandler.post { if (!closed) onApprovalRequested(requester) }
         },
         onRejected = {
             mainHandler.removeCallbacks(restartAfterReject)
@@ -386,7 +386,7 @@ class BrowserCastReceiver(
             "keepalive" -> Unit
             "peer-joined" -> {
                 Log.i(TAG, "A browser requested to cast to this TV")
-                approvalGate.onPeerJoined(canStart())
+                approvalGate.onPeerJoined(canStart(), parseRequester(message))
             }
             "offer" -> {
                 if (approvalGate.isPending()) {
@@ -638,5 +638,18 @@ class BrowserCastReceiver(
         private val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         private val FACTORY_LOCK = Any()
         @Volatile private var factoryInitialized = false
+
+        internal fun parseRequester(message: JSONObject): BrowserCastRequester {
+            val requester = message.optJSONObject("requester") ?: return BrowserCastRequester()
+            val displayName = requester.takeUnless { it.isNull("displayName") }
+                ?.optString("displayName")
+                ?.trim()
+                ?.takeIf(String::isNotEmpty)
+            val avatarUrl = requester.takeUnless { it.isNull("avatarUrl") }
+                ?.optString("avatarUrl")
+                ?.trim()
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            return BrowserCastRequester(displayName = displayName, avatarUrl = avatarUrl)
+        }
     }
 }

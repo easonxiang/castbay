@@ -132,6 +132,7 @@
     <string name="web_cast_scan_hint">手機掃碼投放</string>
     <string name="web_cast_signal_failed">無法連線配對服務，請檢查電視的網路連線。</string>
     <string name="web_cast_busy">已有其他裝置正在投放。請先停止目前投放，或在設定中允許接管。</string>
+    <string name="web_cast_default_requester">映灣帳號用戶</string>
     <string name="web_cast_init_failed">電視無法啟動瀏覽器投放。</string>
     <string name="web_cast_direct_failed">媒體直連失敗，請檢查兩台裝置是否能在網路中互相存取。</string>
     <string name="web_cast_request_title">有瀏覽器想要投放到這台電視</string>

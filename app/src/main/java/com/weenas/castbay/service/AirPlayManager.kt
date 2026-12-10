@@ -645,7 +645,7 @@ class AirPlayManager private constructor(private val context: Context) {
         browserCastReceiver?.stop()
         browserCastReceiver = null
         _browserCastCode.value = null
-        _browserCastRequest.value = false
+        _browserCastRequest.value = null
         desktopSession = null
         desktopSenderId = ""
         videoRenderer.stop()
@@ -1220,16 +1220,16 @@ class AirPlayManager private constructor(private val context: Context) {
         return if (name == null) host else "$name · $host"
     }
 
-    private val _browserCastRequest = kotlinx.coroutines.flow.MutableStateFlow(false)
-    val browserCastRequest: kotlinx.coroutines.flow.StateFlow<Boolean> = _browserCastRequest
+    private val _browserCastRequest = kotlinx.coroutines.flow.MutableStateFlow<BrowserCastRequester?>(null)
+    val browserCastRequest: kotlinx.coroutines.flow.StateFlow<BrowserCastRequester?> = _browserCastRequest
 
     fun answerBrowserCastRequest(allow: Boolean) {
         browserCastReceiver?.answerApproval(allow)
     }
 
-    private fun onBrowserCastApprovalRequested(pending: Boolean) {
-        _browserCastRequest.value = pending
-        if (pending) ScreenLauncher.show(context)
+    private fun onBrowserCastApprovalRequested(requester: BrowserCastRequester?) {
+        _browserCastRequest.value = requester
+        if (requester != null) ScreenLauncher.show(context)
     }
 
     /** A new device asking to cast, while new devices need approval; [allowed] once it is. */

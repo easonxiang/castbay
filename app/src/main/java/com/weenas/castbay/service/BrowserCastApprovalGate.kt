@@ -1,5 +1,10 @@
 package com.weenas.castbay.service
 
+data class BrowserCastRequester(
+    val displayName: String? = null,
+    val avatarUrl: String? = null
+)
+
 /**
  * Coordinates TV-side user confirmation for incoming browser-cast `peer-joined` requests:
  * enforces a 60-second auto-reject timeout, a short cooldown after rejections/timeouts to prevent
@@ -11,7 +16,7 @@ internal class BrowserCastApprovalGate(
     private val clockMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
     private val scheduleTimeout: (delayMs: Long, action: () -> Unit) -> () -> Unit,
     private val sendSignal: (type: String) -> Unit,
-    private val onPendingChanged: (Boolean) -> Unit,
+    private val onPendingChanged: (BrowserCastRequester?) -> Unit,
     private val onRejected: () -> Unit
 ) {
     private val lock = Any()
@@ -22,7 +27,7 @@ internal class BrowserCastApprovalGate(
 
     fun isPending(): Boolean = synchronized(lock) { pending }
 
-    fun onPeerJoined(canStart: Boolean) {
+    fun onPeerJoined(canStart: Boolean, requester: BrowserCastRequester? = null) {
         val shouldPrompt = synchronized(lock) {
             if (pending) return
             if (!canStart) {
@@ -41,7 +46,7 @@ internal class BrowserCastApprovalGate(
             cancelTimeout = scheduleTimeout(timeoutMs) { onTimeout(expectedGeneration) }
             true
         }
-        if (shouldPrompt) onPendingChanged(true)
+        if (shouldPrompt) onPendingChanged(requester ?: BrowserCastRequester())
     }
 
     fun answer(allow: Boolean) {
@@ -54,7 +59,7 @@ internal class BrowserCastApprovalGate(
             }
         }
         cancel?.invoke()
-        onPendingChanged(false)
+        onPendingChanged(null)
         if (allow) {
             sendSignal("approve")
         } else {
@@ -71,7 +76,7 @@ internal class BrowserCastApprovalGate(
             cancelTimeout.also { cancelTimeout = null }
         }
         cancel?.invoke()
-        onPendingChanged(false)
+        onPendingChanged(null)
     }
 
     fun reset() {
@@ -82,7 +87,7 @@ internal class BrowserCastApprovalGate(
             hadPending to cancelTimeout.also { cancelTimeout = null }
         }
         cancel?.invoke()
-        if (wasPending) onPendingChanged(false)
+        if (wasPending) onPendingChanged(null)
     }
 
     private fun onTimeout(expectedGeneration: Long) {
@@ -95,7 +100,7 @@ internal class BrowserCastApprovalGate(
             true
         }
         if (timedOut) {
-            onPendingChanged(false)
+            onPendingChanged(null)
             sendSignal("reject")
             onRejected()
         }

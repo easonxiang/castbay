@@ -138,6 +138,7 @@
     <string name="web_cast_scan_hint">Scan with your phone to cast</string>
     <string name="web_cast_signal_failed">Could not reach the pairing service. Check the TV\'s internet connection.</string>
     <string name="web_cast_busy">Another device is already casting. Stop it first or allow takeover in Settings.</string>
+    <string name="web_cast_default_requester">Yingwan Account User</string>
     <string name="web_cast_init_failed">Could not start browser casting on this TV.</string>
     <string name="web_cast_direct_failed">The direct media connection failed. Check that both devices can reach each other on the network.</string>
     <string name="web_cast_request_title">A browser wants to cast to this TV</string>

@@ -14,6 +14,7 @@ class BrowserCastApprovalGateTest {
         var nowMs = 1_000L
         val signals = mutableListOf<String>()
         val pendingEvents = mutableListOf<Boolean>()
+        val requesterEvents = mutableListOf<BrowserCastRequester?>()
         var rejectedCount = 0
         private var scheduledTimeout: (() -> Unit)? = null
 
@@ -26,7 +27,10 @@ class BrowserCastApprovalGateTest {
                 { if (scheduledTimeout === action) scheduledTimeout = null }
             },
             sendSignal = { signals += it },
-            onPendingChanged = { pendingEvents += it },
+            onPendingChanged = {
+                pendingEvents += (it != null)
+                requesterEvents += it
+            },
             onRejected = { rejectedCount++ }
         )
 
@@ -129,5 +133,42 @@ class BrowserCastApprovalGateTest {
         assertEquals(listOf(true, false), h.pendingEvents)
         assertTrue(h.signals.isEmpty())
         assertEquals(0, h.rejectedCount)
+    }
+
+    @Test
+    fun peerJoinedPropagatesRequesterProfile() {
+        val h = Harness()
+        val requester = BrowserCastRequester(
+            displayName = "Alice",
+            avatarUrl = "https://cdn.example.com/alice.png"
+        )
+        h.gate.onPeerJoined(canStart = true, requester = requester)
+        assertEquals(listOf<BrowserCastRequester?>(requester), h.requesterEvents)
+
+        h.gate.answer(allow = true)
+        assertEquals(listOf(requester, null), h.requesterEvents)
+    }
+
+    @Test
+    fun parseRequesterExtractsValidFieldsAndFallsBackOnInvalidOrMissing() {
+        val full = BrowserCastReceiver.parseRequester(
+            org.json.JSONObject(
+                """{"type":"peer-joined","requester":{"displayName":"  Alice  ","avatarUrl":"https://cdn.example.com/a.png"}}"""
+            )
+        )
+        assertEquals("Alice", full.displayName)
+        assertEquals("https://cdn.example.com/a.png", full.avatarUrl)
+
+        val bare = BrowserCastReceiver.parseRequester(
+            org.json.JSONObject("""{"type":"peer-joined"}""")
+        )
+        assertEquals(BrowserCastRequester(displayName = null, avatarUrl = null), bare)
+
+        val emptyAndBadUrl = BrowserCastReceiver.parseRequester(
+            org.json.JSONObject(
+                """{"type":"peer-joined","requester":{"displayName":"   ","avatarUrl":"javascript:alert(1)"}}"""
+            )
+        )
+        assertEquals(BrowserCastRequester(displayName = null, avatarUrl = null), emptyAndBadUrl)
     }
 }

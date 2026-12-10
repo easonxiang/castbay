@@ -42,7 +42,11 @@ import com.weenas.castbay.ui.screen.HomeButton
  * the remote; Back calls [onDismiss].
  */
 @Composable
-fun CastBayDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
+fun CastBayDialog(
+    onDismiss: () -> Unit,
+    showBrand: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -52,12 +56,14 @@ fun CastBayDialog(onDismiss: () -> Unit, content: @Composable ColumnScope.() -> 
                 .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(28.dp))
                 .padding(horizontal = 64.dp, vertical = 40.dp)
         ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_castbay_mark), contentDescription = null, modifier = Modifier.size(40.dp))
-                Spacer(modifier = Modifier.width(12.dp))
-                Text(stringResource(R.string.app_name), color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+            if (showBrand) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(R.drawable.ic_castbay_mark), contentDescription = null, modifier = Modifier.size(40.dp))
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Text(stringResource(R.string.app_name), color = Color.White.copy(alpha = 0.8f), fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Spacer(modifier = Modifier.height(24.dp))
             }
-            Spacer(modifier = Modifier.height(24.dp))
             content()
         }
     }
