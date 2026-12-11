@@ -1,0 +1,5 @@
+• AirPlay video keeps all audio and subtitle languages
+• New manual 2160p experimental option (up to 30 fps)
+• Redesigned home screen with clock, device name, and network shortcut
+• Better paused-connection and music lyrics screens
+• Japanese interface and updated OpenSSL
