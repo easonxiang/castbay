@@ -678,7 +678,7 @@ private fun HomeActions(
 private fun NetworkHomeAction(viewModel: AirPlayViewModel) {
     val network by viewModel.network.collectAsState()
     var focused by remember { mutableStateOf(false) }
-    val label = networkLabel(network)
+    val label = stringResource(R.string.info_network)
     val context = LocalContext.current
     Surface(
         onClick = {
