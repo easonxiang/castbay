@@ -1271,19 +1271,18 @@ fun AudioPlayback(
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(it, fontSize = 24.sp, color = MUSIC_TEXT_TERTIARY, maxLines = 1, modifier = Modifier.marquee())
                 }
-                if (lyrics != null || lyricsEnabled) {
-                    // Short screens show the line being sung alone.
-                    val contextLines = if (short) 0 else if (compact) 1 else 2
-                    Spacer(modifier = Modifier.height(if (short) 8.dp else if (compact) 14.dp else 20.dp))
+                // Keep the lyric area in the column for every state so the progress and controls
+                // retain the same position when lyrics are hidden, unavailable, or loading.
+                val contextLines = if (short) 0 else if (compact) 1 else 2
+                Spacer(modifier = Modifier.height(if (short) 8.dp else if (compact) 14.dp else 20.dp))
+                Box(
+                    modifier = Modifier.height(lyricsHeight(contextLines)),
+                    contentAlignment = Alignment.CenterStart
+                ) {
                     if (lyrics != null) {
                         LyricsView(lyrics, nowPlaying.currentPositionSec(now), contextLines)
-                    } else {
-                        // Blank while looking up; a faint note once it's known there are none.
-                        Box(modifier = Modifier.height(lyricsHeight(contextLines)), contentAlignment = Alignment.CenterStart) {
-                            if (lyricsNote != null) {
-                                Text(lyricsNote, fontSize = 22.sp, color = Color.White.copy(alpha = 0.35f))
-                            }
-                        }
+                    } else if (lyricsEnabled && lyricsNote != null) {
+                        Text(lyricsNote, fontSize = 22.sp, color = Color.White.copy(alpha = 0.35f))
                     }
                 }
                 if (nowPlaying.durationSec > 0) {
