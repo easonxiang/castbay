@@ -675,7 +675,9 @@ Java_com_weenas_castbay_protocol_AirPlayNative_nativeStart(
     const char *lang = env->GetStringUTFChars(language, nullptr);
     g_lang_system = lang ? lang : "en";
     if (lang) env->ReleaseStringUTFChars(language, lang);
-    raop_set_lang(g_raop, nullptr, nullptr, g_lang_system.c_str());
+    // No language for UxPlay: with one, it keeps only the HLS audio and subtitle tracks in that
+    // language and deletes the others. The player can switch tracks, so it gets them all.
+    raop_set_lang(g_raop, nullptr, nullptr, nullptr);
 
     const char *name = env->GetStringUTFChars(deviceName, nullptr);
     if (!name) {

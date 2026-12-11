@@ -77,7 +77,8 @@ object AirPlayNative {
     /**
      * Starts the protocol server and returns its port, or 0 on failure. [keyFile] stores the
      * pairing key (created on first use) so senders see the same identity after restarts.
-     * [language] (BCP 47, e.g. "zh-CN") picks audio and subtitle tracks in AirPlay video.
+     * [language] (BCP 47, e.g. "zh-CN") picked audio and subtitle tracks in AirPlay video; it is
+     * no longer passed on, so every track is kept and the player chooses.
      * The display size and [maxFps] are what senders mirror to; a non-empty [password]
      * (at least 4 characters) must be entered by every sender. Otherwise with [usePin], a new
      * sender enters a PIN shown on the TV ([pinListener]) once, and is then remembered: the

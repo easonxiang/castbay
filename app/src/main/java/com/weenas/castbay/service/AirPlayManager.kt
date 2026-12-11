@@ -866,7 +866,7 @@ class AirPlayManager private constructor(private val context: Context) {
         mainHandler.removeCallbacks(stopAwaitingNext)
         videoRenderer.stop()
         audioRenderer.stop()
-        hlsPlayer.play(url, startPositionSec) {
+        hlsPlayer.play(url, startPositionSec, airPlay = true) {
             currentStreamInfo = StreamInfo(isVideoPlayback = true, sender = airPlaySender)
             currentError = null
             currentState = AirPlayConnectionState.Streaming

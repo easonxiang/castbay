@@ -157,23 +157,26 @@ class HlsPlayer(
      * [onStarted] runs on the main thread once [player] exists, so the UI can attach it.
      * [mimeType] is the sender's, where it says (DLNA): it tells HLS and DASH links apart.
      * [subtitles] (DLNA) are fetched first, so the video starts with them.
+     * [airPlay] marks an AirPlay video: it starts with the TV's language and without subtitles
+     * that are only marked DEFAULT.
      */
     fun play(
         url: String,
         startPositionSec: Float,
         mimeType: String? = null,
         subtitles: List<com.weenas.castbay.dlna.DlnaSubtitle> = emptyList(),
+        airPlay: Boolean = false,
         onStarted: () -> Unit
     ) {
         // Mark active right away: the sender polls playback info while the post is pending.
         snapshot = Snapshot(positionSec = startPositionSec.toDouble(), state = AirPlayNative.PLAYBACK_ACTIVE)
         val start = starts.incrementAndGet()
         if (subtitles.isEmpty()) {
-            main.post { startOnMain(start, url, startPositionSec, mimeType, emptyList(), onStarted) }
+            main.post { startOnMain(start, url, startPositionSec, mimeType, emptyList(), airPlay, onStarted) }
         } else {
             kotlin.concurrent.thread(name = "CastBay-subtitles") {
                 val tracks = subtitles.mapNotNull { SubtitleFiles.load(it.url, it.format) }
-                main.post { startOnMain(start, url, startPositionSec, mimeType, tracks, onStarted) }
+                main.post { startOnMain(start, url, startPositionSec, mimeType, tracks, airPlay, onStarted) }
             }
         }
     }
@@ -187,6 +190,7 @@ class HlsPlayer(
         startPositionSec: Float,
         mimeType: String?,
         subtitles: List<MediaItem.SubtitleConfiguration>,
+        airPlay: Boolean,
         onStarted: () -> Unit
     ) {
         if (start != starts.get()) return
@@ -210,6 +214,13 @@ class HlsPlayer(
             it.volume = volume
             player = it
         }
+        // AirPlay video: UxPlay keeps every audio and subtitle rendition, so choose as it did:
+        // start with the TV's language (the quick menu can switch), and no subtitles that are
+        // only marked DEFAULT (forced ones still show). DLNA keeps the player's own defaults.
+        exo.trackSelectionParameters = exo.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(if (airPlay) java.util.Locale.getDefault().toLanguageTag() else null)
+            .setIgnoredTextSelectionFlags(if (airPlay) C.SELECTION_FLAG_DEFAULT else 0)
+            .build()
         // Usually the core's local .m3u8 (HLS), but senders may also pass a plain http(s)
         // media URL, so let ExoPlayer infer the format from the URL, or from the sender's MIME
         // type where it gives one: a DLNA app's HLS or DASH link may have no .m3u8 or .mpd.

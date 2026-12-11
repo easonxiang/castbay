@@ -10,6 +10,11 @@ syncs remain straightforward.
 - Replaces `select()`/`FD_SET()` in the Android-built RAOP RTP, mirroring, and
   HTTP server paths with `poll()`. This avoids the `FD_SETSIZE` limit that
   caused Android to abort when a socket descriptor reached 1024 or higher.
+- Also keeps every audio and subtitle language of an AirPlay video
+  (`lib/airplay_video.c`): when no language is set, `select_master_playlist_language()`
+  no longer deletes the HLS renditions in other languages, so the player can
+  offer the original audio as well as dubs. The UxPlay program always sets a
+  language, so its behaviour does not change.
 - Applied by `tools/apply-uxplay-patches.py`, which is wired into the Android
   library's `preBuild` task.
 

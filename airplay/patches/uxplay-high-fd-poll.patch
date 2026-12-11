@@ -184,3 +184,14 @@ index 3c1dcab..16ffe6a 100644
 +        if (stream_fd != -1 && (poll_fd.revents & (POLLIN | POLLERR | POLLHUP))) {
 @@ -308 +302,0 @@ raop_rtp_mirror_thread(void *arg)
 -                FD_CLR(stream_fd, &rfds);
+diff --git a/lib/airplay_video.c b/lib/airplay_video.c
+index 17048d3..3ce748f 100644
+--- a/lib/airplay_video.c
++++ b/lib/airplay_video.c
+@@ -735,0 +736,6 @@ char * select_master_playlist_language(airplay_video_t *airplay_video, char *mas
++    if (!(airplay_video->lang_system && *airplay_video->lang_system) &&
++        !(airplay_video->lang && *airplay_video->lang) &&
++        !(airplay_video->lang_subtitles && *airplay_video->lang_subtitles)) {
++        /* no language preference given: keep every rendition, let the player choose */
++        return master_playlist;
++    }

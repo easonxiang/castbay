@@ -24,6 +24,15 @@ object MediaTracks {
             }.map { index ->
                 Triple(group.mediaTrackGroup, index, group.isTrackSelected(index))
             }
+        }.let { all ->
+            withoutTwins(
+                all,
+                group = { it.first },
+                language = { it.first.getFormat(it.second).language },
+                name = { it.first.getFormat(it.second).label },
+                selected = { it.third },
+                role = { it.first.getFormat(it.second).roleFlags }
+            )
         }
         val choices = tracks.mapIndexed { position, (group, index, selected) ->
             group.getFormat(index).let { TrackChoice(label(it.language, it.label, position, untitled = untitled), group, index, selected) }
@@ -31,6 +40,32 @@ object MediaTracks {
         if (type != C.TRACK_TYPE_TEXT || choices.isEmpty()) return choices
         val off = TrackChoice("Off", null, 0, selected = choices.none { it.selected })
         return listOf(off) + choices
+    }
+
+    /**
+     * [tracks] with one entry per language and name in each track group. Media3 merges the HLS
+     * renditions that share a NAME across several GROUP-IDs (one per audio codec or bitrate) into
+     * one group, so the menu listed e.g. "English" twice. Of such twins the selected one stays,
+     * else the first, at the first one's place. Tracks with neither language nor name stay apart,
+     * and so do tracks with other roles (e.g. an audio description with the same name).
+     */
+    internal fun <T> withoutTwins(
+        tracks: List<T>,
+        group: (T) -> Any?,
+        language: (T) -> String?,
+        name: (T) -> String?,
+        selected: (T) -> Boolean,
+        role: (T) -> Int
+    ): List<T> {
+        val kept = LinkedHashMap<Any, T>()
+        tracks.forEachIndexed { position, track ->
+            val lang = language(track)?.takeIf { it.isNotBlank() && it != C.LANGUAGE_UNDETERMINED }?.lowercase(Locale.ROOT)
+            val label = name(track)?.takeIf { it.isNotBlank() }
+            val key: Any = if (lang == null && label == null) position else listOf(group(track), lang, label, role(track))
+            val current = kept[key]
+            if (current == null || (!selected(current) && selected(track))) kept[key] = track
+        }
+        return kept.values.toList()
     }
 
     fun select(player: Player, type: Int, choice: TrackChoice) {
