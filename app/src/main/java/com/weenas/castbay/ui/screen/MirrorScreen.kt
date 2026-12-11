@@ -464,7 +464,6 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
     val crashNotice by viewModel.crashNotice.collectAsState()
     val consentNeeded by viewModel.consentNeeded.collectAsState()
     val settings by viewModel.settings.collectAsState()
-    val pairingState by viewModel.browserCastPairingState.collectAsState()
     var showReceiverInfo by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Let the brand, status and controls reach the screen before composing the secondary
@@ -483,7 +482,8 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                     )
                 },
                 rightPanel = {
-                    if (settings.webCastingEnabled) {
+                    if (SHOW_REMOTE_CAST_UI && settings.webCastingEnabled) {
+                        val pairingState by viewModel.browserCastPairingState.collectAsState()
                         BrowserCastPairingCard(
                             state = pairingState,
                             onRefresh = viewModel::refreshBrowserCastPairing
@@ -1065,7 +1065,9 @@ fun ReceiverInfo(viewModel: AirPlayViewModel, compact: Boolean = false) {
         InfoRow(stringResource(R.string.info_mirroring), mirroringLabel(mirroring))
         InfoRow(stringResource(R.string.info_desktop), stringResource(if (settings.desktopEnabled) R.string.on else R.string.off))
         InfoRow(stringResource(R.string.info_dlna), stringResource(if (settings.dlnaEnabled) R.string.on else R.string.off))
-        InfoRow(stringResource(R.string.info_web_cast), stringResource(if (settings.webCastingEnabled) R.string.on else R.string.off))
+        if (SHOW_REMOTE_CAST_UI) {
+            InfoRow(stringResource(R.string.info_web_cast), stringResource(if (settings.webCastingEnabled) R.string.on else R.string.off))
+        }
         InfoRow(stringResource(R.string.info_access), accessLabel(settings.access))
         InfoRow(stringResource(R.string.info_second_device), stringResource(if (settings.allowTakeover) R.string.info_takes_over else R.string.info_refused))
         if (network.type == NetworkStatus.Type.NONE) {
