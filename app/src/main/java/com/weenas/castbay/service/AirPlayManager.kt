@@ -583,7 +583,7 @@ class AirPlayManager private constructor(private val context: Context) {
                 }
             }, "Link-start").start()
         }
-        if (settings.webCastingEnabled) {
+        if (shouldStartBrowserCast(com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED, settings.webCastingEnabled)) {
             val receiver = BrowserCastReceiver(
                 context = context,
                 canStart = { canBrowserCastStart() },
@@ -798,7 +798,7 @@ class AirPlayManager private constructor(private val context: Context) {
     private fun browserCasting() = currentState == AirPlayConnectionState.Streaming && currentStreamInfo.isWebCast
 
     private fun canBrowserCastStart(): Boolean {
-        if (!activeSettings.webCastingEnabled) return false
+        if (!shouldStartBrowserCast(com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED, activeSettings.webCastingEnabled)) return false
         val anotherSessionIsStartingOrActive = currentState in setOf(
             AirPlayConnectionState.Connecting, AirPlayConnectionState.Connected, AirPlayConnectionState.Streaming
         ) && !currentStreamInfo.isWebCast
@@ -1591,3 +1591,6 @@ class AirPlayManager private constructor(private val context: Context) {
     }
 
 }
+
+internal fun shouldStartBrowserCast(remoteCastEnabled: Boolean, webCastingEnabled: Boolean): Boolean =
+    remoteCastEnabled && webCastingEnabled

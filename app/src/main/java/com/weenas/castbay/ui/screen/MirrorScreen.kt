@@ -485,7 +485,7 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                     )
                 },
                 rightPanel = {
-                    if (SHOW_REMOTE_CAST_UI && settings.webCastingEnabled) {
+                    if (com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED && settings.webCastingEnabled) {
                         val pairingState by viewModel.browserCastPairingState.collectAsState()
                         BrowserCastPairingCard(
                             state = pairingState,
@@ -1089,7 +1089,7 @@ fun ReceiverInfo(viewModel: AirPlayViewModel, compact: Boolean = false) {
         InfoRow(stringResource(R.string.info_mirroring), mirroringLabel(mirroring))
         InfoRow(stringResource(R.string.info_desktop), stringResource(if (settings.desktopEnabled) R.string.on else R.string.off))
         InfoRow(stringResource(R.string.info_dlna), stringResource(if (settings.dlnaEnabled) R.string.on else R.string.off))
-        if (SHOW_REMOTE_CAST_UI) {
+        if (com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED) {
             InfoRow(stringResource(R.string.info_web_cast), stringResource(if (settings.webCastingEnabled) R.string.on else R.string.off))
         }
         InfoRow(stringResource(R.string.info_access), accessLabel(settings.access))

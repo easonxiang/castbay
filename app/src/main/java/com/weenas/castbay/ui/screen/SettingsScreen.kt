@@ -163,7 +163,7 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     SwitchSetting(stringResource(R.string.setting_desktop), settings.desktopEnabled) { enabled ->
         viewModel.updateSettings { it.copy(desktopEnabled = enabled) }
     }
-    if (SHOW_REMOTE_CAST_UI) {
+    if (com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED) {
         SwitchSetting(stringResource(R.string.setting_web_casting), settings.webCastingEnabled) { enabled ->
             viewModel.updateSettings { it.copy(webCastingEnabled = enabled) }
         }
