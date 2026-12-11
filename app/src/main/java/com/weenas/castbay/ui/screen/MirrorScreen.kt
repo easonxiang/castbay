@@ -502,11 +502,9 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                 else status()
             }
                 timedComposition("home.primary") {
-                    BrandTitle(modifier = Modifier.offset(y = (-10).dp).timedMeasure("home.brand"))
+                    BrandTitle(modifier = Modifier.timedMeasure("home.brand"))
                     Spacer(modifier = Modifier.height(12.dp))
-                    Box(Modifier.offset(y = (-10).dp)) {
-                        BrandSlogan(fontSize = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    }
+                    BrandSlogan(fontSize = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(stringResource(R.string.app_tagline), fontSize = 18.sp, color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(16.dp))
@@ -634,26 +632,21 @@ private fun HomeHeader(
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)
         )
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            NetworkHomeAction(viewModel)
-            HomeActions(viewModel, focusFirst)
-        }
+        HomeActions(viewModel, focusFirst, spacing = if (wide) 10.dp else 4.dp)
     }
 }
 
-/** Settings, Help and About shortcuts stay in the upper-right corner of the home screen. */
+/** Home shortcuts stay in the upper-right corner of the screen. */
 @Composable
 private fun HomeActions(
     viewModel: AirPlayViewModel,
-    focusFirst: Boolean
+    focusFirst: Boolean,
+    spacing: Dp
 ) {
     val update by viewModel.update.collectAsState()
     Row(
         modifier = Modifier.timedMeasure("home.actions"),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        horizontalArrangement = Arrangement.spacedBy(spacing),
         verticalAlignment = Alignment.CenterVertically
     ) {
         HomeAction(
@@ -666,6 +659,7 @@ private fun HomeActions(
             modifier = if (focusFirst && viewModel.homeFocus == "help") Modifier.initialFocus() else Modifier,
             onClick = { viewModel.navigateToHelp() }
         )
+        NetworkHomeAction(viewModel)
         HomeAction(
             label = stringResource(R.string.settings), kind = HomeActionKind.SETTINGS,
             modifier = if (focusFirst && viewModel.homeFocus == "settings") Modifier.initialFocus() else Modifier,
@@ -939,7 +933,6 @@ private fun HomeLayout(
                             .then(if (shortScreen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                             .timedMeasure("home.primary"),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center,
                         content = { timedComposition("home.primary.content") { primary() } }
                     )
                     Spacer(Modifier.width(48.dp))
@@ -947,7 +940,7 @@ private fun HomeLayout(
                         modifier = Modifier.weight(1f).fillMaxHeight()
                             .then(if (shortScreen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                             .timedMeasure("home.receiver-info"),
-                        contentAlignment = Alignment.Center
+                        contentAlignment = Alignment.TopCenter
                     ) {
                         timedComposition("home.receiver-info.content") { rightPanel() }
                     }
