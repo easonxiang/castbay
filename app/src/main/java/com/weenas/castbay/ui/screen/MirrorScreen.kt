@@ -502,9 +502,11 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                 else status()
             }
                 timedComposition("home.primary") {
-                    BrandTitle(modifier = Modifier.timedMeasure("home.brand"))
+                    BrandTitle(modifier = Modifier.offset(y = (-10).dp).timedMeasure("home.brand"))
                     Spacer(modifier = Modifier.height(12.dp))
-                    BrandSlogan(fontSize = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    Box(Modifier.offset(y = (-10).dp)) {
+                        BrandSlogan(fontSize = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+                    }
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(stringResource(R.string.app_tagline), fontSize = 18.sp, color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(16.dp))
@@ -620,7 +622,7 @@ private fun HomeHeader(
         Text(
             formatHomeClock(now, DateFormat.is24HourFormat(context), Locale.getDefault()),
             color = Color.White,
-            fontSize = 17.sp,
+            fontSize = 21.sp,
             maxLines = 1
         )
         Text(
@@ -1002,10 +1004,11 @@ private fun BrowserCastPairingCard(state: BrowserCastPairingState, onRefresh: ()
             Text(
                 stringResource(R.string.pairing_enter_code, code?.let(::formatPairingCode) ?: stringResource(R.string.pairing_code_placeholder)),
                 color = Color(0xFF79D9F7),
-                fontSize = 21.sp,
+                fontSize = 26.sp,
+                lineHeight = 32.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp,
-                modifier = Modifier.graphicsLayer { alpha = contentAlpha }
+                modifier = Modifier.padding(top = 10.dp).graphicsLayer { alpha = contentAlpha }
             )
         }
         Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
@@ -1014,9 +1017,9 @@ private fun BrowserCastPairingCard(state: BrowserCastPairingState, onRefresh: ()
                 is BrowserCastPairingState.Refreshing -> Text(stringResource(R.string.pairing_updating), color = Color(0xFFE0E0E5), fontSize = 15.sp)
                 is BrowserCastPairingState.Failed -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.pairing_failed), color = Color(0xFFFFB4AB), fontSize = 14.sp)
-                    TextButton(onClick = onRefresh) { Text(stringResource(R.string.action_retry)) }
+                    HomeButton(stringResource(R.string.action_retry), onClick = onRefresh)
                 }
-                is BrowserCastPairingState.Ready -> TextButton(onClick = onRefresh) { Text(stringResource(R.string.pairing_refresh)) }
+                is BrowserCastPairingState.Ready -> HomeButton(stringResource(R.string.pairing_refresh), onClick = onRefresh)
             }
         }
     }
