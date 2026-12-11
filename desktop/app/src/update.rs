@@ -12,11 +12,11 @@ use sha2::{Digest, Sha256};
 
 const RELEASES: &str = "https://api.github.com/repos/weenas/castbay/releases/tags/desktop-v";
 const DOWNLOADS: &str = "https://github.com/weenas/castbay/releases/download/desktop-v";
-/// For networks that cannot reach GitHub's downloads (as for the Android app's updates): cast.weenas.com
-/// holds the newest release's installers (and castbay.weenas.com serves as fallback). The file
+/// For networks that cannot reach GitHub's downloads (as for the Android app's updates): castbay.weenas.com
+/// holds the newest release's installers (and cast.weenas.com mirrors latest.json). The file
 /// is checked against the SHA-256 in the description either way.
-const SITE: &str = "https://cast.weenas.com/desktop/";
-const FALLBACK: &str = "https://castbay.weenas.com/desktop/";
+const SITE: &str = "https://castbay.weenas.com/desktop/";
+const MIRROR: &str = "https://cast.weenas.com/desktop/";
 /// Far more than any installer of this program; stops a wrong file from filling the disk.
 const MAX_BYTES: u64 = 300_000_000;
 
@@ -111,8 +111,8 @@ fn describe(output: &std::process::Output) -> String {
 fn digest_of(name: &str, version: &str) -> Result<String, String> {
     let sources = [
         (format!("{RELEASES}{version}"), false),
+        (format!("{MIRROR}latest.json"), true),
         (format!("{SITE}latest.json"), true),
-        (format!("{FALLBACK}latest.json"), true),
     ];
     let mut failure = String::new();
     for (url, site) in sources {
@@ -304,7 +304,7 @@ mod tests {
     #[test]
     fn files_come_from_the_website_then_github() {
         let [site, github] = file_urls("0.1.3", "a.deb");
-        assert_eq!(site, "https://cast.weenas.com/desktop/0.1.3/a.deb");
+        assert_eq!(site, "https://castbay.weenas.com/desktop/0.1.3/a.deb");
         assert_eq!(github, "https://github.com/weenas/castbay/releases/download/desktop-v0.1.3/a.deb");
     }
 

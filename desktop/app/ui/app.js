@@ -465,10 +465,9 @@ async function checkUpdate() {
   try {
     const current = await window.__TAURI__.app.getVersion();
     if (current === "0.0.0") return "dev";
-    // GitHub's list of releases; where GitHub cannot be reached, the website's note on the newest
-    // one, or that note through the relay (for networks that cannot reach Cloudflare).
+    // GitHub's list of releases; where GitHub cannot be reached, cast.weenas.com, else castbay.weenas.com.
     let releases = null;
-    for (const url of ["https://api.github.com/repos/weenas/castbay/releases?per_page=30", "https://castbay.weenas.com/desktop/latest.json", "https://cast.weenas.com/desktop/latest.json"]) {
+    for (const url of ["https://api.github.com/repos/weenas/castbay/releases?per_page=30", "https://cast.weenas.com/desktop/latest.json", "https://castbay.weenas.com/desktop/latest.json"]) {
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
         if (!response.ok) continue;
