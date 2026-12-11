@@ -452,10 +452,13 @@ fun DiscoveringScreen(viewModel: AirPlayViewModel, lastError: String? = null) {
     }
 }
 
-/** Room for the home screen's status, so the brand and buttons stay put as it changes. */
+/** The status area stays fixed for ordinary waiting and crash states. */
 private val HOME_STATUS_MIN_HEIGHT = 190.dp
-/** Less of it on short screens (see [LocalShortHome]). */
+/** Less status space on short screens (see [LocalShortHome]). */
 private val SHORT_HOME_STATUS_MIN_HEIGHT = 88.dp
+/** Keep a usable viewport for the consent card when the surrounding home page must scroll. */
+private val CONSENT_STATUS_MIN_VIEWPORT = 200.dp
+private val CONSENT_CARD_SCROLL_THRESHOLD = 240.dp
 private val SHORT_HOME_HEIGHT = 500.dp
 
 /** The brand and status area keep one geometry while receiver and pairing states change. */
@@ -508,12 +511,33 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(stringResource(R.string.app_tagline), fontSize = 18.sp, color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(16.dp))
-                    val statusHeight = if (LocalShortHome.current) SHORT_HOME_STATUS_MIN_HEIGHT else HOME_STATUS_MIN_HEIGHT
+                    val configuration = LocalConfiguration.current
+                    val consentVisible = consentNeeded && showNotice && crashNotice == null
+                    val regularStatusHeight = if (LocalShortHome.current) SHORT_HOME_STATUS_MIN_HEIGHT else HOME_STATUS_MIN_HEIGHT
+                    val fontScale = configuration.fontScale
+                    val brandHeight = 72.dp + 12.dp + 26.dp * fontScale + 6.dp + 24.dp * fontScale + 16.dp
+                    val availableConsentHeight = (
+                        configuration.screenHeightDp.dp - 64.dp - 48.dp - brandHeight
+                    ).coerceAtLeast(0.dp)
+                    val statusHeight = if (consentVisible) {
+                        availableConsentHeight.coerceAtLeast(CONSENT_STATUS_MIN_VIEWPORT)
+                    } else {
+                        regularStatusHeight
+                    }
+                    val consentNeedsScroll = consentVisible &&
+                        statusHeight < CONSENT_CARD_SCROLL_THRESHOLD * fontScale
                     Box(
-                        Modifier.fillMaxWidth().height(statusHeight).verticalScroll(rememberScrollState()).timedMeasure("home.status"),
+                        Modifier.fillMaxWidth().height(statusHeight).timedMeasure("home.status"),
                         contentAlignment = Alignment.Center
                     ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) { statusBlock() }
+                        Column(
+                            modifier = Modifier
+                                .then(if (consentNeedsScroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+                                .offset(y = if (consentVisible && !consentNeedsScroll) 12.dp else 0.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            statusBlock()
+                        }
                     }
             }
             }
