@@ -48,8 +48,8 @@ android {
         val serverUrl = project.findProperty("castbay.serverUrl") as String?
         // Resources rather than BuildConfig constants, which Kotlin copies into their callers
         // (an incremental build then kept an old address).
-        resValue("string", "server_url", serverUrl ?: "https://castbay.weenas.com")
-        resValue("string", "relay_url", if (serverUrl == null) "https://cast.weenas.com" else "")
+        resValue("string", "server_url", serverUrl ?: "https://cast.weenas.com")
+        resValue("string", "relay_url", if (serverUrl == null) "https://castbay.weenas.com" else "")
         val remoteCastUrl = project.findProperty("castbay.remoteCastUrl") as String?
         resValue("string", "remote_cast_url", remoteCastUrl ?: "https://cast.weenas.com")
         val avatarOrigin = project.findProperty("castbay.avatarOrigin") as String?

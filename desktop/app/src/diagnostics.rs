@@ -9,9 +9,9 @@ use std::process::Command;
 
 /// The website takes up to 512 KB.
 const MAX_CHARS: usize = 400_000;
-const SITE: &str = "https://castbay.weenas.com";
-/// For networks that cannot reach Cloudflare (see update.rs): the same request, passed on unchanged.
-const RELAY: &str = "https://cast.weenas.com";
+const SITE: &str = "https://cast.weenas.com";
+/// Legacy fallback URL kept for compatibility with older deployments.
+const RELAY: &str = "https://castbay.weenas.com";
 
 /// What went wrong with an upload, for the page.
 #[derive(Debug, PartialEq)]
@@ -309,9 +309,9 @@ mod tests {
 
     #[test]
     fn requests_go_to_the_right_addresses() {
-        assert_eq!(address(SITE, "/api/reports"), "https://castbay.weenas.com/api/reports");
-        assert_eq!(address(RELAY, "/api/stats"), "https://cast.weenas.com/api/stats");
-        assert_eq!(address(SITE, "/api/stats/delete"), "https://castbay.weenas.com/api/stats/delete");
+        assert_eq!(address(SITE, "/api/reports"), "https://cast.weenas.com/api/reports");
+        assert_eq!(address(RELAY, "/api/stats"), "https://castbay.weenas.com/api/stats");
+        assert_eq!(address(SITE, "/api/stats/delete"), "https://cast.weenas.com/api/stats/delete");
     }
 
     #[test]
