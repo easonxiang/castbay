@@ -58,22 +58,14 @@ import androidx.compose.foundation.basicMarquee
 import com.weenas.castbay.ui.MediaIcons
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import com.weenas.castbay.ui.LocalBackgroundImage
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.scaleIn
-import androidx.compose.animation.scaleOut
 import androidx.compose.animation.core.tween
-import androidx.compose.animation.core.animateFloat
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageShader
 import androidx.compose.ui.graphics.ShaderBrush
@@ -120,12 +112,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.foundation.focusGroup
-import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -141,9 +130,6 @@ import com.weenas.castbay.ui.timedComposition
 @Composable
 fun MirrorScreen(viewModel: AirPlayViewModel) {
     val state by viewModel.state.collectAsState()
-    if (state.connectionState == AirPlayConnectionState.Streaming) {
-        androidx.compose.runtime.SideEffect { viewModel.setHomeQuickSettingsOpen(false) }
-    }
 
     // Mirroring and AirPlay video own the whole screen: no app bar, no padding, just the picture.
     val stream = state.streamInfo
@@ -479,20 +465,6 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
     val consentNeeded by viewModel.consentNeeded.collectAsState()
     val settings by viewModel.settings.collectAsState()
     val pairingState by viewModel.browserCastPairingState.collectAsState()
-    val quickSettingsOpen by viewModel.homeQuickSettingsOpen.collectAsState()
-    val settingsFocus = remember { FocusRequester() }
-    val panelFirstFocus = remember { FocusRequester() }
-    var panelWasOpen by remember { mutableStateOf(false) }
-    LaunchedEffect(quickSettingsOpen) {
-        if (quickSettingsOpen) {
-            withFrameNanos { panelFirstFocus.requestFocus() }
-            panelWasOpen = true
-        } else if (panelWasOpen) {
-            delay(160)
-            settingsFocus.requestFocus()
-            panelWasOpen = false
-        }
-    }
     var showReceiverInfo by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         // Let the brand, status and controls reach the screen before composing the secondary
@@ -507,9 +479,7 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                     HomeHeader(
                         viewModel = viewModel,
                         deviceName = settings.advertisedName,
-                        focusFirst = !(consentNeeded && showNotice),
-                        settingsFocus = settingsFocus,
-                        onSettingsClick = { viewModel.setHomeQuickSettingsOpen(true) }
+                        focusFirst = !(consentNeeded && showNotice)
                     )
                 },
                 rightPanel = {
@@ -547,12 +517,7 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                     }
             }
             }
-            QuickSettingsOverlay(
-                viewModel = viewModel,
-                visible = quickSettingsOpen,
-                firstFocus = panelFirstFocus,
-                onDismiss = { viewModel.setHomeQuickSettingsOpen(false) }
-            )
+
         }
     }
 }
@@ -634,9 +599,7 @@ private fun ConsentCard(viewModel: AirPlayViewModel) {
 private fun HomeHeader(
     viewModel: AirPlayViewModel,
     deviceName: String,
-    focusFirst: Boolean,
-    settingsFocus: FocusRequester,
-    onSettingsClick: () -> Unit
+    focusFirst: Boolean
 ) {
     val context = LocalContext.current
     val widthDp = LocalConfiguration.current.screenWidthDp
@@ -674,7 +637,7 @@ private fun HomeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             NetworkHomeAction(viewModel)
-            HomeActions(viewModel, focusFirst, settingsFocus, onSettingsClick)
+            HomeActions(viewModel, focusFirst)
         }
     }
 }
@@ -683,9 +646,7 @@ private fun HomeHeader(
 @Composable
 private fun HomeActions(
     viewModel: AirPlayViewModel,
-    focusFirst: Boolean,
-    settingsFocus: FocusRequester,
-    onSettingsClick: () -> Unit
+    focusFirst: Boolean
 ) {
     val update by viewModel.update.collectAsState()
     Row(
@@ -705,9 +666,8 @@ private fun HomeActions(
         )
         HomeAction(
             label = stringResource(R.string.settings), kind = HomeActionKind.SETTINGS,
-            modifier = (if (focusFirst && viewModel.homeFocus == "settings") Modifier.initialFocus() else Modifier)
-                .focusRequester(settingsFocus),
-            onClick = onSettingsClick
+            modifier = if (focusFirst && viewModel.homeFocus == "settings") Modifier.initialFocus() else Modifier,
+            onClick = viewModel::navigateToSettings
         )
     }
 }
@@ -813,101 +773,6 @@ private fun openNetworkSettings(context: android.content.Context, type: NetworkS
         if (opened) return true
     }
     return false
-}
-
-@Composable
-private fun QuickSettingsOverlay(
-    viewModel: AirPlayViewModel,
-    visible: Boolean,
-    firstFocus: FocusRequester,
-    onDismiss: () -> Unit
-) {
-    BackHandler(enabled = visible, onBack = onDismiss)
-    val configuration = LocalConfiguration.current
-    val wide = homeLayoutMode(configuration.screenWidthDp) == HomeLayoutMode.WIDE
-    val panelWidth = minOf(420, (configuration.screenWidthDp - 32).coerceAtLeast(1)).dp
-    val endPadding = if (wide) 48.dp else 16.dp
-    val transition = androidx.compose.animation.core.updateTransition(visible, label = "quick-settings")
-    val scrimAlpha by transition.animateFloat(label = "quick-settings-scrim") { if (it) 0.28f else 0f }
-    Box(Modifier.fillMaxSize().zIndex(5f)) {
-        Box(
-            Modifier.fillMaxSize().background(Color.Black.copy(alpha = scrimAlpha))
-                .clickable(enabled = visible, indication = null, interactionSource = remember { MutableInteractionSource() }) { onDismiss() }
-                .focusProperties { canFocus = false }
-        )
-        Box(Modifier.align(Alignment.TopEnd).padding(top = 72.dp, end = endPadding)) {
-            AnimatedVisibility(
-                visible = visible,
-                enter = fadeIn(tween(200)) + scaleIn(tween(200), initialScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f)),
-                exit = fadeOut(tween(160)) + scaleOut(tween(160), targetScale = 0.9f, transformOrigin = TransformOrigin(1f, 0f))
-            ) {
-                QuickSettingsPanel(viewModel, panelWidth, firstFocus, onDismiss)
-            }
-        }
-    }
-}
-
-@Composable
-@OptIn(androidx.compose.ui.ExperimentalComposeUiApi::class)
-private fun QuickSettingsPanel(
-    viewModel: AirPlayViewModel,
-    width: androidx.compose.ui.unit.Dp,
-    firstFocus: FocusRequester,
-    onDismiss: () -> Unit
-) {
-    val settings by viewModel.settings.collectAsState()
-    Column(
-        modifier = Modifier.width(width).heightIn(max = (LocalConfiguration.current.screenHeightDp - 88).coerceAtLeast(160).dp)
-            .clip(RoundedCornerShape(24.dp)).background(Color(0xF5211638))
-            .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(24.dp))
-            .focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
-            .verticalScroll(rememberScrollState())
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        Text(stringResource(R.string.settings), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-        QuickToggle(
-            label = stringResource(R.string.setting_web_casting),
-            checked = settings.webCastingEnabled,
-            modifier = Modifier.focusRequester(firstFocus)
-        ) { enabled -> viewModel.updateSettings { it.copy(webCastingEnabled = enabled) } }
-        QuickToggle(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
-            viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
-        }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-        AccessSetting(settings, viewModel, stackChoices = true)
-        ChoiceSetting(
-            label = stringResource(R.string.setting_takeover),
-            value = if (settings.allowTakeover) QUICK_TAKEOVER_ALLOW else QUICK_TAKEOVER_REFUSE,
-            stackChoices = true,
-            choices = listOf(QUICK_TAKEOVER_REFUSE, QUICK_TAKEOVER_ALLOW),
-            display = { stringResource(if (it == QUICK_TAKEOVER_ALLOW) R.string.setting_takeover_allow else R.string.setting_takeover_refuse) }
-        ) { choice -> viewModel.updateSettings { it.copy(allowTakeover = choice == QUICK_TAKEOVER_ALLOW) } }
-        HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-        TextButton(onClick = { onDismiss(); viewModel.navigateToSettings() }) {
-            Text(stringResource(R.string.quick_more_settings), color = Color(0xFF79D9F7), fontSize = 16.sp)
-        }
-    }
-}
-
-private const val QUICK_TAKEOVER_REFUSE = "Refuse"
-private const val QUICK_TAKEOVER_ALLOW = "Allow"
-
-@Composable
-private fun QuickToggle(label: String, checked: Boolean, modifier: Modifier = Modifier, onChanged: (Boolean) -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(
-        modifier = modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp))
-            .background(if (focused) Color.White.copy(alpha = 0.10f) else Color.Transparent)
-            .onFocusChanged { focused = it.hasFocus }
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChanged)
-            .padding(horizontal = 12.dp, vertical = 6.dp),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(label, color = Color.White, fontSize = 16.sp, modifier = Modifier.weight(1f))
-        Switch(checked = checked, onCheckedChange = null)
-    }
 }
 
 private enum class HomeActionKind { SETTINGS, HELP, ABOUT }

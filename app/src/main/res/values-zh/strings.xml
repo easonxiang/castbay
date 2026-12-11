@@ -145,7 +145,6 @@
     <string name="pairing_updating">正在更新配对码…</string>
     <string name="pairing_failed">配对码更新失败。</string>
     <string name="pairing_refresh">刷新配对码</string>
-    <string name="quick_more_settings">更多设置</string>
     <string name="network_settings_unavailable">此电视没有可用的网络设置入口。</string>
     <string name="web_cast_signal_failed">无法连接配对服务，请检查电视的网络连接。</string>
     <string name="web_cast_busy">已有其他设备正在投屏。请先停止当前投屏，或在设置中允许接管。</string>

@@ -143,7 +143,6 @@
     <string name="pairing_updating">Updating pairing code…</string>
     <string name="pairing_failed">Couldn’t update the pairing code.</string>
     <string name="pairing_refresh">Refresh code</string>
-    <string name="quick_more_settings">More settings</string>
     <string name="network_settings_unavailable">Network settings aren’t available on this TV.</string>
     <string name="web_cast_signal_failed">Could not reach the pairing service. Check the TV\'s internet connection.</string>
     <string name="web_cast_busy">Another device is already casting. Stop it first or allow takeover in Settings.</string>

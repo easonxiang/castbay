@@ -38,9 +38,6 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     val state: StateFlow<AirPlayUiState> = _state.asStateFlow()
     private val _settings = MutableStateFlow(settingsStore.load())
     val settings: StateFlow<ReceiverSettings> = _settings.asStateFlow()
-    private val _homeQuickSettingsOpen = MutableStateFlow(false)
-    val homeQuickSettingsOpen: StateFlow<Boolean> = _homeQuickSettingsOpen.asStateFlow()
-    fun setHomeQuickSettingsOpen(open: Boolean) { _homeQuickSettingsOpen.value = open }
 
     private val networkMonitor = com.weenas.castbay.service.NetworkMonitor(application).also { it.start() }
     /** The TV's network (type, Wi-Fi name, IP) for the home screen. */
@@ -413,10 +410,7 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     var homeFocus: String = "settings"
         private set
 
-    fun navigateToSettings() {
-        setHomeQuickSettingsOpen(false)
-        navigateTo("settings")
-    }
+    fun navigateToSettings() = navigateTo("settings")
 
     fun navigateToAbout() = navigateTo("about")
 

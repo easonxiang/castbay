@@ -137,7 +137,6 @@
     <string name="pairing_updating">正在更新配對碼…</string>
     <string name="pairing_failed">配對碼更新失敗。</string>
     <string name="pairing_refresh">重新整理配對碼</string>
-    <string name="quick_more_settings">更多設定</string>
     <string name="network_settings_unavailable">這台電視沒有可用的網路設定入口。</string>
     <string name="web_cast_signal_failed">無法連線配對服務，請檢查電視的網路連線。</string>
     <string name="web_cast_busy">已有其他裝置正在投放。請先停止目前投放，或在設定中允許接管。</string>
