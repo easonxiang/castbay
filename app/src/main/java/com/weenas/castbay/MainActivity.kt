@@ -304,8 +304,10 @@ private fun Screens() {
         PairingPinDialog(pairingPin, onDismiss = viewModel::dismissPairingPin)
         val deviceRequest by viewModel.deviceRequest.collectAsState()
         DeviceRequestDialog(deviceRequest, onAnswer = viewModel::answerDeviceRequest, onDismiss = viewModel::dismissDeviceRequest)
-        val browserCastRequest by viewModel.browserCastRequest.collectAsState()
-        BrowserCastRequestDialog(browserCastRequest, onAnswer = viewModel::answerBrowserCastRequest)
+        if (BuildConfig.REMOTE_CAST_ENABLED) {
+            val browserCastRequest by viewModel.browserCastRequest.collectAsState()
+            BrowserCastRequestDialog(browserCastRequest, onAnswer = viewModel::answerBrowserCastRequest)
+        }
     }
 }
 

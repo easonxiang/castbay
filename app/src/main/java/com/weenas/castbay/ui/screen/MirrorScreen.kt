@@ -41,6 +41,7 @@ import androidx.compose.runtime.produceState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import androidx.compose.ui.res.stringResource
+import com.weenas.castbay.BuildConfig
 import com.weenas.castbay.R
 import com.weenas.castbay.ui.mirroringLabel
 import com.weenas.castbay.ui.AppBackground
@@ -1777,7 +1778,7 @@ fun MirroringVideo(
     pictureMode: String,
     modifier: Modifier = Modifier
 ) {
-    if (streamInfo.isWebCast) {
+    if (BuildConfig.REMOTE_CAST_ENABLED && streamInfo.isWebCast) {
         BoxWithConstraints(
             modifier = modifier.fillMaxSize().clipToBounds().background(Color.Black).focusable(),
             contentAlignment = Alignment.Center

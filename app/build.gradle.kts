@@ -15,6 +15,9 @@ val gitCommit = providers.exec {
 // Installing a downloaded update needs REQUEST_INSTALL_PACKAGES, declared in its own manifest so
 // that store builds (-Pcastbay.selfUpdate=false) leave the permission out altogether.
 val selfUpdate = (project.findProperty("castbay.selfUpdate") as String?)?.toBoolean() ?: true
+val remoteCastEnabled = providers.gradleProperty("castbay.remoteCastEnabled")
+    .map { it.toBooleanStrictOrNull() ?: false }
+    .getOrElse(false)
 androidComponents {
     onVariants { variant ->
         if (selfUpdate) variant.sources.manifests.addStaticManifestFile("src/selfUpdate/AndroidManifest.xml")
@@ -57,7 +60,6 @@ android {
         // The in-app updater and the daily update check. Store builds (F-Droid) turn both off
         // with -Pcastbay.selfUpdate=false: the store updates the app, and doesn't allow it to.
         buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
-        val remoteCastEnabled = (project.findProperty("castbay.remoteCastEnabled") as String?)?.toBooleanStrictOrNull() ?: false
         buildConfigField("boolean", "REMOTE_CAST_ENABLED", remoteCastEnabled.toString())
         manifestPlaceholders["selfUpdate"] = selfUpdate.toString()
     }
@@ -134,6 +136,7 @@ android {
     packaging {
         jniLibs {
             useLegacyPackaging = true
+            if (!remoteCastEnabled) excludes += "**/libjingle_peerconnection_so.so"
         }
     }
 }
