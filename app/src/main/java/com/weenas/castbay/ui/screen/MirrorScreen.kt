@@ -393,7 +393,7 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
                 AirPlayConnectionState.AdvertisingOnly -> AdvertisingOnlyScreen(
                     onStop = { viewModel.stopServer() }
                 )
-                AirPlayConnectionState.Connecting -> ConnectingScreen(viewModel, state.streamInfo.sender)
+                AirPlayConnectionState.Connecting -> ConnectingScreen(viewModel, state.streamInfo)
                 AirPlayConnectionState.Connected -> ConnectedScreen(
                     viewModel = viewModel,
                     streamInfo = state.streamInfo
@@ -1113,11 +1113,15 @@ fun AdvertisingOnlyScreen(onStop: () -> Unit) {
 }
 
 @Composable
-fun ConnectingScreen(viewModel: AirPlayViewModel, sender: String) {
+fun ConnectingScreen(viewModel: AirPlayViewModel, streamInfo: com.weenas.castbay.service.StreamInfo) {
     // The home screen stays, with the status saying who is connecting, so nothing flashes in between.
     HomeScreen(viewModel, showNotice = false) {
         Text(
-            if (sender.isEmpty()) stringResource(R.string.connecting) else stringResource(R.string.connecting_from, sender),
+            when {
+                streamInfo.senderResponsive -> stringResource(R.string.connected_waiting_for_playback)
+                streamInfo.sender.isEmpty() -> stringResource(R.string.connecting)
+                else -> stringResource(R.string.connecting_from, streamInfo.sender)
+            },
             color = Color.White, fontSize = 28.sp, lineHeight = 36.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             // A very long device name must not push the buttons off the screen.

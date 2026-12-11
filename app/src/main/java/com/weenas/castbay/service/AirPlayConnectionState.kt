@@ -40,6 +40,8 @@ data class StreamInfo(
      * id from [com.weenas.castbay.dlna.DlnaSender] ("iqiyi"); empty when unknown.
      */
     val sender: String = "",
+    /** AirPlay heartbeat is alive while the receiver is still waiting for a media stream. */
+    val senderResponsive: Boolean = false,
     val nowPlaying: NowPlaying = NowPlaying(),
     /**
      * A DLNA video played to its end, and the screen waits a while for the app to cast the

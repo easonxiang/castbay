@@ -9,6 +9,8 @@ interface VideoSink {
 interface AudioSink {
     /** A compressed AAC-ELD frame (screen mirroring). */
     fun onAudioData(data: ByteArray, presentationTimeUs: Long)
+    /** Audio stream format negotiated by the sender. */
+    fun onAudioFormat(ct: Int, usingScreen: Boolean, isMedia: Boolean)
     /**
      * Decoded interleaved S16 stereo PCM at 44.1 kHz (ALAC audio streaming); [compressedBytes]
      * is the size of the ALAC frame it was decoded from. [playAtUs] is when the sender means it

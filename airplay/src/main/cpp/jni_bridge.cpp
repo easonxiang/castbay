@@ -319,6 +319,7 @@ void audioGetFormat(void *, unsigned char *ct, unsigned short *spf, bool *usingS
     if (*ct != kAudioCtAacEld && *ct != kAudioCtAlac) {
         LOGI("Audio format ct=%u has no decoder yet; audio will be silent", *ct);
     }
+    castbay::dispatchAudioFormat(*ct, *usingScreen, *isMedia);
 }
 
 /*

@@ -83,6 +83,9 @@ class AirPlayManager private constructor(private val context: Context) {
         },
         onClient = ::admitSender,
         audioInfo = object : AudioInfoListener {
+            override fun onAudioFormat(ct: Int, usingScreen: Boolean, isMedia: Boolean) =
+                onNativeAudioFormat(ct, usingScreen, isMedia)
+
             override fun onMetadata(dmap: ByteArray) {
                 val track = DmapMetadata.parse(dmap) ?: return
                 updateNowPlaying { it.copy(title = track.title, artist = track.artist, album = track.album) }
@@ -645,6 +648,7 @@ class AirPlayManager private constructor(private val context: Context) {
         mainHandler.removeCallbacks(startupWatchdog)
         mainHandler.removeCallbacks(autoRetry)
         retryScheduled = false
+        invalidateAudioStartup()
         nativeBridge.stop()
         hidePairingPin()
         discoveryAdvertiser.stop()
@@ -685,6 +689,7 @@ class AirPlayManager private constructor(private val context: Context) {
     }
 
     fun onNativeStreamStopped() {
+        invalidateAudioStartup()
         lastHeartbeatAtMs = 0L
         audioRenderer.stop()
         // An AirPlay session that ended while a computer casts must stop its old music, but
@@ -723,6 +728,7 @@ class AirPlayManager private constructor(private val context: Context) {
         hlsPlayer.forgetFinished()
         // DLNA video stays on screen until the AirPlay sender actually streams something.
         if (dlnaOnScreen()) return
+        beginAudioStartup()
         // The sender's name arrives a moment later (see the admission above).
         currentStreamInfo = StreamInfo()
         currentState = AirPlayConnectionState.Connecting
@@ -854,6 +860,7 @@ class AirPlayManager private constructor(private val context: Context) {
 
     private fun onVideoPlay(url: String, startPositionSec: Float) {
         // AirPlay video replaces any mirroring session (or DLNA video) on this receiver.
+        cancelAudioStartupTasks()
         displayCastOn = false
         videoSource = VideoSource.AIRPLAY
         mainHandler.removeCallbacks(stopAwaitingNext)
@@ -871,6 +878,8 @@ class AirPlayManager private constructor(private val context: Context) {
      * from "Connecting" to what is playing.
      */
     private fun onPcmAudio(pcm: ByteArray, playAtUs: Long, compressedBytes: Int) {
+        audioStartupPcmReceived = true
+        cancelAudioStartupTasks()
         audioRenderer.renderPcm(pcm, playAtUs, compressedBytes)
         val now = android.os.SystemClock.elapsedRealtime()
         lastAudioAtMs = now
@@ -900,6 +909,108 @@ class AirPlayManager private constructor(private val context: Context) {
 
     @Volatile private var lastAudioAtMs = 0L
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val audioStartupGeneration = java.util.concurrent.atomic.AtomicLong()
+    @Volatile private var audioStartupFormatSeen = false
+    @Volatile private var audioStartupMusicFormatSeen = false
+    @Volatile private var audioStartupPcmReceived = false
+    @Volatile private var connectingStatusTask: Runnable? = null
+    @Volatile private var pausedAudioTask: Runnable? = null
+
+    private fun beginAudioStartup() {
+        audioStartupGeneration.incrementAndGet()
+        audioStartupFormatSeen = false
+        audioStartupMusicFormatSeen = false
+        audioStartupPcmReceived = false
+        nowPlaying = NowPlaying()
+        lastAudioAtMs = 0L
+        lastHeartbeatAtMs = 0L
+        cancelAudioStartupTasks()
+    }
+
+    private fun invalidateAudioStartup() {
+        audioStartupGeneration.incrementAndGet()
+        audioStartupFormatSeen = false
+        audioStartupMusicFormatSeen = false
+        audioStartupPcmReceived = false
+        cancelAudioStartupTasks()
+    }
+
+    private fun cancelAudioStartupTasks() {
+        connectingStatusTask?.let(mainHandler::removeCallbacks)
+        pausedAudioTask?.let(mainHandler::removeCallbacks)
+        connectingStatusTask = null
+        pausedAudioTask = null
+    }
+
+    private fun onNativeAudioFormat(ct: Int, usingScreen: Boolean, isMedia: Boolean) {
+        val isMusic = AirPlayStartupPolicy.isMusicFormat(ct, usingScreen, isMedia)
+        audioStartupFormatSeen = true
+        audioStartupMusicFormatSeen = isMusic
+        Log.i(TAG, "AirPlay audio format received: ct=$ct usingScreen=$usingScreen isMedia=$isMedia")
+        mainHandler.post {
+            connectingStatusTask?.let(mainHandler::removeCallbacks)
+            connectingStatusTask = null
+            if (currentState != AirPlayConnectionState.Connecting) return@post
+            if (isMusic) {
+                schedulePausedAudioFallback()
+            } else {
+                pausedAudioTask?.let(mainHandler::removeCallbacks)
+                pausedAudioTask = null
+                if (currentStreamInfo.senderResponsive) {
+                    currentStreamInfo = currentStreamInfo.copy(senderResponsive = false)
+                    notifyStateChange(currentState)
+                }
+            }
+        }
+    }
+
+    private fun schedulePausedAudioFallback() {
+        pausedAudioTask?.let(mainHandler::removeCallbacks)
+        val generation = audioStartupGeneration.get()
+        pausedAudioTask = Runnable {
+            if (generation != audioStartupGeneration.get() ||
+                !AirPlayStartupPolicy.shouldPromotePausedMusic(
+                    connecting = currentState == AirPlayConnectionState.Connecting,
+                    musicFormatSeen = audioStartupMusicFormatSeen,
+                    pcmReceived = audioStartupPcmReceived
+                )
+            ) return@Runnable
+
+            // Metadata, cover art and progress may have arrived before audio. Preserve them,
+            // freeze any advancing position, and let AudioPlayback render its existing placeholders.
+            nowPlaying = nowPlaying.paused()
+            lastAudioAtMs = 0L
+            currentStreamInfo = StreamInfo(
+                isAudioOnly = true,
+                sender = airPlaySender,
+                nowPlaying = nowPlaying
+            )
+            Log.i(TAG, "AirPlay ALAC session is paused before PCM; showing cached now-playing state")
+            mediaSession.update(nowPlaying)
+            currentState = AirPlayConnectionState.Streaming
+            mainHandler.removeCallbacks(pauseWatchdog)
+            mainHandler.postDelayed(pauseWatchdog, PAUSE_CHECK_MS)
+            pausedAudioTask = null
+        }
+        mainHandler.postDelayed(pausedAudioTask!!, AirPlayStartupPolicy.PAUSED_AUDIO_WAIT_MS)
+    }
+
+    private fun scheduleConnectedWaitingStatus() {
+        connectingStatusTask?.let(mainHandler::removeCallbacks)
+        val generation = audioStartupGeneration.get()
+        connectingStatusTask = Runnable {
+            if (generation != audioStartupGeneration.get() ||
+                !AirPlayStartupPolicy.shouldShowConnectedWaiting(
+                    connecting = currentState == AirPlayConnectionState.Connecting,
+                    audioFormatSeen = audioStartupFormatSeen
+                )
+            ) return@Runnable
+            currentStreamInfo = currentStreamInfo.copy(senderResponsive = true)
+            notifyStateChange(currentState)
+            connectingStatusTask = null
+        }
+        mainHandler.postDelayed(connectingStatusTask!!, AirPlayStartupPolicy.PAUSED_AUDIO_WAIT_MS)
+    }
 
     /** Freezes the now-playing progress when audio stops arriving (the sender paused). */
     private val pauseWatchdog = object : Runnable {
@@ -930,6 +1041,7 @@ class AirPlayManager private constructor(private val context: Context) {
         if (first) mainHandler.post {
             mainHandler.removeCallbacks(heartbeatWatchdog)
             mainHandler.postDelayed(heartbeatWatchdog, HEARTBEAT_CHECK_MS)
+            if (currentState == AirPlayConnectionState.Connecting) scheduleConnectedWaitingStatus()
         }
     }
 
@@ -1095,7 +1207,7 @@ class AirPlayManager private constructor(private val context: Context) {
         airPlaySenderId = deviceId
         // Connecting is on screen: say who is connecting.
         if (currentState == AirPlayConnectionState.Connecting) {
-            currentStreamInfo = StreamInfo(sender = label)
+            currentStreamInfo = currentStreamInfo.copy(sender = label)
             notifyStateChange(currentState)
         }
         if (previous.isNotEmpty() && deviceId != previous) onSenderTakeover()
@@ -1326,6 +1438,7 @@ class AirPlayManager private constructor(private val context: Context) {
             onVideoStopped(null)
             return
         }
+        invalidateAudioStartup()
         lastHeartbeatAtMs = 0L
         endedFromTv = true
         nativeBridge.disconnect()

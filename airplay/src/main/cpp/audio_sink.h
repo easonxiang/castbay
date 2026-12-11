@@ -7,6 +7,8 @@ namespace castbay {
 void setAudioSink(JNIEnv *env, jobject sink);
 /** Compressed AAC-ELD frame (screen mirroring). */
 void dispatchAudio(const uint8_t *data, int length, int64_t ptsUs);
+/** Audio stream format negotiated by the AirPlay sender. */
+void dispatchAudioFormat(int ct, bool usingScreen, bool isMedia);
 /**
  * Decoded interleaved S16 stereo PCM at 44.1 kHz (ALAC audio streaming); [compressedBytes]
  * is the size of the ALAC frame it came from, for the stats overlay's bitrate.

@@ -24,6 +24,7 @@
     <string name="advertising_only_title">區域網路上的裝置已可找到映灣投屏</string>
     <string name="advertising_only_detail">目前僅提供裝置探索預覽，尚無法透過 AirPlay 投放。</string>
     <string name="connecting">正在連線…</string>
+    <string name="connected_waiting_for_playback">已連線，等待播放</string>
     <string name="connected">已連線</string>
     <string name="connected_from">來自：%1$s</string>
     <string name="streaming">正在投放</string>

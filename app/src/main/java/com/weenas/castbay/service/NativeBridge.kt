@@ -9,6 +9,7 @@ import com.weenas.castbay.protocol.VideoSink
 
 /** Now-playing callbacks for audio streaming; called on protocol threads. */
 interface AudioInfoListener {
+    fun onAudioFormat(ct: Int, usingScreen: Boolean, isMedia: Boolean)
     fun onMetadata(dmap: ByteArray)
     fun onCoverArt(image: ByteArray)
     fun onProgress(positionSec: Double, durationSec: Double)
@@ -94,6 +95,10 @@ class NativeBridge(
         AirPlayNative.setAudioSink(object : AudioSink {
             override fun onAudioData(data: ByteArray, presentationTimeUs: Long) {
                 this@NativeBridge.onAudioData(data, presentationTimeUs)
+            }
+
+            override fun onAudioFormat(ct: Int, usingScreen: Boolean, isMedia: Boolean) {
+                audioInfo.onAudioFormat(ct, usingScreen, isMedia)
             }
 
             override fun onPcmData(data: ByteArray, playAtUs: Long, compressedBytes: Int) {

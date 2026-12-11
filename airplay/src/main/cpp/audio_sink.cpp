@@ -9,6 +9,7 @@
 namespace {
 jobject g_sink = nullptr;
 jmethodID g_on_audio = nullptr;
+jmethodID g_on_audio_format = nullptr;
 jmethodID g_on_pcm = nullptr;
 jmethodID g_on_flush = nullptr;
 jmethodID g_on_volume = nullptr;
@@ -25,6 +26,7 @@ void setAudioSink(JNIEnv *env, jobject sink) {
         env->DeleteGlobalRef(g_sink);
         g_sink = nullptr;
         g_on_audio = nullptr;
+        g_on_audio_format = nullptr;
         g_on_pcm = nullptr;
         g_on_flush = nullptr;
         g_on_volume = nullptr;
@@ -36,6 +38,7 @@ void setAudioSink(JNIEnv *env, jobject sink) {
     g_sink = env->NewGlobalRef(sink);
     jclass cls = env->GetObjectClass(sink);
     g_on_audio = env->GetMethodID(cls, "onAudioData", "([BJ)V");
+    g_on_audio_format = env->GetMethodID(cls, "onAudioFormat", "(IZZ)V");
     g_on_pcm = env->GetMethodID(cls, "onPcmData", "([BJI)V");
     g_on_flush = env->GetMethodID(cls, "onAudioFlush", "()V");
     g_on_volume = env->GetMethodID(cls, "onVolume", "(F)V");
@@ -43,7 +46,7 @@ void setAudioSink(JNIEnv *env, jobject sink) {
     g_on_cover_art = env->GetMethodID(cls, "onCoverArt", "([B)V");
     g_on_progress = env->GetMethodID(cls, "onProgress", "(DD)V");
     env->DeleteLocalRef(cls);
-    if (!g_on_audio || !g_on_pcm || !g_on_flush || !g_on_volume || !g_on_metadata || !g_on_cover_art ||
+    if (!g_on_audio || !g_on_audio_format || !g_on_pcm || !g_on_flush || !g_on_volume || !g_on_metadata || !g_on_cover_art ||
         !g_on_progress) LOGE("Audio sink methods were not found");
 }
 
@@ -68,6 +71,19 @@ void callWithBytes(jmethodID method, const void *data, int length, int64_t ptsUs
 void dispatchAudio(const uint8_t *data, int length, int64_t ptsUs) {
     std::lock_guard<std::mutex> lock(g_mutex);
     callWithBytes(g_on_audio, data, length, ptsUs);
+}
+
+void dispatchAudioFormat(int ct, bool usingScreen, bool isMedia) {
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_sink || !g_on_audio_format) return;
+    JNIEnv *env = currentEnv();
+    if (!env) return;
+    env->CallVoidMethod(g_sink, g_on_audio_format, static_cast<jint>(ct),
+                        static_cast<jboolean>(usingScreen), static_cast<jboolean>(isMedia));
+    if (env->ExceptionCheck()) {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
 }
 
 void dispatchPcm(const int16_t *samples, int count, int64_t ptsUs, int compressedBytes) {
