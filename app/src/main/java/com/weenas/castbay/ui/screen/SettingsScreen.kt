@@ -413,9 +413,10 @@ fun <T> ChoiceSetting(
     /** How a stored value is shown, in the TV's language. */
     display: @Composable (T) -> String = { settingValueLabel(it.toString()) },
     modifier: Modifier = Modifier,
+    stackChoices: Boolean = false,
     onSelected: (T) -> Unit
 ) {
-    SettingLine(label) {
+    SettingLine(label, stackChoices) {
         SegmentedChoice(value, choices, display, modifier, onSelected)
     }
 }
@@ -526,7 +527,7 @@ fun accessLabel(access: String): String = stringResource(
  * lock everyone out by accident.
  */
 @Composable
-fun AccessSetting(settings: ReceiverSettings, viewModel: AirPlayViewModel) {
+fun AccessSetting(settings: ReceiverSettings, viewModel: AirPlayViewModel, stackChoices: Boolean = false) {
     var choosingPassword by remember { mutableStateOf(false) }
     // Shows "Password" while one is being chosen, though it applies only once saved.
     val shown = if (choosingPassword) ReceiverSettings.ACCESS_PASSWORD else settings.access
@@ -534,6 +535,7 @@ fun AccessSetting(settings: ReceiverSettings, viewModel: AirPlayViewModel) {
         stringResource(R.string.setting_access),
         shown,
         ReceiverSettings.ACCESS_MODES,
+        stackChoices = stackChoices,
         display = { accessLabel(it) }
     ) { choice ->
         choosingPassword = false
@@ -586,8 +588,8 @@ fun SwitchSetting(label: String, checked: Boolean, modifier: Modifier = Modifier
  * go below it (scrolling sideways if they're still too wide), so the name isn't squeezed.
  */
 @Composable
-private fun SettingLine(label: String, control: @Composable () -> Unit) {
-    if (isNarrowScreen()) {
+private fun SettingLine(label: String, stackChoices: Boolean = false, control: @Composable () -> Unit) {
+    if (stackChoices || isNarrowScreen()) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
             Text(label, color = Color.White, fontSize = 18.sp)
             Spacer(modifier = Modifier.height(8.dp))

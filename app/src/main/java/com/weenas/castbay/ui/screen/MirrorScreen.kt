@@ -542,7 +542,9 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                     Box(
                         Modifier.fillMaxWidth().height(statusHeight).verticalScroll(rememberScrollState()).timedMeasure("home.status"),
                         contentAlignment = Alignment.Center
-                    ) { statusBlock() }
+                    ) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) { statusBlock() }
+                    }
             }
             }
             QuickSettingsOverlay(
@@ -851,13 +853,12 @@ private fun QuickSettingsPanel(
     onDismiss: () -> Unit
 ) {
     val settings by viewModel.settings.collectAsState()
-    val shortScreen = LocalConfiguration.current.screenHeightDp < SHORT_HOME_HEIGHT.value.toInt()
     Column(
         modifier = Modifier.width(width).heightIn(max = (LocalConfiguration.current.screenHeightDp - 88).coerceAtLeast(160).dp)
-            .clip(RoundedCornerShape(24.dp)).background(Color(0xE6211638))
+            .clip(RoundedCornerShape(24.dp)).background(Color(0xF5211638))
             .border(1.dp, Color.White.copy(alpha = 0.13f), RoundedCornerShape(24.dp))
-            .focusGroup().focusProperties { exit = { FocusRequester.Cancel } }
-            .then(if (shortScreen) Modifier.verticalScroll(rememberScrollState()) else Modifier)
+            .focusProperties { onExit = { cancelFocusChange() } }.focusGroup()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
@@ -871,10 +872,11 @@ private fun QuickSettingsPanel(
             viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
         }
         HorizontalDivider(color = Color.White.copy(alpha = 0.12f))
-        AccessSetting(settings, viewModel)
+        AccessSetting(settings, viewModel, stackChoices = true)
         ChoiceSetting(
             label = stringResource(R.string.setting_takeover),
             value = if (settings.allowTakeover) QUICK_TAKEOVER_ALLOW else QUICK_TAKEOVER_REFUSE,
+            stackChoices = true,
             choices = listOf(QUICK_TAKEOVER_REFUSE, QUICK_TAKEOVER_ALLOW),
             display = { stringResource(if (it == QUICK_TAKEOVER_ALLOW) R.string.setting_takeover_allow else R.string.setting_takeover_refuse) }
         ) { choice -> viewModel.updateSettings { it.copy(allowTakeover = choice == QUICK_TAKEOVER_ALLOW) } }
