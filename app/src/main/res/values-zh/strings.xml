@@ -36,6 +36,7 @@
     <string name="settings">设置</string>
 
     <!-- Receiver info panel -->
+    <string name="home_device_name">设备名：%1$s</string>
     <string name="info_name">名称</string>
     <string name="info_network">网络</string>
     <string name="info_ip">IP 地址</string>

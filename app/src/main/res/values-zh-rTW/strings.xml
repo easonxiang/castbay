@@ -33,6 +33,7 @@
     <string name="settings">設定</string>
 
     <!-- Receiver info panel -->
+    <string name="home_device_name">裝置名稱：%1$s</string>
     <string name="info_name">名稱</string>
     <string name="info_network">網路</string>
     <string name="info_ip">IP 位址</string>

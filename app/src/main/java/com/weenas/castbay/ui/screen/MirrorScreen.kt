@@ -648,26 +648,29 @@ private fun HomeHeader(
             delay(60_000L - current % 60_000L)
         }
     }
-    Box(Modifier.fillMaxWidth().height(64.dp)) {
+    val wide = widthDp >= 840
+    Row(
+        modifier = Modifier.fillMaxWidth().height(64.dp).padding(horizontal = if (wide) 48.dp else 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (wide) 24.dp else 8.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Text(
             formatHomeClock(now, DateFormat.is24HourFormat(context), Locale.getDefault()),
             color = Color.White,
             fontSize = 17.sp,
-            modifier = Modifier.align(Alignment.CenterStart).padding(start = if (widthDp >= 840) 48.dp else 16.dp)
+            maxLines = 1
         )
         Text(
-            deviceName,
+            stringResource(R.string.home_device_name, deviceName),
             color = Color.White,
             fontSize = 18.sp,
             fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            modifier = Modifier.align(Alignment.Center).fillMaxWidth(if (widthDp >= 840) 0.38f else 0.24f)
+            modifier = Modifier.weight(1f)
         )
         Row(
-            modifier = Modifier.align(Alignment.CenterEnd).padding(end = if (widthDp >= 840) 48.dp else 16.dp),
-            horizontalArrangement = Arrangement.spacedBy(if (widthDp >= 840) 10.dp else 4.dp),
+            horizontalArrangement = Arrangement.spacedBy(if (wide) 10.dp else 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             NetworkHomeAction(viewModel)
@@ -737,7 +740,7 @@ private fun NetworkHomeAction(viewModel: AirPlayViewModel) {
             verticalAlignment = Alignment.CenterVertically
         ) {
             NetworkGlyph(network.type, Modifier.size(24.dp))
-            if (focused) Text(label, color = Color.White, fontSize = 16.sp, maxLines = 1)
+            if (focused) Text(label, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
         }
     }
 }

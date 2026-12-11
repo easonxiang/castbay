@@ -36,6 +36,7 @@
     <string name="settings">Settings</string>
 
     <!-- Receiver info panel -->
+    <string name="home_device_name">Device name: %1$s</string>
     <string name="info_name">Name</string>
     <string name="info_network">Network</string>
     <string name="info_ip">IP address</string>
