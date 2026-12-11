@@ -129,7 +129,10 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         if (running) return true
         this.onReady = onReady
         this.onError = onError
-        val displayName = name.trim().ifBlank { "CastBay" }.take(60)
+        val displayName = DeviceName.fitForMdnsLabel(
+            name.trim().ifBlank { "CastBay" },
+            prefixBytes = 13
+        )
         _status = _status.copy(airplay = Registration.Pending, raop = Registration.Pending)
         var registering: String? = null
         return try {

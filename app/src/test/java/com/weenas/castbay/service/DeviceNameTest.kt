@@ -3,6 +3,7 @@ package com.weenas.castbay.service
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.Locale
 
 class DeviceNameTest {
     private fun tvName(system: String?, bluetooth: String? = null, model: String? = null) =
@@ -38,9 +39,53 @@ class DeviceNameTest {
     @Test
     fun staysWithinTheMdnsLimit() {
         val name = DeviceName.compose("CastBay", "客厅".repeat(30))
-        assertTrue(name.toByteArray().size <= 60)
+        assertTrue(name.toByteArray(Charsets.UTF_8).size + 13 <= 63)
         assertTrue(name.startsWith("CastBay (客厅") && name.endsWith(")"))
-        assertTrue(DeviceName.compose("映".repeat(40), "TV").toByteArray().size <= 60)
+        assertTrue(DeviceName.compose("映".repeat(40), "TV").toByteArray(Charsets.UTF_8).size + 13 <= 63)
+        val emojiName = DeviceName.compose("😀".repeat(40), "电视")
+        assertTrue(emojiName.toByteArray(Charsets.UTF_8).size + 13 <= 63)
+        assertTrue(!emojiName.last().isHighSurrogate())
+    }
+
+    @Test
+    fun initialNameUsesChineseScriptAndRegionRatherThanLanguageAlone() {
+        assertEquals("映湾投屏", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-HK"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-MO"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-Hant"), debugBuild = false))
+        assertEquals("映湾投屏", DeviceName.initialName(Locale.forLanguageTag("zh-Hans"), debugBuild = false))
+        assertEquals("CastBay", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = false))
+    }
+
+    @Test
+    fun debugBuildsKeepTheDevSuffixForEveryLocale() {
+        assertEquals("映湾投屏 Dev", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = true))
+        assertEquals("映灣投屏 Dev", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = true))
+        assertEquals("CastBay Dev", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = true))
+    }
+
+    @Test
+    fun onlyAnEmptyFreshInstallInitializesTheName() {
+        assertTrue(DeviceName.shouldInitializeName(hasStoredName = false, hasOtherPreferences = false, freshInstall = true))
+        assertTrue(!DeviceName.shouldInitializeName(hasStoredName = true, hasOtherPreferences = false, freshInstall = true))
+        assertTrue(!DeviceName.shouldInitializeName(hasStoredName = false, hasOtherPreferences = true, freshInstall = true))
+        assertTrue(!DeviceName.shouldInitializeName(hasStoredName = false, hasOtherPreferences = false, freshInstall = false))
+    }
+
+    @Test
+    fun duplicateTvNameIsNotAppendedTwiceAndDifferentTvNamesStayDistinct() {
+        assertEquals("映湾投屏 (Sony TV)", DeviceName.compose("映湾投屏 (Sony TV)", "Sony TV"))
+        assertTrue(DeviceName.compose("映湾投屏", "Sony TV") != DeviceName.compose("映湾投屏", "Google TV"))
+    }
+
+    @Test
+    fun aSavedNameDoesNotChangeWhenTheSystemLanguageChanges() {
+        val manuallyNamed = ReceiverSettings(deviceName = "Living Room", tvName = "Sony TV")
+        val afterLanguageChange = manuallyNamed.copy(language = ReceiverSettings.LANGUAGE_ZH_TW)
+        assertEquals("Living Room", afterLanguageChange.deviceName)
+        assertEquals("Living Room (Sony TV)", afterLanguageChange.advertisedName)
+        assertTrue(!DeviceName.shouldInitializeName(hasStoredName = true, hasOtherPreferences = true, freshInstall = false))
     }
 
     @Test
