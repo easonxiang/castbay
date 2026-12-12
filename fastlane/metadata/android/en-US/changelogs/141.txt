@@ -1,0 +1,1 @@
+• Fixed an Android 6.0 startup crash affecting 1.12.0 and 1.13.0
