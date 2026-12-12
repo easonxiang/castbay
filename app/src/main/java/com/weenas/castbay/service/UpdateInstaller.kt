@@ -2,6 +2,9 @@ package com.weenas.castbay.service
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.os.Build
 import androidx.core.content.FileProvider
 import com.weenas.castbay.BuildConfig
 import com.weenas.castbay.util.Log
@@ -16,18 +19,18 @@ sealed interface UpdateInstall {
     data object Idle : UpdateInstall
     /** [progress] 0..1, or null while the size isn't known. */
     data class Downloading(val progress: Float?) : UpdateInstall
-    /** Android's installer is showing; the person confirms the update there. */
+    /** Android is installing the update or asking the person to confirm it. */
     data object Installing : UpdateInstall
     data class Failed(val reason: Reason) : UpdateInstall
     enum class Reason { DOWNLOAD, CHECKSUM, INSTALLER }
 }
 
 /**
- * Downloads an [AppUpdate]'s APK and hands it to Android's installer, only when the person
- * asks (About's Update button): nothing is downloaded or installed on its own, and Android
- * still asks them to confirm. The APK must have the release's SHA-256, and Android itself
- * refuses one not signed with CastBay's certificate. Builds without [BuildConfig.SELF_UPDATE]
- * (for app stores, which update apps themselves) leave this out and only point to the website.
+ * Downloads an [AppUpdate]'s APK and installs it only when the person asks (About's Update
+ * button). The APK must have the release's SHA-256 and belong to this package. Standard builds
+ * use PackageInstaller sessions, which can update CastBay without another prompt on supported
+ * Android versions; Android may still require confirmation. Session failures fall back to the
+ * system APK installer. Builds without [BuildConfig.SELF_UPDATE] leave this out.
  */
 class UpdateInstaller(context: Context) {
     private val appContext = context.applicationContext
@@ -57,13 +60,70 @@ class UpdateInstaller(context: Context) {
         throw failure
     }
 
-    /** Opens Android's installer on [apk]; it asks to allow installing from CastBay the first time. */
+    /** Installs [apk] in a PackageInstaller session, falling back to Android's APK installer. */
     fun install(apk: File) {
+        check(BuildConfig.SELF_UPDATE) { "In-app updates are disabled for this build" }
+        val archivePackage = appContext.packageManager.getPackageArchiveInfo(apk.absolutePath, 0)?.packageName
+        require(UpdateInstallPolicy.isOwnPackage(appContext.packageName, archivePackage)) {
+            "Update APK is not this application"
+        }
+
         val uri = FileProvider.getUriForFile(appContext, "${appContext.packageName}.updates", apk)
-        val intent = Intent(Intent.ACTION_VIEW)
-            .setDataAndType(uri, "application/vnd.android.package-archive")
-            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        appContext.startActivity(intent)
+        try {
+            installWithSession(apk, uri)
+        } catch (error: Exception) {
+            Log.w(TAG, "PackageInstaller session failed; opening the system installer: ${error.message}")
+            openSystemInstaller(appContext, uri)
+        }
+    }
+
+    private fun installWithSession(apk: File, uri: Uri) {
+        val installer = appContext.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setAppPackageName(appContext.packageName)
+        params.setSize(apk.length())
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED)
+        }
+
+        val sessionId = installer.createSession(params)
+        try {
+            installer.openSession(sessionId).use { session ->
+                apk.inputStream().use { input ->
+                    session.openWrite("CastBay.apk", 0, apk.length()).use { output ->
+                        input.copyTo(output)
+                        session.fsync(output)
+                    }
+                }
+                val callback = Intent(appContext, UpdateInstallStatusReceiver::class.java)
+                    .setAction("${appContext.packageName}.UPDATE_INSTALL_STATUS")
+                    .putExtra(UpdateInstallStatusReceiver.EXTRA_APK_URI, uri.toString())
+                val flags = PendingIntentFlags.forPackageInstaller()
+                val statusIntent = android.app.PendingIntent.getBroadcast(
+                    appContext,
+                    sessionId,
+                    callback,
+                    flags
+                )
+                session.commit(statusIntent.intentSender)
+            }
+        } catch (error: Exception) {
+            runCatching { installer.abandonSession(sessionId) }
+            throw error
+        }
+        Log.i(TAG, "Committed PackageInstaller session $sessionId for ${appContext.packageName}")
+    }
+
+    companion object {
+        internal fun openSystemInstaller(context: Context, uri: Uri) {
+            val intent = Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+        }
+
+        private const val TAG = "CastBayUpdate"
+        private const val TIMEOUT_MS = 20_000
     }
 
     /** Saves [url] to [file], returning its SHA-256 (hex). */
@@ -103,9 +163,14 @@ class UpdateInstaller(context: Context) {
     }
 
     class ChecksumException(message: String) : IOException(message)
+}
 
-    private companion object {
-        const val TAG = "CastBayUpdate"
-        const val TIMEOUT_MS = 20_000
-    }
+internal object UpdateInstallPolicy {
+    fun isOwnPackage(currentPackage: String, archivePackage: String?): Boolean =
+        archivePackage != null && archivePackage == currentPackage
+}
+
+private object PendingIntentFlags {
+    fun forPackageInstaller(): Int = android.app.PendingIntent.FLAG_UPDATE_CURRENT or
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) android.app.PendingIntent.FLAG_MUTABLE else 0
 }

@@ -22,7 +22,7 @@ Builds:
       - apt-get update
       - apt-get install -y make perl
     gradle:
-      - yes
+      - fdroid
     rm:
       - third_party/libplist/fuzz
       - third_party/openssl/test
@@ -38,8 +38,6 @@ Builds:
       - third_party/openssl/cloudflare-quiche
       - third_party/openssl/pkcs11-provider
     ndk: 27.0.12077973
-    gradleprops:
-      - castbay.selfUpdate=false
 
 AutoUpdateMode: Version
 UpdateCheckMode: Tags ^v[0-9]+\.[0-9]+\.[0-9]+$

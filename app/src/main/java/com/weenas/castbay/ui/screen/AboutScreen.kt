@@ -212,7 +212,7 @@ internal fun UpdateAction(
     val keys = usingKeys()
     LaunchedEffect(Unit) { if (keys) focus.requestFocus() }
     Column(modifier = modifier) {
-        val busy = state is UpdateInstall.Downloading
+        val busy = state is UpdateInstall.Downloading || state is UpdateInstall.Installing
         HomeButton(
             text = when (val s = state) {
                 is UpdateInstall.Downloading -> s.progress?.let { stringResource(R.string.update_downloading, (it * 100).toInt()) }

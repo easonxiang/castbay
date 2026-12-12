@@ -178,7 +178,7 @@ Cloudflare builds and publishes the site from `web/` whenever `main` changes (`w
 
 ## App stores
 
-`fastlane/metadata/android/` holds the store listing (title, descriptions, icon, TV screenshots, per-version changelogs) in English and Chinese, which F-Droid reads. Store builds pass `-Pcastbay.selfUpdate=false`: no in-app updater and no update check, since the store updates the app.
+`fastlane/metadata/android/` holds the store listing (title, descriptions, icon, TV screenshots, per-version changelogs) in English and Chinese, which F-Droid reads. Build `standard` for GitHub releases and `fdroid` for the store; the F-Droid flavor has no in-app updater or its installer permissions.
 
 ## Contributing
 

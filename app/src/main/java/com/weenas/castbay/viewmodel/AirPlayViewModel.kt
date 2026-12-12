@@ -245,11 +245,11 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
         }
     }
 
-    /** Downloads [update] and opens Android's installer on it; the person confirms there. */
+    /** Downloads [update] and submits it to Android's package installer. */
     fun installUpdate() {
         val target = _update.value ?: return
         if (!BuildConfig.SELF_UPDATE) return
-        if (_updateInstall.value is UpdateInstall.Downloading) return
+        if (_updateInstall.value is UpdateInstall.Downloading || _updateInstall.value is UpdateInstall.Installing) return
         _updateInstall.value = UpdateInstall.Downloading(null)
         kotlin.concurrent.thread(name = "CastBay-update-download") {
             val file = try {

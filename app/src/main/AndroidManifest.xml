@@ -34,7 +34,7 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- Wakes the TV from standby or its screen saver when a cast starts (the same setting). -->
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- REQUEST_INSTALL_PACKAGES, for the in-app updater, is in src/selfUpdate/AndroidManifest.xml. -->
+    <!-- In-app update permissions are included only by the standard flavor. -->
     <!--
         The receiver runs as a foreground service so casting survives the Home key: media playback,
         and a connected device (the phones casting here; CHANGE_WIFI_MULTICAST_STATE above is what
@@ -76,18 +76,6 @@
             android:name=".service.AirPlayService"
             android:exported="false"
             android:foregroundServiceType="mediaPlayback|connectedDevice" />
-
-        <!-- Hands a downloaded update to Android's installer. -->
-        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.updates"
-            android:enabled="${selfUpdate}"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/update_paths" />
-        </provider>
 
         <receiver
             android:name=".receiver.BootReceiver"

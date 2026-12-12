@@ -12,18 +12,9 @@ val gitCommit = providers.exec {
     isIgnoreExitValue = true
 }.standardOutput.asText.map { it.trim().ifEmpty { "local" } }
 
-// Installing a downloaded update needs REQUEST_INSTALL_PACKAGES, declared in its own manifest so
-// that store builds (-Pcastbay.selfUpdate=false) leave the permission out altogether.
-val selfUpdate = (project.findProperty("castbay.selfUpdate") as String?)?.toBoolean() ?: true
 val remoteCastEnabled = providers.gradleProperty("castbay.remoteCastEnabled")
     .map { it.toBooleanStrictOrNull() ?: false }
     .getOrElse(false)
-androidComponents {
-    onVariants { variant ->
-        if (selfUpdate) variant.sources.manifests.addStaticManifestFile("src/selfUpdate/AndroidManifest.xml")
-    }
-}
-
 android {
     namespace = "com.weenas.castbay"
     compileSdk = 37
@@ -57,11 +48,7 @@ android {
         resValue("string", "remote_cast_url", remoteCastUrl ?: "https://cast.weenas.com")
         val avatarOrigin = project.findProperty("castbay.avatarOrigin") as String?
         resValue("string", "avatar_origin", avatarOrigin ?: "https://id.weenas.com")
-        // The in-app updater and the daily update check. Store builds (F-Droid) turn both off
-        // with -Pcastbay.selfUpdate=false: the store updates the app, and doesn't allow it to.
-        buildConfigField("boolean", "SELF_UPDATE", selfUpdate.toString())
         buildConfigField("boolean", "REMOTE_CAST_ENABLED", remoteCastEnabled.toString())
-        manifestPlaceholders["selfUpdate"] = selfUpdate.toString()
     }
 
     // The release key comes from the environment (GitHub Actions secrets, or a local shell);
@@ -110,6 +97,18 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
             )
+        }
+    }
+
+    flavorDimensions += "distribution"
+    productFlavors {
+        create("standard") {
+            dimension = "distribution"
+            buildConfigField("boolean", "SELF_UPDATE", "true")
+        }
+        create("fdroid") {
+            dimension = "distribution"
+            buildConfigField("boolean", "SELF_UPDATE", "false")
         }
     }
 

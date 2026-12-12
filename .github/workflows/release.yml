@@ -88,19 +88,20 @@ jobs:
           echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/castbay-release.jks"
           echo "CASTBAY_KEYSTORE_FILE=$RUNNER_TEMP/castbay-release.jks" >> "$GITHUB_ENV"
 
-      # lintVitalRelease crashes inside AGP's lint (a tooling bug), so it is skipped.
       - name: Build the signed release APK
         env:
           CASTBAY_KEYSTORE_PASSWORD: ${{ secrets.CASTBAY_KEYSTORE_PASSWORD }}
           CASTBAY_KEY_ALIAS: ${{ secrets.CASTBAY_KEY_ALIAS }}
           CASTBAY_KEY_PASSWORD: ${{ secrets.CASTBAY_KEY_PASSWORD }}
         run: |
-          ./gradlew assembleRelease :app:testDebugUnitTest ${RELEASE_SUFFIX:+-PreleaseSuffix=$RELEASE_SUFFIX} \
-            -x lintVitalAnalyzeRelease -x lintVitalReportRelease -x lintVitalRelease --stacktrace
-          cp app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/CastBay-$VERSION.apk"
+          ./gradlew assembleStandardRelease assembleFdroidRelease \
+            :app:testStandardDebugUnitTest :app:testFdroidDebugUnitTest \
+            :app:lintVitalStandardRelease :app:lintVitalFdroidRelease \
+            ${RELEASE_SUFFIX:+-PreleaseSuffix=$RELEASE_SUFFIX} --stacktrace
+          cp app/build/outputs/apk/standard/release/app-standard-release.apk "$RUNNER_TEMP/CastBay-$VERSION.apk"
           # R8 shortens names in release builds; this maps a crash's stack trace back to the
           # source (retrace). Names only, nothing secret.
-          cp app/build/outputs/mapping/release/mapping.txt "$RUNNER_TEMP/CastBay-$VERSION-mapping.txt"
+          cp app/build/outputs/mapping/standardRelease/mapping.txt "$RUNNER_TEMP/CastBay-$VERSION-mapping.txt"
 
       - name: Check it is signed with the release key, not the debug key
         run: |

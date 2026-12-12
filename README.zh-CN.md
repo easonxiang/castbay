@@ -171,7 +171,7 @@ npm test           # 运行 CI 中对 Worker /api/stats 的检查
 
 ## 应用商店
 
-`fastlane/metadata/android/` 保存英语和中文商店页面所需的标题、描述、图标、电视截图和各版本更新日志，F-Droid 会读取这些内容。商店构建使用 `-Pcastbay.selfUpdate=false`，不包含应用内更新器和更新检查，因为应用更新由商店管理。
+`fastlane/metadata/android/` 保存英语和中文商店页面所需的标题、描述、图标、电视截图和各版本更新日志，F-Droid 会读取这些内容。GitHub 发布构建使用 `standard` flavor，商店构建使用 `fdroid` flavor；F-Droid 版本不包含应用内更新器及其安装权限。
 
 ## 参与贡献
 

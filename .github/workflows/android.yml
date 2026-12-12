@@ -81,14 +81,33 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
 
-      - name: Build and unit test
-        run: ./gradlew assembleDebug :app:testDebugUnitTest :app:lintVitalRelease --stacktrace
+      - name: Build both distribution flavors and run unit tests
+        run: >-
+          ./gradlew assembleStandardDebug assembleFdroidDebug
+          assembleStandardRelease assembleFdroidRelease
+          :app:testStandardDebugUnitTest :app:testFdroidDebugUnitTest
+          :app:lintVitalStandardRelease :app:lintVitalFdroidRelease --stacktrace
+
+      - name: Verify update permissions are limited to the standard flavor
+        run: |
+          aapt="$(find "$ANDROID_HOME/build-tools" -name aapt -type f | sort -V | tail -1)"
+          standard_permissions=$("$aapt" dump permissions app/build/outputs/apk/standard/debug/app-standard-debug.apk)
+          fdroid_permissions=$("$aapt" dump permissions app/build/outputs/apk/fdroid/debug/app-fdroid-debug.apk)
+          for permission in \
+            android.permission.REQUEST_INSTALL_PACKAGES \
+            android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION; do
+            echo "$standard_permissions" | grep -Fq "$permission"
+            if echo "$fdroid_permissions" | grep -Fq "$permission"; then
+              echo "::error::$permission is present in the F-Droid APK"
+              exit 1
+            fi
+          done
 
       - name: Upload debug APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: CastBay-debug-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/*/debug/*.apk
           if-no-files-found: error
 
       - name: Upload test reports
