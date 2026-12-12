@@ -17,9 +17,9 @@ class NetworkCheckTest {
         discovery: DiscoveryStatus = registered,
         network: NetworkStatus? = wifi,
         port: Int? = 7000,
-        error: String? = null
+        issue: ReceiverIssue? = null
     ): Map<Item, NetworkCheck.Result> =
-        NetworkCheck.classify(NetworkCheck.Input(AirPlayManager.ReceiverSnapshot(state, error, port, discovery), network))
+        NetworkCheck.classify(NetworkCheck.Input(AirPlayManager.ReceiverSnapshot(state, issue, port, discovery), network))
             .associateBy { it.item }
 
     @Test
@@ -46,7 +46,7 @@ class NetworkCheckTest {
             raop = Registration.Failed(0),
             lastFailure = DiscoveryFailure(AirPlayDiscoveryAdvertiser.RAOP, 0, 1_000L)
         )
-        val results = check(AirPlayConnectionState.Error, discovery, error = "Local network discovery failed")
+        val results = check(AirPlayConnectionState.Error, discovery, issue = ReceiverIssue(ReceiverIssue.Kind.UNKNOWN))
         assertEquals(Reason.SERVICE_OFF, results.getValue(Item.AIRPLAY_SERVICE).reason)
         val raop = results.getValue(Item.RAOP_SERVICE)
         assertEquals(Outcome.PROBLEM, raop.outcome)
@@ -57,7 +57,7 @@ class NetworkCheckTest {
         assertEquals(Reason.FAILURE_ACTIVE, failure.reason)
         assertEquals(1_000L, failure.atMs)
         assertEquals(Reason.RECEIVER_ERROR, results.getValue(Item.RECEIVER).reason)
-        assertEquals("Local network discovery failed", results.getValue(Item.RECEIVER).text)
+        assertNull(results.getValue(Item.RECEIVER).text)
     }
 
     @Test

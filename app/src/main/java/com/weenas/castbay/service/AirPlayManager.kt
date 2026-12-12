@@ -304,6 +304,7 @@ class AirPlayManager private constructor(private val context: Context) {
             applyVolume()
             hlsPlayer.play(url, 0f, media.mimeType, media.subtitles) {
                 currentError = null
+                currentIssue = null
                 if (media.isAudio) {
                     // Music apps' casts get the music screen: cover, title, lyrics, controls.
                     nowPlaying = NowPlaying(title = media.title, artist = media.artist, album = media.album)
@@ -408,7 +409,7 @@ class AirPlayManager private constructor(private val context: Context) {
     private val settingsStore = ReceiverSettingsStore(context)
 
     // Added and removed on the main thread, called from protocol threads too.
-    private val _stateCallbacks = java.util.concurrent.CopyOnWriteArrayList<(AirPlayConnectionState, StreamInfo, String?) -> Unit>()
+    private val _stateCallbacks = java.util.concurrent.CopyOnWriteArrayList<(AirPlayConnectionState, StreamInfo, ReceiverIssue?) -> Unit>()
 
     /** A cast that should open the receiver was on when the state last changed. */
     @Volatile private var displayCastOn = false
@@ -461,18 +462,19 @@ class AirPlayManager private constructor(private val context: Context) {
     /** The AirPlay device ID of that sender: a different one is a takeover. */
     @Volatile private var airPlaySenderId = ""
     @Volatile private var currentError: String? = null
+    @Volatile private var currentIssue: ReceiverIssue? = null
     /** The native AirPlay listener's port from the latest start; null when it didn't start. */
     @Volatile private var listenerPort: Int? = null
 
     /** What the Diagnostics network check needs; reading it changes nothing. */
     data class ReceiverSnapshot(
         val state: AirPlayConnectionState,
-        val error: String?,
+        val issue: ReceiverIssue?,
         val listenerPort: Int?,
         val discovery: DiscoveryStatus
     )
 
-    fun snapshot() = ReceiverSnapshot(currentState, currentError, listenerPort, discoveryAdvertiser.status)
+    fun snapshot() = ReceiverSnapshot(currentState, currentIssue, listenerPort, discoveryAdvertiser.status)
 
     val isDiscoveryOnly: Boolean
         get() = currentState == AirPlayConnectionState.Registering ||
@@ -512,6 +514,7 @@ class AirPlayManager private constructor(private val context: Context) {
         testDesktopH265()
         activeSettings = settings
         currentError = null
+        currentIssue = null
         val hardwareAddress = discoveryAdvertiser.hardwareAddress()
         val pairedKeys = pairedDevices.load().map { it.publicKey }
         timing.mark("native.parameters.ready")
@@ -549,6 +552,8 @@ class AirPlayManager private constructor(private val context: Context) {
             )) {
             timing.mark("discovery.start.failed")
             currentError = context.getString(com.weenas.castbay.R.string.error_discovery)
+            currentIssue = ReceiverIssue(ReceiverIssue.Kind.DISCOVERY_START, autoRetries, autoRetries >= AUTO_RETRY_MAX)
+            com.weenas.castbay.util.Diagnostics.record("receiver.error", "Local network discovery failed to start")
             // Failing again in an automatic retry: the remaining retries still come (the service
             // stays in the foreground for them). A first start that fails is the service's to
             // report: it stops, and a retry then would run without it.
@@ -643,6 +648,10 @@ class AirPlayManager private constructor(private val context: Context) {
         _pairingPin.value = null
     }
 
+    fun resetAutomaticRetryCount() {
+        autoRetries = 0
+    }
+
     fun stop() {
         Log.d(TAG, "Stopping AirPlay server")
         mainHandler.removeCallbacks(startupWatchdog)
@@ -671,21 +680,22 @@ class AirPlayManager private constructor(private val context: Context) {
         mediaSession.update(null)
         currentStreamInfo = StreamInfo()
         currentError = null
+        currentIssue = null
         listenerPort = null
         currentState = AirPlayConnectionState.Idle
     }
 
-    fun registerStateCallback(callback: (AirPlayConnectionState, StreamInfo, String?) -> Unit) {
+    fun registerStateCallback(callback: (AirPlayConnectionState, StreamInfo, ReceiverIssue?) -> Unit) {
         _stateCallbacks.add(callback)
-        callback(currentState, currentStreamInfo, currentError)
+        callback(currentState, currentStreamInfo, currentIssue)
     }
 
-    fun unregisterStateCallback(callback: (AirPlayConnectionState, StreamInfo, String?) -> Unit) {
+    fun unregisterStateCallback(callback: (AirPlayConnectionState, StreamInfo, ReceiverIssue?) -> Unit) {
         _stateCallbacks.remove(callback)
     }
 
     private fun notifyStateChange(state: AirPlayConnectionState) {
-        _stateCallbacks.forEach { it(state, currentStreamInfo, currentError) }
+        _stateCallbacks.forEach { it(state, currentStreamInfo, currentIssue) }
     }
 
     fun onNativeStreamStopped() {
@@ -711,6 +721,10 @@ class AirPlayManager private constructor(private val context: Context) {
         hlsPlayer.stop()
         videoSource = null
         currentStreamInfo = StreamInfo()
+        if (!endedFromTv) {
+            currentIssue = ReceiverIssue(ReceiverIssue.Kind.REMOTE_DISCONNECTED)
+            com.weenas.castbay.util.Diagnostics.record("receiver.disconnect", "AirPlay sender session ended")
+        }
         currentState = AirPlayConnectionState.Discovering
     }
 
@@ -724,6 +738,7 @@ class AirPlayManager private constructor(private val context: Context) {
         }
         endedFromTv = false
         currentError = null
+        currentIssue = null
         // A new sender's first poll mustn't be told about a video that finished before it came.
         hlsPlayer.forgetFinished()
         // DLNA video stays on screen until the AirPlay sender actually streams something.
@@ -734,8 +749,9 @@ class AirPlayManager private constructor(private val context: Context) {
         currentState = AirPlayConnectionState.Connecting
     }
 
-    fun onNativeError(error: String) {
+    fun onNativeError(error: String, kind: ReceiverIssue.Kind = ReceiverIssue.Kind.UNKNOWN) {
         UsageStats.failure("receiver")
+        com.weenas.castbay.util.Diagnostics.record("receiver.error", "Native receiver error: $error")
         discoveryAdvertiser.stop()
         videoRenderer.stop()
         audioRenderer.stop()
@@ -743,6 +759,7 @@ class AirPlayManager private constructor(private val context: Context) {
         currentError = error
         // Before the state: the service keeps itself in the foreground while a retry is coming.
         scheduleAutoRetry()
+        currentIssue = ReceiverIssue(kind, autoRetries, !retryScheduled && autoRetries >= AUTO_RETRY_MAX)
         currentState = AirPlayConnectionState.Error
     }
 
@@ -753,7 +770,7 @@ class AirPlayManager private constructor(private val context: Context) {
     private val startupWatchdog = Runnable {
         if (currentState == AirPlayConnectionState.Registering) {
             com.weenas.castbay.util.Diagnostics.record("startup", "Local network discovery was not ready after ${STARTUP_TIMEOUT_MS / 1000} s")
-            onNativeError(context.getString(com.weenas.castbay.R.string.error_discovery_timeout))
+            onNativeError(context.getString(com.weenas.castbay.R.string.error_discovery_timeout), ReceiverIssue.Kind.STARTUP_TIMEOUT)
         }
     }
 
@@ -821,6 +838,7 @@ class AirPlayManager private constructor(private val context: Context) {
             isPlaying = true, isWebCast = true, sender = "Desktop browser"
         )
         currentError = null
+        currentIssue = null
         currentState = AirPlayConnectionState.Streaming
         notifyStateChange(currentState)
         Log.i(TAG, "Desktop browser screen share connected")
@@ -844,12 +862,15 @@ class AirPlayManager private constructor(private val context: Context) {
     private fun onBrowserCastFailure(message: String) {
         if (browserCasting()) onBrowserCastStopped()
         currentError = message
+        currentIssue = ReceiverIssue(ReceiverIssue.Kind.UNKNOWN)
+        com.weenas.castbay.util.Diagnostics.record("receiver.error", "Browser-cast failure: $message")
         notifyStateChange(currentState)
     }
 
     private fun onBrowserCastSignalingReady() {
         if (currentError == context.getString(com.weenas.castbay.R.string.web_cast_signal_failed)) {
             currentError = null
+            currentIssue = null
             notifyStateChange(currentState)
         }
     }
@@ -869,6 +890,7 @@ class AirPlayManager private constructor(private val context: Context) {
         hlsPlayer.play(url, startPositionSec, airPlay = true) {
             currentStreamInfo = StreamInfo(isVideoPlayback = true, sender = airPlaySender)
             currentError = null
+            currentIssue = null
             currentState = AirPlayConnectionState.Streaming
         }
     }
@@ -1065,7 +1087,7 @@ class AirPlayManager private constructor(private val context: Context) {
                 val audio = if (lastAudioAtMs == 0L) "no audio" else "audio last arrived ${now - lastAudioAtMs} ms ago"
                 Log.i(TAG, "No heartbeat from the AirPlay sender for $silentMs ms: it has gone ($audio; ${wifiSummary()})")
                 com.weenas.castbay.util.Diagnostics.record("heartbeat", "Gone after $silentMs ms ($audio; ${wifiSummary()})")
-                endCasting()
+                endCasting(ReceiverIssue.Kind.NETWORK_INTERRUPTED)
                 return
             }
             mainHandler.postDelayed(this, HEARTBEAT_CHECK_MS)
@@ -1303,6 +1325,7 @@ class AirPlayManager private constructor(private val context: Context) {
                     videoFps = fps, audioSampleRate = 0, audioChannels = 0, isMirroring = true, isPlaying = true, isDesktop = true, sender = name
                 )
                 currentError = null
+                currentIssue = null
                 currentState = AirPlayConnectionState.Streaming
             }
         }
@@ -1417,7 +1440,7 @@ class AirPlayManager private constructor(private val context: Context) {
      * Ends whatever is being cast, from the TV (the remote's Back key or the quick menu):
      * DLNA video stops (its sender sees STOPPED), an AirPlay sender is disconnected.
      */
-    fun endCasting() {
+    fun endCasting(disconnectReason: ReceiverIssue.Kind? = null) {
         Log.i(TAG, "Casting ended from the TV")
         if (browserCasting()) {
             browserCastReceiver?.endSession()
@@ -1440,6 +1463,7 @@ class AirPlayManager private constructor(private val context: Context) {
         }
         invalidateAudioStartup()
         lastHeartbeatAtMs = 0L
+        currentIssue = disconnectReason?.let(::ReceiverIssue)
         endedFromTv = true
         nativeBridge.disconnect()
         // Leave the screen now rather than when the connections have closed.
@@ -1558,6 +1582,8 @@ class AirPlayManager private constructor(private val context: Context) {
         if (currentStreamInfo.isVideoPlayback || currentStreamInfo.isDlna) {
             currentStreamInfo = StreamInfo()
             currentError = error
+            currentIssue = error?.let { ReceiverIssue(ReceiverIssue.Kind.UNKNOWN) }
+            if (error != null) com.weenas.castbay.util.Diagnostics.record("receiver.error", "Playback ended with an error: $error")
             currentState = AirPlayConnectionState.Discovering
         }
     }

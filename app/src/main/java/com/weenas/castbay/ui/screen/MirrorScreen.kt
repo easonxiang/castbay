@@ -123,6 +123,8 @@ import androidx.compose.ui.unit.sp
 import java.util.Date
 import java.util.Locale
 import com.weenas.castbay.service.AirPlayConnectionState
+import com.weenas.castbay.service.ReceiverIssue
+import com.weenas.castbay.service.ReceiverIssueMessages
 import com.weenas.castbay.viewmodel.AirPlayViewModel
 import com.weenas.castbay.ui.timedMeasure
 import com.weenas.castbay.ui.timedComposition
@@ -387,7 +389,7 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
                 AirPlayConnectionState.Idle -> IdleScreen(viewModel = viewModel, stopping = quitting)
                 AirPlayConnectionState.Discovering -> DiscoveringScreen(
                     viewModel = viewModel,
-                    lastError = state.errorMessage
+                    issue = state.receiverIssue
                 )
                 // Same screen as Idle ("Starting…"), so starting doesn't flash an extra screen.
                 AirPlayConnectionState.Registering -> IdleScreen(viewModel = viewModel)
@@ -404,10 +406,11 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
                     streamInfo = state.streamInfo
                 )
                 AirPlayConnectionState.Disconnected -> DisconnectedScreen(
+                    issue = state.receiverIssue,
                     onStart = { viewModel.startServer() }
                 )
                 AirPlayConnectionState.Error -> ErrorScreen(
-                    error = state.errorMessage ?: stringResource(R.string.unknown_error),
+                    issue = state.receiverIssue,
                     onRetry = { viewModel.startServer() },
                     onDiagnostics = { viewModel.navigateToDiagnostics() }
                 )
@@ -432,7 +435,7 @@ fun IdleScreen(viewModel: AirPlayViewModel, stopping: Boolean = false) {
 }
 
 @Composable
-fun DiscoveringScreen(viewModel: AirPlayViewModel, lastError: String? = null) {
+fun DiscoveringScreen(viewModel: AirPlayViewModel, issue: ReceiverIssue? = null) {
     HomeScreen(viewModel) {
         // How to cast from each device is on the Help screen.
         // Text's default style has a fixed 24 sp line height, so larger text that may wrap sets
@@ -445,10 +448,9 @@ fun DiscoveringScreen(viewModel: AirPlayViewModel, lastError: String? = null) {
             fontSize = 16.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center
         )
-        if (lastError != null) {
-            // Why the last AirPlay video stopped, e.g. the TV couldn't reach the video site.
+        if (issue != null) {
             Spacer(modifier = Modifier.height(16.dp))
-            Text(lastError, color = Color(0xFFFFB4AB), fontSize = 18.sp)
+            Text(receiverIssueText(issue), color = Color(0xFFFFB4AB), fontSize = 18.sp)
         }
     }
 }
@@ -1864,7 +1866,7 @@ fun MirroringVideo(
 }
 
 @Composable
-fun DisconnectedScreen(onStart: () -> Unit) {
+fun DisconnectedScreen(issue: ReceiverIssue? = null, onStart: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1873,6 +1875,10 @@ fun DisconnectedScreen(onStart: () -> Unit) {
         verticalArrangement = Arrangement.Center
     ) {
         Text(stringResource(R.string.disconnected), fontSize = 32.sp, color = Color.White)
+        if (issue != null) {
+            Spacer(modifier = Modifier.height(16.dp))
+            Text(receiverIssueText(issue), color = Color.Gray)
+        }
         Spacer(modifier = Modifier.height(32.dp))
         Button(onClick = onStart, modifier = Modifier.initialFocus()) {
             Text(stringResource(R.string.action_start), fontSize = 20.sp)
@@ -1881,7 +1887,7 @@ fun DisconnectedScreen(onStart: () -> Unit) {
 }
 
 @Composable
-fun ErrorScreen(error: String, onRetry: () -> Unit, onDiagnostics: () -> Unit) {
+fun ErrorScreen(issue: ReceiverIssue?, onRetry: () -> Unit, onDiagnostics: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1891,7 +1897,7 @@ fun ErrorScreen(error: String, onRetry: () -> Unit, onDiagnostics: () -> Unit) {
     ) {
         Text(stringResource(R.string.error_title), fontSize = 32.sp, color = Color.Red)
         Spacer(modifier = Modifier.height(16.dp))
-        Text(error, color = Color.Gray)
+        Text(receiverIssueText(issue), color = Color.Gray)
         Spacer(modifier = Modifier.height(32.dp))
         Button(onClick = onRetry, modifier = Modifier.initialFocus()) {
             Text(stringResource(R.string.action_retry), fontSize = 20.sp)
@@ -1903,6 +1909,12 @@ fun ErrorScreen(error: String, onRetry: () -> Unit, onDiagnostics: () -> Unit) {
             Text(stringResource(R.string.diagnostics_title), fontSize = 18.sp)
         }
     }
+}
+
+@Composable
+private fun receiverIssueText(issue: ReceiverIssue?): String {
+    val message = ReceiverIssueMessages.forScreen(issue)
+    return message.retryCount?.let { stringResource(message.resourceId, it) } ?: stringResource(message.resourceId)
 }
 
 /** Moves D-pad focus to this element when it first appears, so the primary action is one OK press away. */

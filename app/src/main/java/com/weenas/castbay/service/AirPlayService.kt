@@ -67,7 +67,7 @@ class AirPlayService : Service() {
      */
     private var lastStartId = 0
     // State changes can come from protocol threads: handled on the main thread, like start and stop.
-    private val stateCallback: (AirPlayConnectionState, StreamInfo, String?) -> Unit = { state, _, _ ->
+    private val stateCallback: (AirPlayConnectionState, StreamInfo, ReceiverIssue?) -> Unit = { state, _, _ ->
         mainHandler.post { onStateChanged(state) }
     }
 

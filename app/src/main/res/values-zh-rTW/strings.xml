@@ -29,6 +29,12 @@
     <string name="streaming">正在投放</string>
     <string name="streaming_source">來源：%1$s</string>
     <string name="disconnected">已中斷連線</string>
+    <string name="error_receiver_unknown">接收器發生問題。請檢查電視網路和接收器設定，然後重試。</string>
+    <string name="error_discovery_action">區域網路探索服務無法啟動。請檢查電視網路連線後重試。</string>
+    <string name="error_startup_timeout_action">啟動逾時。請檢查電視網路連線，然後重試。</string>
+    <string name="error_retry_exhausted">自動重試 %1$d 次後仍無法啟動。請檢查電視網路和接收器設定，然後重試。</string>
+    <string name="disconnect_remote_action">傳送裝置已結束連線。請在該裝置上重新開始投放。</string>
+    <string name="disconnect_network_action">網路連線中斷。請確認電視和傳送裝置都已連線，再重新連線。</string>
     <string name="error_title">出錯了</string>
     <string name="settings">設定</string>
     <!-- Receiver info panel -->

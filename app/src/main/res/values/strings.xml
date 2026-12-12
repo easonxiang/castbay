@@ -33,6 +33,12 @@
     <string name="streaming">Streaming</string>
     <string name="streaming_source">Source: %1$s</string>
     <string name="disconnected">Disconnected</string>
+    <string name="error_receiver_unknown">The receiver encountered a problem. Check the TV network connection and receiver settings, then try again.</string>
+    <string name="error_discovery_action">Local network discovery could not start. Check the TV network connection and try again.</string>
+    <string name="error_startup_timeout_action">Starting timed out. Check the TV network connection, then retry.</string>
+    <string name="error_retry_exhausted">Automatic restart failed after %1$d attempts. Check the TV network connection and receiver settings, then try again.</string>
+    <string name="disconnect_remote_action">The sender ended the connection. Start casting again from that device.</string>
+    <string name="disconnect_network_action">The network connection was interrupted. Check that both devices are online, then reconnect.</string>
     <string name="error_title">Error</string>
     <string name="settings">Settings</string>
 

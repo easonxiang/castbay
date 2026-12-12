@@ -78,7 +78,7 @@ object NetworkCheck {
 
     private fun receiverResult(receiver: AirPlayManager.ReceiverSnapshot) = when (receiver.state) {
         AirPlayConnectionState.Idle -> Result(Item.RECEIVER, Outcome.PROBLEM, Reason.RECEIVER_OFF)
-        AirPlayConnectionState.Error -> Result(Item.RECEIVER, Outcome.PROBLEM, Reason.RECEIVER_ERROR, text = receiver.error)
+        AirPlayConnectionState.Error -> Result(Item.RECEIVER, Outcome.PROBLEM, Reason.RECEIVER_ERROR)
         else -> Result(Item.RECEIVER, Outcome.PASS, Reason.RECEIVER_RUNNING)
     }
 

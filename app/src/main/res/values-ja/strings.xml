@@ -29,6 +29,12 @@
     <string name="streaming">ストリーミング中</string>
     <string name="streaming_source">送信元：%1$s</string>
     <string name="disconnected">切断済み</string>
+    <string name="error_receiver_unknown">レシーバーで問題が発生しました。テレビのネットワーク接続と設定を確認して、もう一度お試しください。</string>
+    <string name="error_discovery_action">ローカルネットワークの検出を開始できませんでした。テレビのネットワーク接続を確認して、もう一度お試しください。</string>
+    <string name="error_startup_timeout_action">起動がタイムアウトしました。テレビのネットワーク接続を確認して、もう一度お試しください。</string>
+    <string name="error_retry_exhausted">自動再試行を %1$d 回行いましたが起動できませんでした。テレビのネットワーク接続と設定を確認して、もう一度お試しください。</string>
+    <string name="disconnect_remote_action">送信側が接続を終了しました。送信側の端末からもう一度キャストしてください。</string>
+    <string name="disconnect_network_action">ネットワーク接続が中断されました。両方の端末がネットワークに接続されていることを確認して、再接続してください。</string>
     <string name="error_title">エラー</string>
     <string name="settings">設定</string>
     <string name="info_name">デバイス名</string>

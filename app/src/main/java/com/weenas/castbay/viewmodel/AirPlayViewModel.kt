@@ -8,6 +8,7 @@ import androidx.lifecycle.*
 import com.weenas.castbay.service.AirPlayConnectionState
 import com.weenas.castbay.service.AirPlayManager
 import com.weenas.castbay.service.StreamInfo
+import com.weenas.castbay.service.ReceiverIssue
 import com.weenas.castbay.service.UpdateInstall
 import com.weenas.castbay.service.UpdateInstaller
 import com.weenas.castbay.BuildConfig
@@ -27,7 +28,7 @@ import kotlinx.coroutines.flow.asStateFlow
 data class AirPlayUiState(
     val connectionState: AirPlayConnectionState = AirPlayConnectionState.Idle,
     val streamInfo: StreamInfo = StreamInfo(),
-    val errorMessage: String? = null
+    val receiverIssue: ReceiverIssue? = null
 )
 
 class AirPlayViewModel(application: Application) : AndroidViewModel(application) {
@@ -86,8 +87,8 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     private val _navigateBack = MutableStateFlow(false)
     val navigateBack: StateFlow<Boolean> = _navigateBack.asStateFlow()
 
-    private val stateCallback: (AirPlayConnectionState, StreamInfo, String?) -> Unit = { state, streamInfo, error ->
-        _state.value = AirPlayUiState(state, streamInfo, error)
+    private val stateCallback: (AirPlayConnectionState, StreamInfo, ReceiverIssue?) -> Unit = { state, streamInfo, issue ->
+        _state.value = AirPlayUiState(state, streamInfo, issue)
     }
 
     private val startHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -126,6 +127,7 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun startServer() {
+        manager.resetAutomaticRetryCount()
         // A phone is the sender, not the receiver: the receiver never starts on one.
         if (DeviceType.isPhone(getApplication())) {
             Diagnostics.record("app", "Not starting the receiver: this is a phone")
