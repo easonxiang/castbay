@@ -1,9 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- The Chinese name; senders still see the device name, "CastBay" by default. -->
     <string name="app_name">映灣投屏</string>
     <string name="app_tagline">適用於 Android 電視、車載螢幕與平板電腦的 AirPlay 與 DLNA 接收器</string>
     <string name="app_slogan">一投即達，自在映灣</string>
-
     <!-- Common -->
     <string name="action_start">開始</string>
     <string name="action_stop">停止</string>
@@ -14,7 +14,6 @@
     <string name="auto">自動</string>
     <string name="auto_with">自動（%1$s）</string>
     <string name="unknown_error">未知錯誤</string>
-
     <!-- Home and status screens -->
     <string name="waiting_title">等待投放連線…</string>
     <string name="waiting_quick_menu_hint">投放時，按遙控器 ↓ 開啟快捷選單。</string>
@@ -32,7 +31,6 @@
     <string name="disconnected">已中斷連線</string>
     <string name="error_title">出錯了</string>
     <string name="settings">設定</string>
-
     <!-- Receiver info panel -->
     <string name="home_device_name">裝置名稱：%1$s</string>
     <string name="info_name">名稱</string>
@@ -54,7 +52,6 @@
     <string name="network_ethernet">有線網路（乙太網路）</string>
     <string name="network_other">已連線</string>
     <string name="network_none">未連線</string>
-
     <!-- Mirroring profile -->
 
     <!-- Playback -->
@@ -70,7 +67,6 @@
     <string name="music_next">下一首</string>
     <string name="music_rewind">倒轉</string>
     <string name="music_fast_forward">快轉</string>
-
     <!-- Quick menu -->
     <string name="menu_stats">播放統計資訊</string>
     <string name="menu_picture">畫面</string>
@@ -80,7 +76,6 @@
     <string name="picture_fit">完整顯示</string>
     <string name="picture_fill">填滿畫面</string>
     <string name="picture_stretch">延展畫面</string>
-
     <!-- Settings -->
     <string name="section_connection">連線</string>
     <string name="section_connection_note">修改這些設定會重新啟動接收器，已連線的裝置需要重新連線。</string>
@@ -165,7 +160,6 @@
     <string name="setting_append_tv_name">在名稱後加上電視名稱</string>
     <string name="setting_append_tv_name_note">手機上顯示為：%1$s</string>
     <string name="frame_rate_fps">%1$d 影格/秒</string>
-
     <!-- About -->
     <string name="about">關於</string>
     <string name="about_website">官網</string>
@@ -274,14 +268,12 @@
     <string name="update_checking">正在檢查…</string>
     <string name="update_latest">已是最新版本。</string>
     <string name="update_check_failed">檢查失敗，請檢查網路後重試。</string>
-
     <!-- Notification -->
     <string name="notification_channel">映灣投屏接收服務</string>
     <string name="notification_starting">正在啟動接收器</string>
     <string name="notification_waiting">等待 AirPlay 或 DLNA 投放</string>
     <string name="notification_discovery_only">正在廣播 AirPlay 服務</string>
     <string name="notification_discoverable_only">目前只能找到裝置，尚無法投放</string>
-
     <!-- Errors shown on the waiting screen -->
     <string name="error_discovery_timeout">區域網路探索服務未能及時啟動</string>
     <string name="error_discovery">無法啟動區域網路探索服務</string>
@@ -367,4 +359,6 @@
     <string name="setting_open_on_cast_note">電視亮屏時，鏡像或影片投放會自動開啟映灣投屏；電視待機時，任何投放都會喚醒電視。亮屏時投放音樂會保留目前畫面（包括螢幕保護程式），不會切換到映灣投屏。需要允許映灣投屏「顯示在其他應用程式上層」（開啟開關會跳至對應設定頁）。電視沒有此設定頁時，可用電腦授權：adb shell appops set com.weenas.castbay SYSTEM_ALERT_WINDOW allow</string>
     <string name="open_on_cast_toast">請在電視上開啟映灣投屏查看投放內容</string>
     <string name="open_on_cast_off_toast">有裝置正在投放，但映灣投屏不在畫面上。可在 設定 → 播放 → 投放時自動開啟 中開啟自動開啟</string>
+    <string name="phone_not_supported_title"></string>
+    <string name="phone_not_supported_body"></string>
 </resources>
