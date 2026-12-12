@@ -11,6 +11,7 @@ import android.view.FrameMetrics
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.Window
+import java.io.Closeable
 import com.weenas.castbay.util.DeviceType
 import com.weenas.castbay.util.Diagnostics
 import androidx.activity.ComponentActivity
@@ -61,7 +62,6 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** An intent extra: the activity is started by a cast and turns the screen on. */
         const val EXTRA_WAKE = "wake"
-        private const val SLOW_FRAME_NS = 50_000_000L
     }
 
     private val viewModel: AirPlayViewModel by viewModels()
@@ -69,25 +69,9 @@ class MainActivity : ComponentActivity() {
     // lift) goes nowhere either.
     private var wakingKey = -1
     private var wakingTouch = false
-    private var frameMetricsThread: HandlerThread? = null
+    private var frameMetricsLogger: Closeable? = null
     private var firstPreDrawLogged = false
     private var firstCompositionLogged = false
-    @androidx.annotation.RequiresApi(Build.VERSION_CODES.N)
-    private val slowFrameListener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
-        val totalNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
-        if (totalNs >= SLOW_FRAME_NS) {
-            fun millis(metric: Int) = metrics.getMetric(metric) / 1_000_000.0
-            com.weenas.castbay.util.Log.w(
-                "CastBayFrame",
-                "Slow UI frame total=${millis(FrameMetrics.TOTAL_DURATION)}ms " +
-                    "layout=${millis(FrameMetrics.LAYOUT_MEASURE_DURATION)}ms " +
-                    "draw=${millis(FrameMetrics.DRAW_DURATION)}ms " +
-                    "sync=${millis(FrameMetrics.SYNC_DURATION)}ms " +
-                    "command=${millis(FrameMetrics.COMMAND_ISSUE_DURATION)}ms " +
-                    "swap=${millis(FrameMetrics.SWAP_BUFFERS_DURATION)}ms"
-            )
-        }
-    }
 
     // The language chosen in Settings (Settings recreates the activity when it changes).
     override fun attachBaseContext(newBase: Context) = super.attachBaseContext(AppLanguage.wrap(newBase))
@@ -169,11 +153,7 @@ class MainActivity : ComponentActivity() {
             "activity stage=super.onCreate elapsed=${SystemClock.elapsedRealtime() - activityStartedAt}ms"
         )
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            frameMetricsThread = HandlerThread(
-                "CastBayFrameMetrics",
-                android.os.Process.THREAD_PRIORITY_BACKGROUND
-            ).apply { start() }
-            window.addOnFrameMetricsAvailableListener(slowFrameListener, Handler(frameMetricsThread!!.looper))
+            frameMetricsLogger = FrameMetricsLogger(window)
         }
         if (intent?.getBooleanExtra(EXTRA_WAKE, false) == true) allowWakeUp(true)
         Diagnostics.init(this)
@@ -232,12 +212,45 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onDestroy() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            window.removeOnFrameMetricsAvailableListener(slowFrameListener)
-        }
-        frameMetricsThread?.quitSafely()
-        frameMetricsThread = null
+        frameMetricsLogger?.close()
+        frameMetricsLogger = null
         super.onDestroy()
+    }
+}
+
+private const val SLOW_FRAME_NS = 50_000_000L
+
+/** API-24-only frame diagnostics; instantiate only after checking the runtime API level. */
+@androidx.annotation.RequiresApi(Build.VERSION_CODES.N)
+private class FrameMetricsLogger(private val window: Window) : Closeable {
+    private val thread = HandlerThread(
+        "CastBayFrameMetrics",
+        android.os.Process.THREAD_PRIORITY_BACKGROUND
+    ).apply { start() }
+
+    private val listener = Window.OnFrameMetricsAvailableListener { _, metrics, _ ->
+        val totalNs = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
+        if (totalNs >= SLOW_FRAME_NS) {
+            fun millis(metric: Int) = metrics.getMetric(metric) / 1_000_000.0
+            com.weenas.castbay.util.Log.w(
+                "CastBayFrame",
+                "Slow UI frame total=${millis(FrameMetrics.TOTAL_DURATION)}ms " +
+                    "layout=${millis(FrameMetrics.LAYOUT_MEASURE_DURATION)}ms " +
+                    "draw=${millis(FrameMetrics.DRAW_DURATION)}ms " +
+                    "sync=${millis(FrameMetrics.SYNC_DURATION)}ms " +
+                    "command=${millis(FrameMetrics.COMMAND_ISSUE_DURATION)}ms " +
+                    "swap=${millis(FrameMetrics.SWAP_BUFFERS_DURATION)}ms"
+            )
+        }
+    }
+
+    init {
+        window.addOnFrameMetricsAvailableListener(listener, Handler(thread.looper))
+    }
+
+    override fun close() {
+        window.removeOnFrameMetricsAvailableListener(listener)
+        thread.quitSafely()
     }
 }
 
