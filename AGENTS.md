@@ -23,8 +23,8 @@
 
 ## UxPlay compatibility patch
 
-- The high-file-descriptor fix is maintained in `airplay/patches/uxplay-high-fd-poll.patch` and documented in `airplay/patches/README.md`. The Android build applies it to the pinned `third_party/UxPlay` checkout through `tools/apply-uxplay-patches.py`.
-- The Gradle `preBuild` task runs the patch script. Applying the patch can make the corresponding files in the UxPlay submodule appear modified. Verify whether such changes are exactly the generated patch; when they are, do not report them as unrelated pending user changes or commit the generated submodule diff in addition to the tracked patch.
+- The high-file-descriptor/HLS patch is maintained in `airplay/patches/uxplay-high-fd-poll.patch`; the HTTP listener stop wake-up is in `airplay/src/main/cpp/httpd-stop-wakeup.patch`. Both target the pinned `third_party/UxPlay` revision and are documented in `airplay/patches/README.md`.
+- CMake copies the affected UxPlay sources into `CMAKE_CURRENT_BINARY_DIR/uxplay` and applies `uxplay-high-fd-poll.patch` first, followed by `httpd-stop-wakeup.patch` to the copied `lib/httpd.c`. The Android build must leave the submodule checkout clean; there is no Gradle preBuild patch script.
 - Keep the patch target revision and instructions current. When an equivalent upstream fix is merged, review the upstream commit, update the pinned submodule intentionally, then remove or retarget the local patch and verify a clean build.
 
 ## Build and verification

@@ -61,19 +61,42 @@ target_compile_options(plist PRIVATE
 # and its dns_sd/ and mdnsd/ publishers by Kotlin NsdManager via dnssd_android.c).
 set(UXPLAY_LIB ${UXPLAY_ROOT}/lib)
 file(GLOB UXPLAY_SRC ${UXPLAY_LIB}/*.c)
-# Apply the Android stop wakeup to a build-local copy of UxPlay's listener.
-set(HTTPD_WORK_DIR "${CMAKE_CURRENT_BINARY_DIR}/uxplay-httpd")
+
+# Apply local UxPlay patches only to build-directory copies. The submodule stays pristine, so a
+# build never changes the checkout or makes its gitlink look dirty.
+set(UXPLAY_WORK_DIR "${CMAKE_CURRENT_BINARY_DIR}/uxplay")
+set(UXPLAY_WORK_LIB "${UXPLAY_WORK_DIR}/lib")
+file(REAL_PATH "${CMAKE_CURRENT_SOURCE_DIR}/../../../../" CASTBAY_ROOT)
+file(RELATIVE_PATH UXPLAY_WORK_DIR_FROM_ROOT "${CASTBAY_ROOT}" "${UXPLAY_WORK_DIR}")
+set(UXPLAY_PATCHED_SOURCES httpd.c raop_rtp.c raop_rtp_mirror.c airplay_video.c)
+set(UXPLAY_HIGH_FD_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/../../../patches/uxplay-high-fd-poll.patch")
 set(HTTPD_STOP_PATCH "${CMAKE_CURRENT_SOURCE_DIR}/httpd-stop-wakeup.patch")
-set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS "${HTTPD_STOP_PATCH}")
-configure_file("${UXPLAY_LIB}/httpd.c" "${HTTPD_WORK_DIR}/httpd.c" COPYONLY)
+set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
+    "${UXPLAY_HIGH_FD_PATCH}" "${HTTPD_STOP_PATCH}")
+file(MAKE_DIRECTORY "${UXPLAY_WORK_LIB}")
+foreach(source IN LISTS UXPLAY_PATCHED_SOURCES)
+    configure_file("${UXPLAY_LIB}/${source}" "${UXPLAY_WORK_LIB}/${source}" COPYONLY)
+endforeach()
+
 find_package(Git REQUIRED)
+# The poll/HLS patch converts httpd.c to poll(); the stop-wakeup patch is based on that
+# implementation, so apply it second to the same build-local file.
 execute_process(
-    COMMAND "${GIT_EXECUTABLE}" apply --no-index --unidiff-zero "${HTTPD_STOP_PATCH}"
-    WORKING_DIRECTORY "${HTTPD_WORK_DIR}"
+    COMMAND "${GIT_EXECUTABLE}" apply --no-index --unidiff-zero
+            "--directory=${UXPLAY_WORK_DIR_FROM_ROOT}" "${UXPLAY_HIGH_FD_PATCH}"
+    WORKING_DIRECTORY "${CASTBAY_ROOT}"
     COMMAND_ERROR_IS_FATAL ANY
 )
-list(REMOVE_ITEM UXPLAY_SRC ${UXPLAY_LIB}/httpd.c)
-list(APPEND UXPLAY_SRC "${HTTPD_WORK_DIR}/httpd.c")
+execute_process(
+    COMMAND "${GIT_EXECUTABLE}" apply --no-index --unidiff-zero
+            "--directory=${UXPLAY_WORK_DIR_FROM_ROOT}/lib" "${HTTPD_STOP_PATCH}"
+    WORKING_DIRECTORY "${CASTBAY_ROOT}"
+    COMMAND_ERROR_IS_FATAL ANY
+)
+foreach(source IN LISTS UXPLAY_PATCHED_SOURCES)
+    list(REMOVE_ITEM UXPLAY_SRC "${UXPLAY_LIB}/${source}")
+    list(APPEND UXPLAY_SRC "${UXPLAY_WORK_LIB}/${source}")
+endforeach()
 # raop_ext.c includes raop.c and adds helpers that need its private state.
 list(REMOVE_ITEM UXPLAY_SRC ${UXPLAY_LIB}/raop.c)
 file(GLOB PLAYFAIR_SRC ${UXPLAY_LIB}/playfair/*.c)
