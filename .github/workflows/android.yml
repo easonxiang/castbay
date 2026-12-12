@@ -134,18 +134,27 @@ jobs:
       - name: Install and launch the standard debug APK on API 23
         id: api23-smoke
         uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        env:
+          ANDROID_I_WANT_MY_TCG: "yes"
         with:
           api-level: 23
           arch: arm64-v8a
           target: google_apis
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          emulator-options: -accel off -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           emulator-boot-timeout: 600
           script: sh tools/ci/api23-startup-smoke.sh apk/standard/debug/app-standard-debug.apk
 
       - name: Capture API 23 logcat on failure
         if: failure()
-        run: if [ ! -s api23-logcat.txt ]; then timeout 15s adb logcat -d -v threadtime > api23-logcat.txt || echo 'logcat unavailable' > api23-logcat.txt; fi
+        run: |
+          if [ ! -s api23-logcat.txt ]; then
+            if adb devices | grep -Eq '^emulator-[0-9]+[[:space:]]+device$'; then
+              adb logcat -d -v threadtime > api23-logcat.txt || echo 'logcat capture failed' > api23-logcat.txt
+            else
+              echo 'The API 23 emulator did not boot; see the job log for emulator startup output.' > api23-logcat.txt
+            fi
+          fi
 
       - name: Upload API 23 logcat
         if: failure()
