@@ -134,6 +134,58 @@ import com.weenas.castbay.ui.PressableButton
 @Composable
 fun MirrorScreen(viewModel: AirPlayViewModel) {
     val state by viewModel.state.collectAsState()
+    val photoState by viewModel.browserPhotoTransferState.collectAsState()
+
+    if (BuildConfig.REMOTE_CAST_ENABLED && photoState.phase == com.weenas.castbay.service.BrowserPhotoTransferState.Phase.RECEIVING) {
+        BackHandler { viewModel.cancelBrowserPhotoTransfer() }
+        val photoView = LocalView.current
+        DisposableEffect(Unit) {
+            photoView.keepScreenOn = true
+            onDispose { photoView.keepScreenOn = false }
+        }
+        val progress = if (photoState.totalBytes > 0) photoState.receivedBytes.toFloat() / photoState.totalBytes else 0f
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(0.72f)) {
+                Text(stringResource(R.string.web_photo_receiving), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.height(16.dp))
+                Text(stringResource(R.string.web_photo_from, photoState.senderName.ifBlank { stringResource(R.string.web_cast_default_requester) }), color = Color(0xFFB8C7E8), fontSize = 20.sp)
+                Spacer(Modifier.height(24.dp))
+                Text(photoState.fileName, color = Color.White, fontSize = 18.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Spacer(Modifier.height(16.dp))
+                androidx.compose.material3.LinearProgressIndicator(progress = { progress }, modifier = Modifier.fillMaxWidth())
+                Spacer(Modifier.height(12.dp))
+                Text("${(progress * 100).toInt()}%", color = Color.White, fontSize = 18.sp)
+                Spacer(Modifier.height(20.dp))
+                Text(stringResource(R.string.web_photo_cancel_hint), color = Color(0xFFB8C7E8), fontSize = 16.sp)
+            }
+        }
+        return
+    }
+
+    if (BuildConfig.REMOTE_CAST_ENABLED && photoState.bitmap != null) {
+        BackHandler { viewModel.dismissBrowserPhoto() }
+        val photoView = LocalView.current
+        DisposableEffect(Unit) {
+            photoView.keepScreenOn = true
+            onDispose { photoView.keepScreenOn = false }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
+            Image(
+                bitmap = photoState.bitmap!!.asImageBitmap(),
+                contentDescription = photoState.fileName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+            Text(
+                stringResource(R.string.web_photo_from, photoState.senderName.ifBlank { stringResource(R.string.web_cast_default_requester) }),
+                color = Color.White,
+                fontSize = 18.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(24.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(Color(0x99000000)).padding(horizontal = 18.dp, vertical = 10.dp)
+            )
+        }
+        return
+    }
 
     // Mirroring and AirPlay video own the whole screen: no app bar, no padding, just the picture.
     val stream = state.streamInfo

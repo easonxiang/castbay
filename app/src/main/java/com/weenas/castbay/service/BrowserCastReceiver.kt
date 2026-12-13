@@ -43,7 +43,8 @@ class BrowserCastReceiver(
     private val onSignalingReady: () -> Unit,
     private val onPairingState: (BrowserCastPairingState) -> Unit,
     private val onVideoSizeChanged: (Int, Int) -> Unit,
-    private val onApprovalRequested: (BrowserCastRequester?) -> Unit
+    private val onApprovalRequested: (BrowserCastRequester?) -> Unit,
+    private val onPhotoTransferState: (BrowserPhotoTransferState) -> Unit
 ) {
     private val appContext = context.applicationContext
     private val remoteCastBase = appContext.getString(com.weenas.castbay.R.string.remote_cast_url).trimEnd('/')
@@ -51,6 +52,27 @@ class BrowserCastReceiver(
         .replaceFirst(Regex("^https:"), "wss:")
         .replaceFirst(Regex("^http:"), "ws:")
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val photoExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "Browser-photo-transfer")
+    }
+    @Volatile private var requesterName = ""
+    @Volatile private var photoDataChannel: DataChannel? = null
+    private val photoTransfer = BrowserPhotoTransfer(appContext.cacheDir, { requesterName }, { state ->
+        if (state.completedFile == null) mainHandler.post { if (!closed) onPhotoTransferState(state) }
+        state.completedFile?.let { file ->
+            photoExecutor.execute {
+                val bitmap = runCatching { decodePhoto(file) }.getOrNull()
+                file.delete()
+                if (bitmap != null && !closed) {
+                    mainHandler.post {
+                        if (!closed) onPhotoTransferState(state.copy(completedFile = null, bitmap = bitmap))
+                    }
+                } else if (!closed) {
+                    mainHandler.post { if (!closed) onPhotoTransferState(BrowserPhotoTransferState()) }
+                }
+            }
+        }
+    }, { file, mime -> isDecodablePhoto(file, mime) })
     private val _pairingState = MutableStateFlow<BrowserCastPairingState>(BrowserCastPairingState.Empty)
     val pairingState: StateFlow<BrowserCastPairingState> = _pairingState
     private val pairingStateMachine = BrowserCastPairingStateMachine()
@@ -130,6 +152,7 @@ class BrowserCastReceiver(
             Log.i(TAG, "Sent browser-cast approval signal type=$type, sent=$sent")
         },
         onPendingChanged = { requester ->
+            if (requester != null) requesterName = requester.displayName.orEmpty().take(80)
             mainHandler.post { if (!closed) onApprovalRequested(requester) }
         },
         onRejected = {
@@ -340,6 +363,9 @@ class BrowserCastReceiver(
     }
 
     fun endSession() {
+        photoTransfer.clear()
+        requesterName = ""
+        photoDataChannel = null
         send(JSONObject().put("type", "leave").put("reason", "receiver-ended"))
         remoteScreenRotation = 0
         lastVideoSize = 0 to 0
@@ -350,12 +376,26 @@ class BrowserCastReceiver(
         if (!closed) postStopped()
     }
 
+    fun dismissPhoto() {
+        photoTransfer.clear()
+    }
+
+    fun cancelPhotoTransfer() {
+        val message = photoTransfer.cancelCurrent() ?: return
+        photoDataChannel?.takeIf { it.state() == DataChannel.State.OPEN }?.send(
+            DataChannel.Buffer(java.nio.ByteBuffer.wrap(message.toByteArray(Charsets.UTF_8)), false)
+        )
+    }
+
+    fun hasVideoTrack(): Boolean = videoTrack != null
+
     fun answerApproval(allow: Boolean) {
         approvalGate.answer(allow)
     }
 
     fun stop() {
         closed = true
+        photoTransfer.clear()
         pairingStateMachine.stop()
         activeCall?.cancel()
         activeCall = null
@@ -373,6 +413,7 @@ class BrowserCastReceiver(
         factory = null
         eglBase?.release()
         eglBase = null
+        photoExecutor.shutdownNow()
         client.dispatcher.executorService.execute { client.connectionPool.evictAll() }
     }
 
@@ -578,23 +619,50 @@ class BrowserCastReceiver(
             override fun onAddStream(stream: MediaStream) = Unit
             override fun onRemoveStream(stream: MediaStream) = Unit
             override fun onDataChannel(channel: DataChannel) {
-                if (channel.label() != SCREEN_METADATA_CHANNEL) return
-                Log.i(TAG, "Screen orientation data channel opened")
-                channel.registerObserver(object : DataChannel.Observer {
-                    override fun onBufferedAmountChange(previousAmount: Long) = Unit
-                    override fun onStateChange() = Unit
-                    override fun onMessage(buffer: DataChannel.Buffer) {
-                        if (buffer.binary || buffer.data.remaining() > 256) return
-                        val text = Charsets.UTF_8.decode(buffer.data.duplicate()).toString()
-                        val angle = runCatching { JSONObject(text).optInt("angle", -1) }.getOrDefault(-1)
-                        if (angle !in listOf(0, 90, 180, 270)) return
-                        if (remoteScreenRotation != angle) {
-                            remoteScreenRotation = angle
-                            lastVideoSize = 0 to 0
-                            Log.i(TAG, "Browser reported screen orientation: ${angle}deg")
-                        }
+                when (channel.label()) {
+                    SCREEN_METADATA_CHANNEL -> {
+                        Log.i(TAG, "Screen orientation data channel opened")
+                        channel.registerObserver(object : DataChannel.Observer {
+                            override fun onBufferedAmountChange(previousAmount: Long) = Unit
+                            override fun onStateChange() = Unit
+                            override fun onMessage(buffer: DataChannel.Buffer) {
+                                if (buffer.binary || buffer.data.remaining() > 256) return
+                                val text = Charsets.UTF_8.decode(buffer.data.duplicate()).toString()
+                                val angle = runCatching { JSONObject(text).optInt("angle", -1) }.getOrDefault(-1)
+                                if (angle !in listOf(0, 90, 180, 270)) return
+                                if (remoteScreenRotation != angle) {
+                                    remoteScreenRotation = angle
+                                    lastVideoSize = 0 to 0
+                                    Log.i(TAG, "Browser reported screen orientation: ${angle}deg")
+                                }
+                            }
+                        })
                     }
-                })
+                    PHOTO_CHANNEL -> {
+                        photoDataChannel = channel
+                        Log.i(TAG, "Browser photo DataChannel opened")
+                        channel.registerObserver(object : DataChannel.Observer {
+                            override fun onBufferedAmountChange(previousAmount: Long) = Unit
+                            override fun onStateChange() = Unit
+                            override fun onMessage(buffer: DataChannel.Buffer) {
+                                if (closed || buffer.data.remaining() > MAX_PHOTO_FRAME_BYTES) return
+                                val bytes = ByteArray(buffer.data.remaining())
+                                buffer.data.duplicate().get(bytes)
+                                photoExecutor.execute {
+                                    if (closed) return@execute
+                                    val reply = if (buffer.binary) photoTransfer.handleBinary(bytes)
+                                    else photoTransfer.handleText(runCatching { Charsets.UTF_8.newDecoder()
+                                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
+                                        .decode(java.nio.ByteBuffer.wrap(bytes)).toString() }.getOrNull().orEmpty())
+                                    if (reply != null && channel.state() == DataChannel.State.OPEN) {
+                                        channel.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(reply.toByteArray(Charsets.UTF_8)), false))
+                                    }
+                                }
+                            }
+                        })
+                    }
+                    else -> Log.w(TAG, "Ignoring unknown browser DataChannel label")
+                }
             }
             override fun onRenegotiationNeeded() = Unit
             override fun onAddTrack(receiver: RtpReceiver, streams: Array<MediaStream>) {
@@ -638,6 +706,24 @@ class BrowserCastReceiver(
         return socket?.send(message.toString()) == true
     }
 
+    private fun decodePhoto(file: java.io.File): android.graphics.Bitmap? {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || bounds.outWidth.toLong() * bounds.outHeight > MAX_PHOTO_PIXELS * 10) return null
+        val maxDimension = appContext.resources.displayMetrics.run { maxOf(widthPixels, heightPixels).coerceAtLeast(1280) }
+        var sample = 1
+        while (bounds.outWidth / sample > maxDimension || bounds.outHeight / sample > maxDimension ||
+            (bounds.outWidth.toLong() / sample) * (bounds.outHeight.toLong() / sample) > MAX_PHOTO_PIXELS) sample *= 2
+        return android.graphics.BitmapFactory.decodeFile(file.absolutePath, android.graphics.BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+
+    private fun isDecodablePhoto(file: java.io.File, mime: String): Boolean {
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+        return bounds.outWidth > 0 && bounds.outHeight > 0 && bounds.outMimeType == mime &&
+            bounds.outWidth.toLong() * bounds.outHeight <= MAX_PHOTO_PIXELS * 10
+    }
+
     private fun org.webrtc.RTCStats.getString(key: String): String? = getMembers()[key] as? String
     private fun org.webrtc.RTCStats.getLong(key: String): Long? = (getMembers()[key] as? Number)?.toLong()
     private fun org.webrtc.RTCStats.getDouble(key: String): Double? = (getMembers()[key] as? Number)?.toDouble()
@@ -658,6 +744,9 @@ class BrowserCastReceiver(
     companion object {
         private const val TAG = "BrowserCast"
         const val SCREEN_METADATA_CHANNEL = "castbay-screen-metadata"
+        const val PHOTO_CHANNEL = "castbay-photo-v1"
+        private const val MAX_PHOTO_FRAME_BYTES = 16 * 1024 + 4
+        private const val MAX_PHOTO_PIXELS = 10_000_000L
         private const val KEEPALIVE_INTERVAL_MS = 25_000L
         private const val REJECT_RESTART_DELAY_MS = 250L
         private const val MAX_SIGNALING_MESSAGE_CHARS = 65_536

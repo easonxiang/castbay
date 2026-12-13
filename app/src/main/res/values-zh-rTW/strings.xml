@@ -378,4 +378,7 @@
     <string name="setting_notification_revival_unavailable">此電視無法開啟通知存取權設定。</string>
     <string name="phone_not_supported_title">CastBay 是為電視設計的</string>
     <string name="phone_not_supported_body">CastBay 可將電視、電視盒、車用螢幕或平板變成 AirPlay 與 DLNA 接收器。這台裝置是用來傳送投放內容的手機，不是接收端，因此無法在此執行接收器。請改在電視上安裝 CastBay。</string>
+    <string name="web_photo_receiving">正在接收相片</string>
+    <string name="web_photo_from">傳送者：%1$s</string>
+    <string name="web_photo_cancel_hint">按返回鍵取消接收</string>
 </resources>

@@ -364,4 +364,7 @@
     <string name="setting_notification_revival_note">一部のテレビはスタンバイ中に CastBay を停止します。このアクセスを許可すると、Android が再バインドした際に受信を再開します。復旧だけに使用し、通知内容は読み取りません。許可しなくても通常のキャスト機能に影響しません。</string>
     <string name="setting_notification_revival_open">通知へのアクセス設定</string>
     <string name="setting_notification_revival_unavailable">このテレビでは通知へのアクセス設定を開けません。</string>
+    <string name="web_photo_receiving">写真を受信中</string>
+    <string name="web_photo_from">送信者: %1$s</string>
+    <string name="web_photo_cancel_hint">戻るボタンで受信をキャンセル</string>
 </resources>
