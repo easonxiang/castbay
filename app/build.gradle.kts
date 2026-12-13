@@ -170,6 +170,7 @@ dependencies {
     implementation("com.google.zxing:core:3.5.4")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.robolectric:robolectric:4.17")
     // Android's org.json is only stubbed in JVM unit tests.
     testImplementation("org.json:json:20260814")
     // On-device tests of what needs real Android media (AudioTrack timing).
