@@ -228,6 +228,8 @@ class AirPlayManager private constructor(private val context: Context) {
     val browserCastCode: kotlinx.coroutines.flow.StateFlow<String?> = _browserCastCode
     private val _browserCastPairingState = kotlinx.coroutines.flow.MutableStateFlow<BrowserCastPairingState>(BrowserCastPairingState.Empty)
     val browserCastPairingState: kotlinx.coroutines.flow.StateFlow<BrowserCastPairingState> = _browserCastPairingState
+    private val _browserPhotoTransferState = kotlinx.coroutines.flow.MutableStateFlow(BrowserPhotoTransferState())
+    val browserPhotoTransferState: kotlinx.coroutines.flow.StateFlow<BrowserPhotoTransferState> = _browserPhotoTransferState
     @Volatile private var browserCastReceiver: BrowserCastReceiver? = null
 
     fun refreshBrowserCastPairing() {
@@ -601,7 +603,8 @@ class AirPlayManager private constructor(private val context: Context) {
                     _browserCastCode.value = it.displayedCode
                 },
                 onVideoSizeChanged = ::onBrowserCastVideoSizeChanged,
-                onApprovalRequested = ::onBrowserCastApprovalRequested
+                onApprovalRequested = ::onBrowserCastApprovalRequested,
+                onPhotoTransferState = ::onBrowserPhotoTransferState
             )
             browserCastReceiver = receiver
             receiver.start()
@@ -666,6 +669,7 @@ class AirPlayManager private constructor(private val context: Context) {
         linkServer.stop()
         browserCastReceiver?.stop()
         browserCastReceiver = null
+        _browserPhotoTransferState.value = BrowserPhotoTransferState()
         _browserCastCode.value = null
         _browserCastPairingState.value = BrowserCastPairingState.Empty
         _browserCastRequest.value = null
@@ -853,10 +857,51 @@ class AirPlayManager private constructor(private val context: Context) {
 
     private fun onBrowserCastStopped() {
         if (!browserCasting()) return
+        _browserPhotoTransferState.value = BrowserPhotoTransferState()
         currentStreamInfo = StreamInfo()
         currentState = if (listenerPort != null) AirPlayConnectionState.Discovering else AirPlayConnectionState.Idle
         notifyStateChange(currentState)
         Log.i(TAG, "Desktop browser screen share ended")
+    }
+
+    private fun onBrowserPhotoTransferState(state: BrowserPhotoTransferState) {
+        if (state.phase == BrowserPhotoTransferState.Phase.IDLE) {
+            _browserPhotoTransferState.value = state
+            if (currentStreamInfo.isWebCast && browserCastReceiver?.hasVideoTrack() != true) {
+                currentStreamInfo = StreamInfo()
+                currentState = if (listenerPort != null) AirPlayConnectionState.Discovering else AirPlayConnectionState.Idle
+            }
+            return
+        }
+        if (!canBrowserCastStart()) {
+            browserCastReceiver?.endSession()
+            return
+        }
+        if (!currentStreamInfo.isWebCast) {
+            videoRenderer.stop()
+            audioRenderer.stop()
+            hlsPlayer.stop()
+            videoSource = null
+            currentStreamInfo = StreamInfo(
+                sourceName = "Photo from browser", sourceModel = "WebRTC", isPlaying = true,
+                isWebCast = true, sender = state.senderName.ifBlank { "Browser" }
+            )
+            currentError = null
+            currentIssue = null
+            currentState = AirPlayConnectionState.Streaming
+        } else if (state.senderName.isNotBlank() && currentStreamInfo.sender != state.senderName) {
+            currentStreamInfo = currentStreamInfo.copy(sender = state.senderName)
+        }
+        _browserPhotoTransferState.value = state
+        notifyStateChange(currentState)
+    }
+
+    fun dismissBrowserPhoto() {
+        browserCastReceiver?.dismissPhoto()
+    }
+
+    fun cancelBrowserPhotoTransfer() {
+        browserCastReceiver?.cancelPhotoTransfer()
     }
 
     private fun onBrowserCastFailure(message: String) {

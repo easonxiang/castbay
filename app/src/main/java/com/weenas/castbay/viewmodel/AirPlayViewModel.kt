@@ -54,6 +54,9 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     /** Whether a paired browser is waiting for TV-side confirmation before sending an offer. */
     val browserCastRequest get() = manager.browserCastRequest
     fun answerBrowserCastRequest(allow: Boolean) = manager.answerBrowserCastRequest(allow)
+    val browserPhotoTransferState get() = manager.browserPhotoTransferState
+    fun dismissBrowserPhoto() = manager.dismissBrowserPhoto()
+    fun cancelBrowserPhotoTransfer() = manager.cancelBrowserPhotoTransfer()
 
     /** Puts the PIN away; the device gets a new one when it tries again. */
     fun dismissPairingPin() = manager.hidePairingPin()

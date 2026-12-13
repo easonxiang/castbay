@@ -397,4 +397,7 @@
     <string name="setting_notification_revival_note">Lets Android restart the receiver if the TV stops it during standby. Used only for recovery; CastBay never reads notification content. Does not affect casting when access is off.</string>
     <string name="setting_notification_revival_open">Notification access settings</string>
     <string name="setting_notification_revival_unavailable">Notification access settings are unavailable on this TV.</string>
+    <string name="web_photo_receiving">Receiving photo</string>
+    <string name="web_photo_from">From %1$s</string>
+    <string name="web_photo_cancel_hint">Press Back to cancel</string>
 </resources>

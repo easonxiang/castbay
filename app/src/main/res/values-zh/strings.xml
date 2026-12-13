@@ -391,4 +391,7 @@
     <string name="setting_notification_revival_note">部分电视待机时会停止映湾投屏。开启此授权后，安卓可在待机后重新绑定服务以恢复接收；仅用于恢复，不读取通知内容。未授权不影响现有投屏功能。</string>
     <string name="setting_notification_revival_open">通知使用权设置</string>
     <string name="setting_notification_revival_unavailable">此电视无法打开通知使用权设置。</string>
+    <string name="web_photo_receiving">正在接收照片</string>
+    <string name="web_photo_from">发送者：%1$s</string>
+    <string name="web_photo_cancel_hint">按返回键取消接收</string>
 </resources>
