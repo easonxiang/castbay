@@ -81,7 +81,7 @@ android {
     buildTypes {
         debug {
             // Installs beside the release app, with the simulated sender (src/debug) for tests.
-            applicationIdSuffix = ".debug"
+            applicationIdSuffix = ".remote"
             // e.g. 1.1.0-dev+6228385: the commit it was built from (test builds keep the version).
             versionNameSuffix = "-dev+" + gitCommit.get()
         }
