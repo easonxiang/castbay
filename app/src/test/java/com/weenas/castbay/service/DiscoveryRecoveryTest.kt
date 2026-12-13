@@ -3,6 +3,8 @@ package com.weenas.castbay.service
 import android.net.nsd.NsdManager
 import com.weenas.castbay.service.DiscoveryRecovery.Step
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class DiscoveryRecoveryTest {
@@ -33,5 +35,15 @@ class DiscoveryRecoveryTest {
     fun `any other failure goes straight to announcing by itself`() {
         assertEquals(Step.ANNOUNCE_BY_ITSELF, DiscoveryRecovery.after(NsdManager.FAILURE_MAX_LIMIT, 0))
         assertEquals(Step.ANNOUNCE_BY_ITSELF, DiscoveryRecovery.after(99, 0))
+    }
+
+    @Test
+    fun `callbacks from an older registration attempt are rejected`() {
+        val generation = CallbackGeneration()
+        val firstAttempt = generation.next()
+        val retry = generation.next()
+
+        assertFalse(generation.isCurrent(firstAttempt))
+        assertTrue(generation.isCurrent(retry))
     }
 }

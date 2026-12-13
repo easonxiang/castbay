@@ -21,3 +21,14 @@ object DiscoveryRecovery {
         return if (retries < MAX_RETRIES && retryable) Step.RETRY else Step.ANNOUNCE_BY_ITSELF
     }
 }
+
+/** Tokens callbacks can check after an unregister/retry has made them obsolete. */
+internal class CallbackGeneration {
+    private var current = 0L
+
+    @Synchronized
+    fun next(): Long = ++current
+
+    @Synchronized
+    fun isCurrent(candidate: Long): Boolean = candidate == current
+}

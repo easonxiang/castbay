@@ -44,89 +44,138 @@ class NetworkMonitor(context: Context) {
     val status: StateFlow<NetworkStatus> = _status.asStateFlow()
 
     /** Every non-VPN network the device is on, with what is known of each. */
+    private val lock = Any()
     private val networks = mutableMapOf<Network, Pair<NetworkCapabilities?, LinkProperties?>>()
-
-    private val callback: Callback =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // API 31+ redacts the SSID in callbacks unless location info is requested.
-            Callback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO)
-        } else {
-            Callback()
-        }
+    private val statusRevision = NetworkStatusRevision()
+    private var session = 0L
 
     /**
      * NetworkCallback(int flags) only exists from API 31; calling it on older Android throws
      * NoSuchMethodError even with flags = 0, so the older constructor is picked separately.
      */
     private inner class Callback : ConnectivityManager.NetworkCallback {
-        constructor() : super()
+        private val ownerSession: Long
+
+        constructor(ownerSession: Long) : super() {
+            this.ownerSession = ownerSession
+        }
 
         @RequiresApi(Build.VERSION_CODES.S)
-        constructor(flags: Int) : super(flags)
+        constructor(flags: Int, ownerSession: Long) : super(flags) {
+            this.ownerSession = ownerSession
+        }
 
         // Before Android 8 only this comes for a network already up, without its
         // capabilities or addresses: they are asked for here.
         override fun onAvailable(network: Network) {
+            if (!statusRevision.isSessionCurrent(ownerSession)) return
             val caps = connectivity.getNetworkCapabilities(network)
             val links = connectivity.getLinkProperties(network)
-            synchronized(networks) {
-                val (oldCaps, oldLinks) = networks[network] ?: (null to null)
-                networks[network] = (oldCaps ?: caps) to (oldLinks ?: links)
+            updateNetwork(ownerSession, network) { current ->
+                val (oldCaps, oldLinks) = current ?: (null to null)
+                (oldCaps ?: caps) to (oldLinks ?: links)
             }
-            publish()
         }
 
         override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-            synchronized(networks) { networks[network] = caps to networks[network]?.second }
-            publish()
+            updateNetwork(ownerSession, network) { current -> caps to current?.second }
         }
 
         override fun onLinkPropertiesChanged(network: Network, properties: LinkProperties) {
-            synchronized(networks) { networks[network] = networks[network]?.first to properties }
-            publish()
+            updateNetwork(ownerSession, network) { current -> current?.first to properties }
         }
 
         override fun onLost(network: Network) {
-            synchronized(networks) { networks.remove(network) }
-            publish()
+            updateNetwork(ownerSession, network) { null }
         }
     }
 
     private var registered = false
+    private var callback: Callback? = null
 
     fun start() {
-        if (registered) return
-        registered = true
-        publish()
-        // Reports each network already up, then changes. NOT_VPN leaves VPNs out.
-        val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
-        connectivity.registerNetworkCallback(request, callback)
+        synchronized(lock) {
+            if (registered) return
+            registered = true
+            session = statusRevision.beginSession()
+            networks.clear()
+            _status.value = NetworkStatus()
+            val nextCallback = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                // API 31+ redacts the SSID in callbacks unless location info is requested.
+                Callback(ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO, session)
+            } else {
+                Callback(session)
+            }
+            callback = nextCallback
+            // Keep registration serialized with stop(): otherwise stop could unregister this
+            // callback before Android has finished registering it.
+            val request = NetworkRequest.Builder().addCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN).build()
+            try {
+                connectivity.registerNetworkCallback(request, nextCallback)
+            } catch (error: RuntimeException) {
+                registered = false
+                callback = null
+                networks.clear()
+                statusRevision.endSession()
+                _status.value = NetworkStatus()
+                throw error
+            }
+        }
     }
 
     fun stop() {
-        if (!registered) return
-        registered = false
-        connectivity.unregisterNetworkCallback(callback)
+        synchronized(lock) {
+            if (!registered) return
+            registered = false
+            val oldCallback = callback
+            callback = null
+            networks.clear()
+            statusRevision.endSession()
+            _status.value = NetworkStatus()
+            oldCallback?.let(connectivity::unregisterNetworkCallback)
+        }
     }
 
     /** Re-reads the network, e.g. after the location permission was granted. */
     fun refresh() {
-        synchronized(networks) {
-            networks.keys.toList().forEach { network ->
-                val (caps, links) = networks[network] ?: return@forEach
-                networks[network] = (connectivity.getNetworkCapabilities(network) ?: caps) to
-                    (connectivity.getLinkProperties(network) ?: links)
-            }
+        val (ticket, snapshot) = synchronized(lock) {
+            if (!registered) return
+            val ticket = statusRevision.ticket(session) ?: return
+            ticket to networks.toMap()
         }
-        publish()
+        val refreshed = snapshot.mapNotNull { (network, current) ->
+            val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+            network to (caps to (connectivity.getLinkProperties(network) ?: current.second))
+        }.toMap()
+        val nextTicket = synchronized(lock) {
+            if (!registered || session != ticket.session || !statusRevision.isCurrent(ticket)) return
+            networks.putAll(refreshed)
+            statusRevision.changed(session) ?: return
+        }
+        publish(nextTicket)
     }
 
     fun canReadSsid(): Boolean =
         appContext.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED
 
-    private fun publish() {
+    private fun updateNetwork(
+        ownerSession: Long,
+        network: Network,
+        update: (Pair<NetworkCapabilities?, LinkProperties?>?) -> Pair<NetworkCapabilities?, LinkProperties?>?
+    ) {
+        val ticket = synchronized(lock) {
+            if (!registered || session != ownerSession) return
+            val next = update(networks[network])
+            if (next == null) networks.remove(network) else networks[network] = next
+            statusRevision.changed(ownerSession) ?: return
+        }
+        publish(ticket)
+    }
+
+    private fun publish(ticket: NetworkStatusRevision.Ticket) {
         // The local network a phone casts over: Ethernet first, then Wi-Fi, then anything else.
-        val (caps, links) = synchronized(networks) {
+        val (caps, links) = synchronized(lock) {
+            if (!registered || !statusRevision.isCurrent(ticket)) return
             networks.values
                 .filter { (c, _) -> c != null && !c.hasTransport(NetworkCapabilities.TRANSPORT_VPN) }
                 .minByOrNull { (c, _) ->
@@ -143,11 +192,12 @@ class NetworkMonitor(context: Context) {
             caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) -> NetworkStatus.Type.WIFI
             else -> NetworkStatus.Type.OTHER
         }
-        _status.value = NetworkStatus(
+        val nextStatus = NetworkStatus(
             type = type,
             ssid = if (type == NetworkStatus.Type.WIFI) readSsid(caps) else null,
             ipv4 = ipv4Addresses(links?.linkAddresses.orEmpty().map { it.address })
         )
+        statusRevision.publishIfCurrent(ticket) { _status.value = nextStatus }
     }
 
     @Suppress("DEPRECATION")
@@ -173,5 +223,49 @@ class NetworkMonitor(context: Context) {
                 .filterNot { it.isLoopbackAddress || it.isLinkLocalAddress || it.isAnyLocalAddress }
                 .mapNotNull { it.hostAddress }
                 .distinct()
+    }
+}
+
+/** Fences a slow status read from overwriting a newer network callback or monitor lifecycle. */
+internal class NetworkStatusRevision {
+    class Ticket internal constructor(val session: Long, val revision: Long)
+
+    private var session = 0L
+    private var revision = 0L
+
+    @Synchronized
+    fun beginSession(): Long {
+        session++
+        revision++
+        return session
+    }
+
+    @Synchronized
+    fun endSession() {
+        session++
+        revision++
+    }
+
+    @Synchronized
+    fun isSessionCurrent(candidate: Long): Boolean = candidate == session
+
+    @Synchronized
+    fun ticket(candidate: Long): Ticket? = if (candidate == session) Ticket(session, revision) else null
+
+    @Synchronized
+    fun changed(candidate: Long): Ticket? {
+        if (candidate != session) return null
+        revision++
+        return Ticket(session, revision)
+    }
+
+    @Synchronized
+    fun isCurrent(ticket: Ticket): Boolean = ticket.session == session && ticket.revision == revision
+
+    @Synchronized
+    fun publishIfCurrent(ticket: Ticket, publish: () -> Unit): Boolean {
+        if (!isCurrent(ticket)) return false
+        publish()
+        return true
     }
 }

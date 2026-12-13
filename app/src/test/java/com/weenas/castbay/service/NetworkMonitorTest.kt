@@ -1,7 +1,9 @@
 package com.weenas.castbay.service
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.net.InetAddress
 
@@ -23,5 +25,30 @@ class NetworkMonitorTest {
             "10.2.2.72", "127.0.0.1", "169.254.10.20", "fe80::1", "2408:8207::1", "10.2.2.72", "192.168.1.5"
         ).map(InetAddress::getByName)
         assertEquals(listOf("10.2.2.72", "192.168.1.5"), NetworkMonitor.ipv4Addresses(addresses))
+    }
+
+    @Test
+    fun olderReadCannotPublishAfterANewerNetworkChange() {
+        val revision = NetworkStatusRevision()
+        val session = revision.beginSession()
+        val slowRead = revision.ticket(session)!!
+        val newNetwork = revision.changed(session)!!
+        var published = ""
+
+        assertFalse(revision.publishIfCurrent(slowRead) { published = "stale" })
+        assertTrue(revision.publishIfCurrent(newNetwork) { published = "new network" })
+        assertEquals("new network", published)
+    }
+
+    @Test
+    fun callbacksFromAStoppedMonitorSessionAreIgnoredAfterRestart() {
+        val revision = NetworkStatusRevision()
+        val oldSession = revision.beginSession()
+        revision.endSession()
+        val newSession = revision.beginSession()
+
+        assertFalse(revision.isSessionCurrent(oldSession))
+        assertNull(revision.changed(oldSession))
+        assertTrue(revision.isSessionCurrent(newSession))
     }
 }

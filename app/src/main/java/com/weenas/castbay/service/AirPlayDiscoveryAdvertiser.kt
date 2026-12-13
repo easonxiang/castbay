@@ -90,6 +90,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     private var multicastLock: WifiManager.MulticastLock? = null
     private val registrations = mutableListOf<NsdManager.RegistrationListener>()
     private val registeredTypes = mutableSetOf<String>()
+    private val registrationGeneration = CallbackGeneration()
     private var running = false
     private var retries = 0
     /** NsdManager did not register the services, so [responder] announces them (see [MdnsResponder]). */
@@ -157,10 +158,11 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
             ownActive = false
             // Same layout as RPiPlay's dnssd_register_airplay / dnssd_register_raop.
             registerAll = {
-                register(AIRPLAY, displayName, advertisedPort,
+                val generation = registrationGeneration.next()
+                register(generation, AIRPLAY, displayName, advertisedPort,
                     linkedMapOf("deviceid" to deviceId) + records.airplay)
                 registering = RAOP
-                register(RAOP, "${deviceId.replace(":", "")}@$displayName", advertisedPort,
+                register(generation, RAOP, "${deviceId.replace(":", "")}@$displayName", advertisedPort,
                     records.raop)
             }
             registering = AIRPLAY
@@ -208,6 +210,8 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     }
 
     private fun unregisterAll() {
+        // NsdManager may deliver callbacks after unregistering or retrying; reject that generation.
+        registrationGeneration.next()
         registrations.forEach { listener ->
             try {
                 nsdManager.unregisterService(listener)
@@ -236,7 +240,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         onError = null
     }
 
-    private fun register(type: String, name: String, port: Int, attributes: Map<String, String>) {
+    private fun register(generation: Long, type: String, name: String, port: Int, attributes: Map<String, String>) {
         val info = NsdServiceInfo().apply {
             serviceName = name
             serviceType = type
@@ -246,7 +250,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         val listener = object : NsdManager.RegistrationListener {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
                 mainHandler.post {
-                    if (!running || ownActive) return@post
+                    if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return@post
                     Log.i(TAG, "Registered $type as ${serviceInfo.serviceName} on port $port")
                     registeredTypes.add(type)
                     update(type, Registration.Registered(port))
@@ -256,7 +260,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
 
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                 mainHandler.post {
-                    if (!running || ownActive) return@post
+                    if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return@post
                     // An internal error or an old registration still active is often gone a moment
                     // later (seen on a TV box with an old Android, code 0): try again first.
                     if (DiscoveryRecovery.after(errorCode, retries) == DiscoveryRecovery.Step.RETRY) {
@@ -276,6 +280,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
 
             override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
             override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
+                if (!registrationGeneration.isCurrent(generation)) return
                 Log.w(TAG, "Could not unregister $type: $errorCode")
             }
         }
