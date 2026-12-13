@@ -61,6 +61,7 @@ class VideoRenderer(
     private var receivedFrames = 0L
     private var receivedBytes = 0L
     private var firstFrameAtMs = 0L
+    private val frameLatencySamplesMs = ArrayDeque<Double>()
 
     // For the stats overlay.
     private val inputRate = RateMeter()
@@ -234,11 +235,13 @@ class VideoRenderer(
                     codec = StatsFormat.codecName(mimeType), width = frameWidth, height = frameHeight, decoder = decoderName,
                     received = receivedFrames, bytes = receivedBytes, rendered = renderedFrames, dropped = droppedFrames,
                     keyFrames = keyFramesSeen, longestKeyGap = longestKeyGap,
+                    frameTimings = SessionSummary.frameTimingPercentiles(frameLatencySamplesMs.toList()),
                 )
                 Log.i(TAG, summary)
                 Diagnostics.record("video", summary)
             }
             receivedFrames = 0
+            frameLatencySamplesMs.clear()
             receivedBytes = 0
             firstFrameAtMs = 0
             releaseCodecLocked()
@@ -476,6 +479,8 @@ class VideoRenderer(
     /** A smoothed time from a frame's arrival to its release for display. */
     private fun recordDecodeLatency(arrivedNanos: Long) {
         val ms = (SystemClock.elapsedRealtimeNanos() - arrivedNanos) / 1_000_000.0
+        if (frameLatencySamplesMs.size >= MAX_FRAME_TIMING_SAMPLES) frameLatencySamplesMs.removeFirst()
+        frameLatencySamplesMs.addLast(ms)
         val previous = decodeLatencyMs
         decodeLatencyMs = if (previous == null) ms else previous + (ms - previous) * 0.1
         if (renderedFrames % 300 == 1L) Log.i(TAG, "Decode latency about ${decodeLatencyMs?.toInt()} ms; key frames $keyFramesSeen, longest gap $longestKeyGap frames, ${framesSinceKey} since the last")
@@ -520,6 +525,8 @@ class VideoRenderer(
         const val TAG = "CastBayVideo"
         /** About two seconds at 60 fps before the backlog is flushed. */
         const val MAX_PENDING_FRAMES = 120
+        /** Bound per-session diagnostic memory while retaining enough samples for percentiles. */
+        const val MAX_FRAME_TIMING_SAMPLES = 10_000
         // MediaFormat.KEY_CROP_* are only public from API 33.
         const val KEY_CROP_LEFT = "crop-left"
         const val KEY_CROP_RIGHT = "crop-right"

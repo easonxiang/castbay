@@ -227,6 +227,9 @@ class HlsPlayer(
         val item = MediaItem.Builder().setUri(url).setMimeType(adaptiveMimeType(mimeType))
             .setSubtitleConfigurations(subtitles).build()
         try {
+            // Media3 exposes aggregate decoder counters here, but no reliable per-frame
+            // processing duration. Record that limitation for each replaced playback item.
+            if (exo.currentMediaItem != null) recordPlaybackFrameTimingSummary()
             exo.setMediaItem(item, (startPositionSec * 1000).toLong().coerceAtLeast(0))
             exo.prepare()
         } catch (error: RuntimeException) {
@@ -363,6 +366,7 @@ class HlsPlayer(
     private fun release() {
         main.removeCallbacks(progressUpdater)
         player?.let {
+            if (it.currentMediaItem != null) recordPlaybackFrameTimingSummary()
             it.removeListener(listener)
             it.release()
         }
@@ -373,6 +377,15 @@ class HlsPlayer(
         bandwidthBps = 0
         // Keep "finished" for the sender's next poll (see playbackInfo).
         if (snapshot.state != AirPlayNative.PLAYBACK_FINISHED) snapshot = Snapshot()
+    }
+
+    private fun recordPlaybackFrameTimingSummary() {
+        com.weenas.castbay.util.Diagnostics.record(
+            "video.playback",
+            com.weenas.castbay.util.SessionSummary.playback(
+                com.weenas.castbay.util.SessionSummary.frameTimingPercentiles(emptyList())
+            )
+        )
     }
 
     private fun updateSnapshot() {
