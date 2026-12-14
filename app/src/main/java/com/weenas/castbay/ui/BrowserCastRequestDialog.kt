@@ -27,21 +27,17 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.weenas.castbay.R
 import com.weenas.castbay.service.BrowserCastRequester
+import com.weenas.castbay.service.BrowserCastAvatarCaches
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import java.io.ByteArrayOutputStream
-import java.net.HttpURLConnection
-import java.net.URL
-
-private const val MAX_AVATAR_BYTES = 512 * 1024
-private const val AVATAR_TIMEOUT_MS = 3_000
 
 internal fun remainingSecondsUntil(deadlineElapsedMs: Long, nowElapsedMs: Long): Int {
     if (deadlineElapsedMs <= 0L) return 0
@@ -62,6 +58,7 @@ fun BrowserCastRequestDialog(
     onAnswer: (allow: Boolean) -> Unit
 ) {
     if (requester == null) return
+    val context = LocalContext.current.applicationContext
     val displayName = requester.displayName?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.web_cast_default_requester)
     var avatarBitmap by remember(requester.avatarUrl) { mutableStateOf<ImageBitmap?>(null) }
@@ -72,7 +69,7 @@ fun BrowserCastRequestDialog(
     }
 
     LaunchedEffect(requester.avatarUrl) {
-        avatarBitmap = requester.avatarUrl?.let { loadAvatarBitmap(it) }
+        avatarBitmap = requester.avatarUrl?.let { loadAvatarBitmap(context, it) }
     }
 
     LaunchedEffect(requester) {
@@ -156,35 +153,14 @@ internal fun computeAvatarSampleSize(width: Int, height: Int, maxTargetPx: Int =
     return sampleSize
 }
 
-private suspend fun loadAvatarBitmap(url: String): ImageBitmap? = withContext(Dispatchers.IO) {
+private suspend fun loadAvatarBitmap(context: android.content.Context, url: String): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
-        val connection = (URL(url).openConnection() as? HttpURLConnection) ?: return@runCatching null
-        connection.connectTimeout = AVATAR_TIMEOUT_MS
-        connection.readTimeout = AVATAR_TIMEOUT_MS
-        connection.instanceFollowRedirects = false
-        try {
-            if (connection.responseCode !in 200..299) return@runCatching null
-            connection.inputStream.use { input ->
-                val buffer = ByteArrayOutputStream()
-                val chunk = ByteArray(8 * 1024)
-                var total = 0
-                while (true) {
-                    val read = input.read(chunk)
-                    if (read <= 0) break
-                    total += read
-                    if (total > MAX_AVATAR_BYTES) return@runCatching null
-                    buffer.write(chunk, 0, read)
-                }
-                val bytes = buffer.toByteArray()
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                val sampleSize = computeAvatarSampleSize(bounds.outWidth, bounds.outHeight)
-                if (sampleSize <= 0) return@runCatching null
-                val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)?.asImageBitmap()
-            }
-        } finally {
-            connection.disconnect()
-        }
+        val bytes = BrowserCastAvatarCaches.get(context).get(url) ?: return@runCatching null
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+        val sampleSize = computeAvatarSampleSize(bounds.outWidth, bounds.outHeight)
+        if (sampleSize <= 0) return@runCatching null
+        val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, decodeOpts)?.asImageBitmap()
     }.getOrNull()
 }
