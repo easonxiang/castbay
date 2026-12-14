@@ -691,10 +691,17 @@ class BrowserCastReceiver(
                         Log.i(TAG, "Browser photo DataChannel opened")
                         channel.registerObserver(object : DataChannel.Observer {
                             override fun onBufferedAmountChange(previousAmount: Long) = Unit
-                            override fun onStateChange() = Unit
+                            override fun onStateChange() {
+                                Log.i(TAG, "Browser photo DataChannel state=${channel.state()}")
+                            }
                             override fun onMessage(buffer: DataChannel.Buffer) {
-                                if (closed || buffer.data.remaining() > MAX_PHOTO_FRAME_BYTES) return
-                                val bytes = ByteArray(buffer.data.remaining())
+                                if (closed) return
+                                val frameBytes = buffer.data.remaining()
+                                if (frameBytes > MAX_PHOTO_FRAME_BYTES) {
+                                    Log.w(TAG, "Browser photo DataChannel frame dropped: bytes=$frameBytes, max=$MAX_PHOTO_FRAME_BYTES")
+                                    return
+                                }
+                                val bytes = ByteArray(frameBytes)
                                 buffer.data.duplicate().get(bytes)
                                 photoExecutor.execute {
                                     if (closed) return@execute
@@ -702,8 +709,18 @@ class BrowserCastReceiver(
                                     else photoTransfer.handleText(runCatching { Charsets.UTF_8.newDecoder()
                                         .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
                                         .decode(java.nio.ByteBuffer.wrap(bytes)).toString() }.getOrNull().orEmpty())
-                                    if (reply != null && channel.state() == DataChannel.State.OPEN) {
-                                        channel.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(reply.toByteArray(Charsets.UTF_8)), false))
+                                    if (reply != null) {
+                                        val response = runCatching { JSONObject(reply) }.getOrNull()
+                                        val responseType = response?.optString("type").orEmpty()
+                                        if (responseType == "file-error") {
+                                            Log.w(TAG, "Browser photo transfer error: reason=${response?.optString("reason")}")
+                                        }
+                                        if (channel.state() == DataChannel.State.OPEN) {
+                                            val sent = channel.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(reply.toByteArray(Charsets.UTF_8)), false))
+                                            if (!sent) Log.w(TAG, "Browser photo response send failed: type=$responseType")
+                                        } else {
+                                            Log.w(TAG, "Browser photo response dropped: type=$responseType, channel=${channel.state()}")
+                                        }
                                     }
                                 }
                             }
