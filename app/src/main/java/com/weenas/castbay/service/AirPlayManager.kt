@@ -1421,8 +1421,23 @@ class AirPlayManager private constructor(private val context: Context) {
     private val _browserCastConnectedRequester = kotlinx.coroutines.flow.MutableStateFlow<BrowserCastRequesterProfile?>(null)
     val browserCastConnectedRequester: kotlinx.coroutines.flow.StateFlow<BrowserCastRequesterProfile?> = _browserCastConnectedRequester
 
-    fun answerBrowserCastRequest(allow: Boolean) {
-        browserCastReceiver?.answerApproval(allow)
+    fun answerBrowserCastRequest(allow: Boolean, alwaysAllow: Boolean = false) {
+        browserCastReceiver?.answerApproval(allow, alwaysAllow)
+    }
+
+    fun trustedBrowserAccounts(): List<BrowserCastTrustedAccount> = BrowserCastTvTrustStore(context).load()
+
+    fun revokeTrustedBrowserAccount(pairwiseId: String) {
+        browserCastReceiver?.let {
+            it.revokeTrustedBrowserAccount(pairwiseId)
+            return
+        }
+        BrowserCastTvTrustStore(context).remove(pairwiseId)
+        Thread({
+            val url = context.getString(com.weenas.castbay.R.string.remote_cast_url).trimEnd('/')
+            val identity = BrowserCastTvIdentity(context, url, okhttp3.OkHttpClient())
+            if (!identity.revoke(pairwiseId)) Log.w(TAG, "Could not synchronize a TV-side trusted account revocation")
+        }, "Browser-cast-trust-revoke").apply { isDaemon = true }.start()
     }
 
     private fun onBrowserCastApprovalRequested(requester: BrowserCastRequester?) {

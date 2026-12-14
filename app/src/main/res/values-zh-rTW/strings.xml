@@ -149,6 +149,11 @@
     <string name="web_cast_request_help">允許後將開始螢幕鏡像。</string>
     <string name="web_cast_allow">允許</string>
     <string name="web_cast_reject">拒絕</string>
+    <string name="web_cast_always_allow">一律允許此帳號在這台電視上投放</string>
+    <string name="setting_web_trusted_accounts">已信任的瀏覽器帳號</string>
+    <string name="setting_web_trusted_accounts_empty">這台電視尚未信任任何瀏覽器帳號。</string>
+    <string name="setting_web_trusted_revoke">撤銷</string>
+    <string name="setting_web_trusted_note">撤銷後，此帳號再次投放時需要重新確認。</string>
     <string name="setting_dlna">DLNA 投放（App 內建投放按鈕）</string>
     <string name="setting_password_field">密碼</string>
     <string name="setting_password_too_short">至少 %1$d 位數字。</string>

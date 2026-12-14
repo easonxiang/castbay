@@ -3,7 +3,9 @@ package com.weenas.castbay.service
 data class BrowserCastRequester(
     val displayName: String? = null,
     val avatarUrl: String? = null,
-    val deadlineElapsedMs: Long = 0L
+    val deadlineElapsedMs: Long = 0L,
+    val pairwiseId: String? = null,
+    val grantVersion: Int? = null
 )
 
 /**
@@ -16,7 +18,7 @@ internal class BrowserCastApprovalGate(
     private val cooldownMs: Long = REJECT_COOLDOWN_MS,
     private val clockMs: () -> Long = { android.os.SystemClock.elapsedRealtime() },
     private val scheduleTimeout: (delayMs: Long, action: () -> Unit) -> () -> Unit,
-    private val sendSignal: (type: String) -> Unit,
+    private val sendSignal: (type: String, alwaysAllow: Boolean) -> Unit,
     private val onPendingChanged: (BrowserCastRequester?) -> Unit,
     private val onRejected: () -> Unit
 ) {
@@ -28,17 +30,21 @@ internal class BrowserCastApprovalGate(
 
     fun isPending(): Boolean = synchronized(lock) { pending }
 
-    fun onPeerJoined(canStart: Boolean, requester: BrowserCastRequester? = null) {
+    fun onPeerJoined(canStart: Boolean, requester: BrowserCastRequester? = null, autoApprove: Boolean = false) {
         val pendingRequester = synchronized(lock) {
             if (pending) return
             if (!canStart) {
-                sendSignal("reject")
+                sendSignal("reject", false)
                 onRejected()
+                return
+            }
+            if (autoApprove) {
+                sendSignal("approve", false)
                 return
             }
             val now = clockMs()
             if (lastRejectedAtMs > 0L && now - lastRejectedAtMs < cooldownMs) {
-                sendSignal("reject")
+                sendSignal("reject", false)
                 onRejected()
                 return
             }
@@ -50,7 +56,7 @@ internal class BrowserCastApprovalGate(
         onPendingChanged(pendingRequester)
     }
 
-    fun answer(allow: Boolean) {
+    fun answer(allow: Boolean, alwaysAllow: Boolean = false) {
         val cancel = synchronized(lock) {
             if (!pending) return
             pending = false
@@ -62,9 +68,9 @@ internal class BrowserCastApprovalGate(
         cancel?.invoke()
         onPendingChanged(null)
         if (allow) {
-            sendSignal("approve")
+            sendSignal("approve", alwaysAllow)
         } else {
-            sendSignal("reject")
+            sendSignal("reject", false)
             onRejected()
         }
     }
@@ -102,7 +108,7 @@ internal class BrowserCastApprovalGate(
         }
         if (timedOut) {
             onPendingChanged(null)
-            sendSignal("reject")
+            sendSignal("reject", false)
             onRejected()
         }
     }

@@ -139,6 +139,11 @@
     <string name="web_cast_request_help">許可すると画面ミラーリングが開始されます。</string>
     <string name="web_cast_allow">許可</string>
     <string name="web_cast_reject">拒否</string>
+    <string name="web_cast_always_allow">このアカウントからのキャストを常に許可</string>
+    <string name="setting_web_trusted_accounts">信頼済みブラウザーアカウント</string>
+    <string name="setting_web_trusted_accounts_empty">このテレビでは信頼済みアカウントはありません。</string>
+    <string name="setting_web_trusted_revoke">取り消す</string>
+    <string name="setting_web_trusted_note">取り消したアカウントは、次回キャスト時に再度確認が必要です。</string>
     <string name="setting_dlna">DLNAキャスト（アプリのキャストボタン）</string>
     <string name="setting_password_field">パスワード</string>
     <string name="setting_password_too_short">%1$d桁以上で入力してください。</string>
