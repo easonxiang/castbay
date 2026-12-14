@@ -127,7 +127,7 @@ internal class BrowserCastAvatarCache(
             connection.instanceFollowRedirects = false
             return try {
                 if (connection.responseCode !in 200..299) return null
-                val announcedSize = connection.getHeaderFieldLong("Content-Length", -1L)
+                val announcedSize = connection.getHeaderField("Content-Length")?.toLongOrNull() ?: -1L
                 if (announcedSize > MAX_AVATAR_BYTES) return null
                 connection.inputStream.use { input ->
                     val output = ByteArrayOutputStream(minOf(announcedSize.coerceAtLeast(0L), MAX_AVATAR_BYTES.toLong()).toInt())
