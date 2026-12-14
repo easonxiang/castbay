@@ -170,6 +170,11 @@
     <string name="web_cast_request_help">允许后将开始屏幕镜像。</string>
     <string name="web_cast_allow">允许</string>
     <string name="web_cast_reject">拒绝</string>
+    <string name="web_cast_always_allow">始终允许此帐号在这台电视上投屏</string>
+    <string name="setting_web_trusted_accounts">已信任的浏览器帐号</string>
+    <string name="setting_web_trusted_accounts_empty">这台电视尚未信任任何浏览器帐号。</string>
+    <string name="setting_web_trusted_revoke">撤销</string>
+    <string name="setting_web_trusted_note">撤销后，该帐号再次投屏时需要重新确认。</string>
     <string name="setting_dlna">DLNA 投屏（App 自带投屏按钮）</string>
     <string name="setting_password_field">密码</string>
     <string name="setting_password_too_short">至少 %1$d 位数字。</string>

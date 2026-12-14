@@ -26,7 +26,7 @@ class BrowserCastApprovalGateTest {
                 scheduledTimeout = action
                 { if (scheduledTimeout === action) scheduledTimeout = null }
             },
-            sendSignal = { signals += it },
+            sendSignal = { type, alwaysAllow -> signals += if (alwaysAllow) "$type:true" else type },
             onPendingChanged = {
                 pendingEvents += (it != null)
                 requesterEvents += it
@@ -57,6 +57,23 @@ class BrowserCastApprovalGateTest {
         assertEquals(listOf(true, false), h.pendingEvents)
         assertEquals(listOf("approve"), h.signals)
         assertEquals(0, h.rejectedCount)
+    }
+
+    @Test
+    fun alwaysAllowIsAnExplicitApproveFlag() {
+        val h = Harness()
+        h.gate.onPeerJoined(canStart = true)
+        h.gate.answer(allow = true, alwaysAllow = true)
+        assertEquals(listOf("approve:true"), h.signals)
+    }
+
+    @Test
+    fun trustedPeerIsAutoApprovedWithoutOpeningPrompt() {
+        val h = Harness()
+        h.gate.onPeerJoined(canStart = true, requester = BrowserCastRequester(displayName = "Alice"), autoApprove = true)
+        assertFalse(h.gate.isPending())
+        assertTrue(h.pendingEvents.isEmpty())
+        assertEquals(listOf("approve"), h.signals)
     }
 
     @Test
@@ -164,6 +181,12 @@ class BrowserCastApprovalGateTest {
             org.json.JSONObject("""{"type":"peer-joined"}""")
         )
         assertEquals(BrowserCastRequester(displayName = null, avatarUrl = null), bare)
+
+        val identityOnly = BrowserCastReceiver.parseRequester(
+            org.json.JSONObject("""{"type":"peer-joined","trust":{"pairwiseId":"${"A".repeat(43)}","grantVersion":3}}""")
+        )
+        assertEquals("A".repeat(43), identityOnly.pairwiseId)
+        assertEquals(3, identityOnly.grantVersion)
 
         val nonStrings = BrowserCastReceiver.parseRequester(
             org.json.JSONObject(

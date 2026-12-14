@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
+import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,13 +56,14 @@ internal fun formatRejectCountdown(label: String, remainingSeconds: Int): String
 @Composable
 fun BrowserCastRequestDialog(
     requester: BrowserCastRequester?,
-    onAnswer: (allow: Boolean) -> Unit
+    onAnswer: (allow: Boolean, alwaysAllow: Boolean) -> Unit
 ) {
     if (requester == null) return
     val context = LocalContext.current.applicationContext
     val displayName = requester.displayName?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.web_cast_default_requester)
     var avatarBitmap by remember(requester.avatarUrl) { mutableStateOf<ImageBitmap?>(null) }
+    var alwaysAllow by remember(requester) { mutableStateOf(false) }
     var remainingSeconds by remember(requester) {
         mutableIntStateOf(
             remainingSecondsUntil(requester.deadlineElapsedMs, android.os.SystemClock.elapsedRealtime())
@@ -84,7 +86,7 @@ fun BrowserCastRequestDialog(
         }
     }
 
-    CastBayDialog(onDismiss = { onAnswer(false) }, showBrand = false) {
+    CastBayDialog(onDismiss = { onAnswer(false, false) }, showBrand = false) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (avatarBitmap != null) {
                 Image(
@@ -124,13 +126,25 @@ fun BrowserCastRequestDialog(
             )
         }
         Spacer(modifier = Modifier.height(20.dp))
+        if (requester.pairwiseId != null) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = alwaysAllow, onCheckedChange = { alwaysAllow = it })
+                Text(
+                    text = stringResource(R.string.web_cast_always_allow),
+                    color = Color.White,
+                    fontSize = 18.sp,
+                    modifier = Modifier.widthIn(max = 560.dp)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+        }
         ApprovalPromptContent(
             title = stringResource(R.string.web_cast_request_title),
             help = stringResource(R.string.web_cast_request_help),
             allowLabel = stringResource(R.string.web_cast_allow),
             declineLabel = formatRejectCountdown(stringResource(R.string.web_cast_reject), remainingSeconds),
             focusKey = requester,
-            onAnswer = onAnswer
+            onAnswer = { allow -> onAnswer(allow, allow && alwaysAllow) }
         )
     }
 }

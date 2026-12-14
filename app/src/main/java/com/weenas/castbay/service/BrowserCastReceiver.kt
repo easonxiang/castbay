@@ -117,8 +117,16 @@ class BrowserCastReceiver(
     private val client = OkHttpClient.Builder()
         .readTimeout(0, TimeUnit.MILLISECONDS)
         .build()
+    private val tvIdentity = BrowserCastTvIdentity(appContext, remoteCastBase, client)
+    private val tvTrustStore = BrowserCastTvTrustStore(appContext)
+    private val trustExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "Browser-cast-trust").apply { isDaemon = true }
+    }
 
     @Volatile private var activeCall: okhttp3.Call? = null
+    @Volatile private var tvSessionToken: String? = null
+    @Volatile private var pendingGrantRequester: BrowserCastRequester? = null
+    @Volatile private var peerRequestGeneration = 0L
     @Volatile private var socket: WebSocket? = null
     @Volatile private var peer: PeerConnection? = null
     @Volatile private var videoTrack: VideoTrack? = null
@@ -185,9 +193,11 @@ class BrowserCastReceiver(
             val cancel: () -> Unit = { mainHandler.removeCallbacks(runnable) }
             cancel
         },
-        sendSignal = { type ->
-            val sent = send(JSONObject().put("type", type))
-            Log.i(TAG, "Sent browser-cast approval signal type=$type, sent=$sent")
+        sendSignal = { type, alwaysAllow ->
+            val message = JSONObject().put("type", type)
+            if (type == "approve" && alwaysAllow) message.put("alwaysAllow", true)
+            val sent = send(message)
+            Log.i(TAG, "Sent browser-cast approval signal type=$type, alwaysAllow=$alwaysAllow, sent=$sent")
         },
         onPendingChanged = { requester ->
             pendingRequester = requester
@@ -222,10 +232,23 @@ class BrowserCastReceiver(
             if (isCurrent(requestGeneration)) publishPairingState(pendingState)
         }
         Log.i(TAG, "Registering browser-cast pairing")
-        val request = Request.Builder()
+        trustExecutor.execute {
+            if (!isCurrent(requestGeneration)) return@execute
+            tvSessionToken = runCatching { tvIdentity.authenticate() }.getOrNull()
+            tvSessionToken?.let { token ->
+                tvIdentity.grants(token)?.let(tvTrustStore::reconcile)
+            }
+            if (!isCurrent(requestGeneration)) return@execute
+            registerPairing(requestGeneration, previousCode, tvSessionToken)
+        }
+    }
+
+    private fun registerPairing(requestGeneration: Long, previousCode: String?, identityToken: String?) {
+        val builder = Request.Builder()
             .url("$remoteCastBase/api/remote-cast/pairing")
             .post("{}".toRequestBody(JSON_MEDIA_TYPE))
-            .build()
+        identityToken?.let { builder.header("Authorization", "Bearer $it") }
+        val request = builder.build()
         client.newCall(request).also { activeCall = it }.enqueue(object : okhttp3.Callback {
             override fun onFailure(call: okhttp3.Call, e: java.io.IOException) {
                 if (activeCall === call) activeCall = null
@@ -251,18 +274,19 @@ class BrowserCastReceiver(
                         return
                     }
                     Log.i(TAG, "Browser-cast pairing registered successfully")
-                    connectSignaling(code, token, requestGeneration, previousCode)
+                    connectSignaling(code, token, requestGeneration, previousCode, identityToken)
                 }
             }
         })
     }
 
-    private fun connectSignaling(pairingCode: String, token: String, requestGeneration: Long, previousCode: String?) {
+    private fun connectSignaling(pairingCode: String, token: String, requestGeneration: Long, previousCode: String?, identityToken: String?) {
         if (!isCurrent(requestGeneration)) return
         var signalingOpened = false
-        val request = Request.Builder()
+        val requestBuilder = Request.Builder()
             .url("$remoteCastWsBase/api/remote-cast/socket?code=$pairingCode&role=receiver&token=$token&approval=1")
-            .build()
+        identityToken?.let { requestBuilder.header("Authorization", "Bearer $it") }
+        val request = requestBuilder.build()
         val newSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 if (!isCurrent(requestGeneration)) return
@@ -443,17 +467,35 @@ class BrowserCastReceiver(
     fun hasVideoTrack(): Boolean = videoTrack != null
 
     fun answerApproval(allow: Boolean) {
+        answerApproval(allow, false)
+    }
+
+    fun answerApproval(allow: Boolean, alwaysAllow: Boolean) {
         if (!approvalGate.isPending()) return
         if (allow) {
             val requester = pendingRequester ?: BrowserCastRequester()
+            pendingGrantRequester = requester.takeIf { alwaysAllow }
             val profile = requesterProfileStore.refresh(requester)
             onConnectedRequesterChanged(profile)
         }
-        approvalGate.answer(allow)
+        approvalGate.answer(allow, alwaysAllow)
+    }
+
+    fun trustedBrowserAccounts(): List<BrowserCastTrustedAccount> = tvTrustStore.load()
+
+    fun revokeTrustedBrowserAccount(pairwiseId: String) {
+        tvTrustStore.remove(pairwiseId)
+        trustExecutor.execute {
+            val token = tvSessionToken ?: tvIdentity.authenticate()?.also { tvSessionToken = it }
+            if (token != null && !tvIdentity.revoke(pairwiseId, token)) {
+                Log.w(TAG, "Could not synchronize a TV-side trusted account revocation")
+            }
+        }
     }
 
     fun stop() {
         closed = true
+        peerRequestGeneration++
         photoTransfer.clear()
         closePdfDisplay()
         requesterName = ""
@@ -477,6 +519,7 @@ class BrowserCastReceiver(
         eglBase?.release()
         eglBase = null
         photoExecutor.shutdownNow()
+        trustExecutor.shutdown()
         client.dispatcher.executorService.execute { client.connectionPool.evictAll() }
     }
 
@@ -517,7 +560,46 @@ class BrowserCastReceiver(
             "keepalive" -> Unit
             "peer-joined" -> {
                 Log.i(TAG, "A browser requested to cast to this TV")
-                approvalGate.onPeerJoined(canStart(), parseRequester(message, appContext.getString(com.weenas.castbay.R.string.avatar_origin)))
+                val requester = parseRequester(message, appContext.getString(com.weenas.castbay.R.string.avatar_origin))
+                val pairwiseId = requester.pairwiseId
+                val version = requester.grantVersion
+                pendingGrantRequester = null
+                val generation = ++peerRequestGeneration
+                val localGrant = pairwiseId?.let(tvTrustStore::find)
+                val token = tvSessionToken
+                if (localGrant == null || token == null || version == null) {
+                    approvalGate.onPeerJoined(canStart(), requester)
+                } else {
+                    trustExecutor.execute {
+                        val remoteGrants = tvIdentity.grants(token)
+                        val trusted = remoteGrants?.let { remote ->
+                            tvTrustStore.reconcile(remote)
+                            BrowserCastTrustPolicy.isAllowed(pairwiseId, version, tvTrustStore.load(), remote)
+                        } == true
+                        if (closed || peerRequestGeneration != generation) return@execute
+                        if (trusted) {
+                            requesterProfileStore.refresh(requester)
+                            onConnectedRequesterChanged(requesterProfileStore.load())
+                            Log.i(TAG, "A previously trusted browser reconnected")
+                        } else if (remoteGrants == null) {
+                            Log.w(TAG, "Could not verify browser trust; asking for TV approval")
+                        }
+                        approvalGate.onPeerJoined(canStart(), requester, autoApprove = trusted)
+                    }
+                }
+            }
+            "trust-grant-result" -> {
+                val status = message.optString("status")
+                val pairwiseId = message.optString("pairwiseId").takeIf { it.matches(PAIRWISE_ID) }
+                val version = message.optInt("version", 0)
+                val requester = pendingGrantRequester
+                if (status == "saved" && pairwiseId != null && version > 0 && requester != null) {
+                    tvTrustStore.allow(pairwiseId, version, requester)
+                    Log.i(TAG, "A browser account was saved in the TV trusted list")
+                } else if (requester != null) {
+                    Log.w(TAG, "The TV approved this browser but could not save the trust grant")
+                }
+                pendingGrantRequester = null
             }
             "offer" -> {
                 if (approvalGate.isPending()) {
@@ -555,6 +637,7 @@ class BrowserCastReceiver(
                 }
             }
             "peer-left", "leave" -> {
+                peerRequestGeneration++
                 val hadPeer = synchronized(lock) { peer != null }
                 approvalGate.onPeerLeft()
                 endSession()
@@ -907,6 +990,7 @@ class BrowserCastReceiver(
         @Volatile private var factoryInitialized = false
 
         private const val DEFAULT_AVATAR_ORIGIN = "https://id.weenas.com"
+        private val PAIRWISE_ID = Regex("[A-Za-z0-9_-]{40,64}")
 
         internal fun isValidAvatarUrl(rawUrl: String, allowedOrigin: String = DEFAULT_AVATAR_ORIGIN): Boolean {
             val uri = runCatching { java.net.URI(rawUrl) }.getOrNull() ?: return false
@@ -926,14 +1010,17 @@ class BrowserCastReceiver(
             message: JSONObject,
             allowedOrigin: String = DEFAULT_AVATAR_ORIGIN
         ): BrowserCastRequester {
-            val requester = message.optJSONObject("requester") ?: return BrowserCastRequester()
+            val requester = message.optJSONObject("requester") ?: JSONObject()
             val displayName = (requester.opt("displayName") as? String)
                 ?.trim()
                 ?.takeIf(String::isNotEmpty)
             val avatarUrl = (requester.opt("avatarUrl") as? String)
                 ?.trim()
                 ?.takeIf { isValidAvatarUrl(it, allowedOrigin) }
-            return BrowserCastRequester(displayName = displayName, avatarUrl = avatarUrl)
+            val trust = message.optJSONObject("trust")
+            val pairwiseId = trust?.optString("pairwiseId")?.takeIf { it.matches(PAIRWISE_ID) }
+            val grantVersion = trust?.optInt("grantVersion", 0)?.takeIf { it > 0 }
+            return BrowserCastRequester(displayName = displayName, avatarUrl = avatarUrl, pairwiseId = pairwiseId, grantVersion = grantVersion)
         }
     }
 }

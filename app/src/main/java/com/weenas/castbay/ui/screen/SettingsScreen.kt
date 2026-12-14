@@ -193,6 +193,13 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
         viewModel.updateSettings { it.copy(desktopEnabled = enabled) }
     }
     CardDivider()
+    if (com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED) {
+        SwitchSetting(stringResource(R.string.setting_web_casting), settings.webCastingEnabled) { enabled ->
+            viewModel.updateSettings { it.copy(webCastingEnabled = enabled) }
+        }
+        Text(stringResource(R.string.setting_web_casting_note), color = Color.Gray, fontSize = 14.sp)
+        TrustedBrowserAccountsSetting(viewModel)
+    }
     SwitchSetting(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
         viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
     }
@@ -207,6 +214,25 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     ) { choice -> viewModel.updateSettings { it.copy(allowTakeover = choice == TAKEOVER_ALLOW) } }
     CardDivider()
     KnownDevicesSetting(viewModel)
+}
+
+@Composable
+private fun TrustedBrowserAccountsSetting(viewModel: AirPlayViewModel) {
+    var accounts by remember { mutableStateOf(viewModel.trustedBrowserAccounts()) }
+    Text(stringResource(R.string.setting_web_trusted_accounts), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+    if (accounts.isEmpty()) {
+        Text(stringResource(R.string.setting_web_trusted_accounts_empty), color = Color.Gray, fontSize = 14.sp)
+        return
+    }
+    accounts.forEach { account ->
+        SettingLine(account.displayName.ifBlank { stringResource(R.string.web_cast_default_requester) }) {
+            PressableButton(stringResource(R.string.setting_web_trusted_revoke), muted = true, minWidth = 180.dp) {
+                viewModel.revokeTrustedBrowserAccount(account.pairwiseId)
+                accounts = viewModel.trustedBrowserAccounts()
+            }
+        }
+    }
+    Text(stringResource(R.string.setting_web_trusted_note), color = Color.Gray, fontSize = 14.sp)
 }
 
 /**
