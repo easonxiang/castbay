@@ -4,6 +4,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.security.MessageDigest
 import java.util.Locale
+import android.util.Log
 import org.json.JSONObject
 
 /** Strict receiver for the versioned browser file WebRTC DataChannel protocol. */
@@ -21,6 +22,9 @@ internal class BrowserPhotoTransfer(
         val message = runCatching { JSONObject(text) }.getOrNull() ?: return null
         val type = message.optString("type")
         val id = message.optString("transferId")
+        if (type in setOf("file-start", "file-end", "file-cancel")) {
+            Log.d(TAG, "Browser file control received: type=$type, chars=${text.length}")
+        }
         return when (type) {
             "file-start" -> start(message)
             "file-end" -> finish(id)
@@ -32,15 +36,28 @@ internal class BrowserPhotoTransfer(
     @Synchronized
     fun handleBinary(frame: ByteArray): String? {
         val active = transfer ?: return null
-        if (frame.size <= 4 || frame.size > CHUNK_BYTES + 4) return fail(active, "invalid_chunk")
+        if (frame.size <= 4 || frame.size > CHUNK_BYTES + 4) {
+            Log.w(TAG, "Browser file frame rejected: bytes=${frame.size}, max=${CHUNK_BYTES + 4}")
+            return fail(active, "invalid_chunk")
+        }
         val sequence = ((frame[0].toInt() and 0xff) shl 24) or
             ((frame[1].toInt() and 0xff) shl 16) or
             ((frame[2].toInt() and 0xff) shl 8) or
             (frame[3].toInt() and 0xff)
-        if (sequence != active.nextSequence || sequence >= active.totalChunks) return fail(active, "invalid_sequence")
+        if (sequence != active.nextSequence || sequence >= active.totalChunks) {
+            Log.w(TAG, "Browser file sequence rejected: sequence=$sequence, expected=${active.nextSequence}, chunks=${active.totalChunks}")
+            return fail(active, "invalid_sequence")
+        }
         val payloadSize = frame.size - 4
-        val expected = if (sequence == active.totalChunks - 1) active.size - sequence * CHUNK_BYTES else CHUNK_BYTES
-        if (payloadSize.toLong() != expected) return fail(active, "invalid_chunk_length")
+        val expected = if (sequence == active.totalChunks - 1) {
+            active.size - sequence * CHUNK_BYTES
+        } else {
+            CHUNK_BYTES.toLong()
+        }
+        if (payloadSize.toLong() != expected) {
+            Log.w(TAG, "Browser file chunk length rejected: sequence=$sequence, payload=$payloadSize, expected=$expected, frame=${frame.size}")
+            return fail(active, "invalid_chunk_length")
+        }
         runCatching {
             RandomAccessFile(active.file, "rw").use { file ->
                 file.seek(active.receivedBytes)
@@ -57,6 +74,7 @@ internal class BrowserPhotoTransfer(
             totalBytes = active.size
         ))
         if (active.nextSequence % ACK_WINDOW == 0 || active.nextSequence == active.totalChunks) {
+            Log.d(TAG, "Browser file ACK: chunks=${active.nextSequence}/${active.totalChunks}, bytes=${active.receivedBytes}/${active.size}")
             return JSONObject().put("type", "file-ack").put("transferId", active.id)
                 .put("nextSequence", active.nextSequence).put("receivedBytes", active.receivedBytes).toString()
         }
@@ -89,13 +107,15 @@ internal class BrowserPhotoTransfer(
         val checksum = message.optString("checksum").lowercase(Locale.ROOT)
         val expectedChunks = if (size > 0) ((size + CHUNK_BYTES - 1) / CHUNK_BYTES).toInt() else -1
         if (message.optInt("version") != 1 || !id.matches(Regex("[0-9a-fA-F-]{36}")) ||
-            mime !in FILE_TYPES || !hasMatchingExtension(name, mime) || size !in 1L..MAX_FILE_BYTES ||
             totalChunks != expectedChunks || !checksum.matches(Regex("[0-9a-f]{64}"))) {
-            return error(id, "invalid_metadata")
+            return reject(id, "invalid_metadata")
         }
-        if (!cacheDir.exists() && !cacheDir.mkdirs()) return error(id, "storage_unavailable")
+        if (mime !in FILE_TYPES || !hasMatchingExtension(name, mime)) return reject(id, "unsupported_type")
+        if (size !in 1L..MAX_FILE_BYTES) return reject(id, "file_too_large")
+        if (!cacheDir.exists() && !cacheDir.mkdirs()) return reject(id, "storage_unavailable")
         val file = File.createTempFile("browser-file-", ".part", cacheDir)
         transfer = Transfer(id, name, mime, size, totalChunks, checksum, file)
+        Log.i(TAG, "Browser file transfer accepted: mime=$mime, bytes=$size, chunks=$totalChunks")
         onState(BrowserPhotoTransferState(
             phase = BrowserPhotoTransferState.Phase.RECEIVING,
             fileName = name,
@@ -117,6 +137,7 @@ internal class BrowserPhotoTransfer(
         if (!runCatching { validateFile?.invoke(active.file, active.mime) ?: hasValidFileHeader(active.file, active.mime) }
                 .getOrDefault(false)) return fail(active, "invalid_file")
         transfer = null
+        Log.i(TAG, "Browser file transfer verified: mime=${active.mime}, bytes=${active.size}")
         onState(BrowserPhotoTransferState(
             phase = BrowserPhotoTransferState.Phase.COMPLETE,
             fileName = active.name,
@@ -140,10 +161,16 @@ internal class BrowserPhotoTransfer(
     }
 
     private fun fail(active: Transfer, reason: String): String {
+        Log.w(TAG, "Browser file transfer rejected: reason=$reason, received=${active.receivedBytes}/${active.size}")
         active.file.delete()
         transfer = null
         onState(BrowserPhotoTransferState())
         return error(active.id, reason)
+    }
+
+    private fun reject(id: String, reason: String): String {
+        Log.w(TAG, "Browser file transfer rejected: reason=$reason")
+        return error(id, reason)
     }
 
     private fun error(id: String, reason: String) = JSONObject().put("type", "file-error")
@@ -192,6 +219,7 @@ internal class BrowserPhotoTransfer(
     )
 
     companion object {
+        private const val TAG = "BrowserPhotoTransfer"
         const val MAX_FILE_BYTES = 20L * 1024 * 1024
         const val MAX_PHOTO_BYTES = MAX_FILE_BYTES
         const val CHUNK_BYTES = 16 * 1024

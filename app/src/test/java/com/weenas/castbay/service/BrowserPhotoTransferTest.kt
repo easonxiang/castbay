@@ -84,6 +84,39 @@ class BrowserPhotoTransferTest {
     }
 
     @Test
+    fun acceptsAndChecksumsPhotoLargerThanTwoMiBAcrossManyWindows() {
+        val dir = createTempDirectory("browser-large-photo-test").toFile()
+        val data = ByteArray(2_521_533) { ((it * 31) % 251).toByte() }.also {
+            byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a).copyInto(it)
+        }
+        var state = BrowserPhotoTransferState()
+        val receiver = BrowserPhotoTransfer(dir, { "Sender" }, { state = it }, { _, _ -> true })
+        val id = UUID.randomUUID().toString()
+        assertNull(receiver.handleText(metadata(id, data)))
+        var acknowledgements = 0
+        val totalChunks = (data.size + BrowserPhotoTransfer.CHUNK_BYTES - 1) / BrowserPhotoTransfer.CHUNK_BYTES
+        for (sequence in 0 until totalChunks) {
+            val start = sequence * BrowserPhotoTransfer.CHUNK_BYTES
+            val end = minOf(start + BrowserPhotoTransfer.CHUNK_BYTES, data.size)
+            val reply = receiver.handleBinary(frame(sequence, data.copyOfRange(start, end)))
+            if (sequence % BrowserPhotoTransfer.ACK_WINDOW == BrowserPhotoTransfer.ACK_WINDOW - 1 || sequence == totalChunks - 1) {
+                val ack = JSONObject(reply!!)
+                assertEquals("file-ack", ack.getString("type"))
+                assertEquals((sequence + 1).toLong(), ack.getLong("nextSequence"))
+                acknowledgements++
+            } else {
+                assertNull("unexpected reply at sequence=$sequence: $reply", reply)
+            }
+        }
+        assertTrue(acknowledgements > 1)
+        val result = JSONObject(receiver.handleText(JSONObject().put("type", "file-end").put("transferId", id).toString())!!)
+        assertEquals("file-received", result.getString("type"))
+        assertEquals(data.size.toLong(), state.receivedBytes)
+        assertEquals(BrowserPhotoTransferState.Phase.COMPLETE, state.phase)
+        dir.deleteRecursively()
+    }
+
+    @Test
     fun rejectsWrongSequenceAndRemovesPartialFile() {
         val dir = createTempDirectory("browser-photo-test").toFile()
         var state = BrowserPhotoTransferState()
@@ -130,7 +163,8 @@ class BrowserPhotoTransferTest {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         return JSONObject().put("type", "file-start").put("version", 1).put("transferId", id)
             .put("name", name).put("contentType", mime).put("size", bytes.size)
-            .put("totalChunks", 1).put("checksum", digest).toString()
+            .put("totalChunks", (bytes.size + BrowserPhotoTransfer.CHUNK_BYTES - 1) / BrowserPhotoTransfer.CHUNK_BYTES)
+            .put("checksum", digest).toString()
     }
 
     private fun frame(sequence: Int, data: ByteArray): ByteArray = ByteArray(4 + data.size).also { frame ->
