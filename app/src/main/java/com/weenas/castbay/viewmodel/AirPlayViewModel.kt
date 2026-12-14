@@ -57,6 +57,7 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     val browserPhotoTransferState get() = manager.browserPhotoTransferState
     fun dismissBrowserPhoto() = manager.dismissBrowserPhoto()
     fun cancelBrowserPhotoTransfer() = manager.cancelBrowserPhotoTransfer()
+    fun showBrowserPdfPage(index: Int) = manager.showBrowserPdfPage(index)
 
     /** Puts the PIN away; the device gets a new one when it tries again. */
     fun dismissPairingPin() = manager.hidePairingPin()

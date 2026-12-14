@@ -6,12 +6,12 @@ import java.security.MessageDigest
 import java.util.Locale
 import org.json.JSONObject
 
-/** Strict receiver for the versioned photo-only WebRTC DataChannel protocol. */
+/** Strict receiver for the versioned browser file WebRTC DataChannel protocol. */
 internal class BrowserPhotoTransfer(
     private val cacheDir: File,
     private val senderName: () -> String,
     private val onState: (BrowserPhotoTransferState) -> Unit,
-    private val validateImage: ((File, String) -> Boolean)? = null
+    private val validateFile: ((File, String) -> Boolean)? = null
 ) {
     private var transfer: Transfer? = null
 
@@ -89,14 +89,21 @@ internal class BrowserPhotoTransfer(
         val checksum = message.optString("checksum").lowercase(Locale.ROOT)
         val expectedChunks = if (size > 0) ((size + CHUNK_BYTES - 1) / CHUNK_BYTES).toInt() else -1
         if (message.optInt("version") != 1 || !id.matches(Regex("[0-9a-fA-F-]{36}")) ||
-            mime !in PHOTO_TYPES || !hasMatchingExtension(name, mime) || size !in 1L..MAX_PHOTO_BYTES ||
+            mime !in FILE_TYPES || !hasMatchingExtension(name, mime) || size !in 1L..MAX_FILE_BYTES ||
             totalChunks != expectedChunks || !checksum.matches(Regex("[0-9a-f]{64}"))) {
             return error(id, "invalid_metadata")
         }
         if (!cacheDir.exists() && !cacheDir.mkdirs()) return error(id, "storage_unavailable")
-        val file = File.createTempFile("browser-photo-", ".part", cacheDir)
+        val file = File.createTempFile("browser-file-", ".part", cacheDir)
         transfer = Transfer(id, name, mime, size, totalChunks, checksum, file)
-        onState(BrowserPhotoTransferState(BrowserPhotoTransferState.Phase.RECEIVING, name, senderName(), 0, size))
+        onState(BrowserPhotoTransferState(
+            phase = BrowserPhotoTransferState.Phase.RECEIVING,
+            fileName = name,
+            senderName = senderName(),
+            receivedBytes = 0,
+            totalBytes = size,
+            contentType = mime
+        ))
         return null
     }
 
@@ -107,8 +114,8 @@ internal class BrowserPhotoTransfer(
         }
         val actual = runCatching { sha256(active.file) }.getOrElse { return fail(active, "read_failed") }
         if (actual != active.checksum) return fail(active, "checksum_mismatch")
-        if (!runCatching { validateImage?.invoke(active.file, active.mime) ?: hasValidImageHeader(active.file, active.mime) }
-                .getOrDefault(false)) return fail(active, "invalid_image")
+        if (!runCatching { validateFile?.invoke(active.file, active.mime) ?: hasValidFileHeader(active.file, active.mime) }
+                .getOrDefault(false)) return fail(active, "invalid_file")
         transfer = null
         onState(BrowserPhotoTransferState(
             phase = BrowserPhotoTransferState.Phase.COMPLETE,
@@ -116,7 +123,8 @@ internal class BrowserPhotoTransfer(
             senderName = senderName(),
             receivedBytes = active.size,
             totalBytes = active.size,
-            completedFile = active.file
+            completedFile = active.file,
+            contentType = active.mime
         ))
         return JSONObject().put("type", "file-received").put("transferId", id).toString()
     }
@@ -160,7 +168,7 @@ internal class BrowserPhotoTransfer(
     private fun hasMatchingExtension(name: String, mime: String): Boolean =
         EXTENSIONS.getValue(mime).any { name.lowercase(Locale.ROOT).endsWith(it) }
 
-    private fun hasValidImageHeader(file: File, mime: String): Boolean {
+    private fun hasValidFileHeader(file: File, mime: String): Boolean {
         val header = ByteArray(12)
         val count = file.inputStream().use { it.read(header) }
         return when (mime) {
@@ -168,6 +176,11 @@ internal class BrowserPhotoTransfer(
             "image/jpeg" -> count >= 3 && header[0] == 0xff.toByte() && header[1] == 0xd8.toByte() && header[2] == 0xff.toByte()
             "image/webp" -> count == 12 && String(header, 0, 4, Charsets.US_ASCII) == "RIFF" &&
                 String(header, 8, 4, Charsets.US_ASCII) == "WEBP"
+            "application/pdf" -> {
+                val prefix = ByteArray(1024)
+                val read = file.inputStream().use { it.read(prefix) }
+                read >= 5 && String(prefix, 0, read, Charsets.US_ASCII).contains("%PDF-")
+            }
             else -> false
         }
     }
@@ -179,12 +192,18 @@ internal class BrowserPhotoTransfer(
     )
 
     companion object {
-        const val MAX_PHOTO_BYTES = 20L * 1024 * 1024
+        const val MAX_FILE_BYTES = 20L * 1024 * 1024
+        const val MAX_PHOTO_BYTES = MAX_FILE_BYTES
         const val CHUNK_BYTES = 16 * 1024
         const val ACK_WINDOW = 8
         const val MAX_CONTROL_CHARS = 2048
-        val PHOTO_TYPES = setOf("image/jpeg", "image/png", "image/webp")
-        private val EXTENSIONS = mapOf("image/jpeg" to listOf(".jpg", ".jpeg"), "image/png" to listOf(".png"), "image/webp" to listOf(".webp"))
+        val FILE_TYPES = setOf("image/jpeg", "image/png", "image/webp", "application/pdf")
+        private val EXTENSIONS = mapOf(
+            "image/jpeg" to listOf(".jpg", ".jpeg"),
+            "image/png" to listOf(".png"),
+            "image/webp" to listOf(".webp"),
+            "application/pdf" to listOf(".pdf")
+        )
     }
 }
 
@@ -195,7 +214,10 @@ data class BrowserPhotoTransferState(
     val receivedBytes: Long = 0,
     val totalBytes: Long = 0,
     val completedFile: File? = null,
-    val bitmap: android.graphics.Bitmap? = null
+    val bitmap: android.graphics.Bitmap? = null,
+    val contentType: String = "",
+    val pdfPageIndex: Int = 0,
+    val pdfPageCount: Int = 0
 ) {
     enum class Phase { IDLE, RECEIVING, COMPLETE }
 }

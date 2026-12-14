@@ -146,7 +146,10 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
         val progress = if (photoState.totalBytes > 0) photoState.receivedBytes.toFloat() / photoState.totalBytes else 0f
         Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
             Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth(0.72f)) {
-                Text(stringResource(R.string.web_photo_receiving), color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    stringResource(if (photoState.contentType == "application/pdf") R.string.web_file_receiving else R.string.web_photo_receiving),
+                    color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold
+                )
                 Spacer(Modifier.height(16.dp))
                 Text(stringResource(R.string.web_photo_from, photoState.senderName.ifBlank { stringResource(R.string.web_cast_default_requester) }), color = Color(0xFFB8C7E8), fontSize = 20.sp)
                 Spacer(Modifier.height(24.dp))
@@ -157,6 +160,61 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
                 Text("${(progress * 100).toInt()}%", color = Color.White, fontSize = 18.sp)
                 Spacer(Modifier.height(20.dp))
                 Text(stringResource(R.string.web_photo_cancel_hint), color = Color(0xFFB8C7E8), fontSize = 16.sp)
+            }
+        }
+        return
+    }
+
+    if (BuildConfig.REMOTE_CAST_ENABLED && photoState.contentType == "application/pdf" &&
+        photoState.bitmap != null && photoState.pdfPageCount > 0) {
+        BackHandler { viewModel.dismissBrowserPhoto() }
+        val pdfView = LocalView.current
+        val previousFocus = remember { FocusRequester() }
+        val nextFocus = remember { FocusRequester() }
+        LaunchedEffect(photoState.pdfPageIndex, photoState.pdfPageCount) {
+            when {
+                photoState.pdfPageIndex + 1 < photoState.pdfPageCount -> nextFocus.requestFocus()
+                photoState.pdfPageIndex > 0 -> previousFocus.requestFocus()
+            }
+        }
+        DisposableEffect(Unit) {
+            pdfView.keepScreenOn = true
+            onDispose { pdfView.keepScreenOn = false }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            Image(
+                bitmap = photoState.bitmap!!.asImageBitmap(),
+                contentDescription = photoState.fileName,
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize()
+            )
+            Text(
+                stringResource(R.string.web_file_from, photoState.senderName.ifBlank { stringResource(R.string.web_cast_default_requester) }),
+                color = Color.White,
+                fontSize = 18.sp,
+                modifier = Modifier.align(Alignment.TopStart).padding(24.dp)
+                    .clip(RoundedCornerShape(20.dp)).background(Color(0x99000000)).padding(horizontal = 18.dp, vertical = 10.dp)
+            )
+            Row(
+                modifier = Modifier.align(Alignment.BottomCenter).padding(24.dp)
+                    .clip(RoundedCornerShape(24.dp)).background(Color(0xDD101010)).padding(horizontal = 18.dp, vertical = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(18.dp)
+            ) {
+                Button(
+                    onClick = { viewModel.showBrowserPdfPage(photoState.pdfPageIndex - 1) },
+                    enabled = photoState.pdfPageIndex > 0,
+                    modifier = Modifier.focusRequester(previousFocus)
+                ) { Text(stringResource(R.string.web_pdf_previous)) }
+                Text(
+                    stringResource(R.string.web_pdf_page, photoState.pdfPageIndex + 1, photoState.pdfPageCount),
+                    color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold
+                )
+                Button(
+                    onClick = { viewModel.showBrowserPdfPage(photoState.pdfPageIndex + 1) },
+                    enabled = photoState.pdfPageIndex + 1 < photoState.pdfPageCount,
+                    modifier = Modifier.focusRequester(nextFocus)
+                ) { Text(stringResource(R.string.web_pdf_next)) }
             }
         }
         return

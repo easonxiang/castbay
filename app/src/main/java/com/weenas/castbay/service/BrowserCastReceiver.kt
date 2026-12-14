@@ -1,6 +1,9 @@
 package com.weenas.castbay.service
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.pdf.PdfRenderer
+import android.os.ParcelFileDescriptor
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import okhttp3.OkHttpClient
@@ -53,26 +56,58 @@ class BrowserCastReceiver(
         .replaceFirst(Regex("^http:"), "ws:")
     private val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val photoExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "Browser-photo-transfer")
+        Thread(runnable, "Browser-file-transfer")
     }
+    private var pdfDescriptor: ParcelFileDescriptor? = null
+    private var pdfRenderer: PdfRenderer? = null
+    private var pdfFile: java.io.File? = null
+    private var pdfDisplayState: BrowserPhotoTransferState? = null
     @Volatile private var requesterName = ""
     @Volatile private var photoDataChannel: DataChannel? = null
     private val photoTransfer = BrowserPhotoTransfer(appContext.cacheDir, { requesterName }, { state ->
+        if (state.phase == BrowserPhotoTransferState.Phase.RECEIVING) closePdfDisplay()
         if (state.completedFile == null) mainHandler.post { if (!closed) onPhotoTransferState(state) }
         state.completedFile?.let { file ->
             photoExecutor.execute {
-                val bitmap = runCatching { decodePhoto(file) }.getOrNull()
-                file.delete()
-                if (bitmap != null && !closed) {
-                    mainHandler.post {
-                        if (!closed) onPhotoTransferState(state.copy(completedFile = null, bitmap = bitmap))
+                if (state.contentType == "application/pdf") {
+                    val firstPage = runCatching { openPdfAndRenderFirstPage(file) }.getOrNull()
+                    if (firstPage != null && !closed) {
+                        val displayState = state.copy(
+                            completedFile = null, bitmap = firstPage.bitmap, pdfPageIndex = 0,
+                            pdfPageCount = firstPage.pageCount
+                        )
+                        val canDisplay = synchronized(this) {
+                            if (pdfRenderer == null) false else {
+                                pdfDisplayState = displayState
+                                true
+                            }
+                        }
+                        if (canDisplay) {
+                            mainHandler.post {
+                                if (!closed) onPhotoTransferState(displayState)
+                            }
+                        } else {
+                            file.delete()
+                        }
+                    } else {
+                        closePdfDisplay()
+                        file.delete()
+                        mainHandler.post { if (!closed) onPhotoTransferState(BrowserPhotoTransferState()) }
                     }
-                } else if (!closed) {
-                    mainHandler.post { if (!closed) onPhotoTransferState(BrowserPhotoTransferState()) }
+                } else {
+                    val bitmap = runCatching { decodePhoto(file) }.getOrNull()
+                    file.delete()
+                    if (bitmap != null && !closed) {
+                        mainHandler.post {
+                            if (!closed) onPhotoTransferState(state.copy(completedFile = null, bitmap = bitmap))
+                        }
+                    } else if (!closed) {
+                        mainHandler.post { if (!closed) onPhotoTransferState(BrowserPhotoTransferState()) }
+                    }
                 }
             }
         }
-    }, { file, mime -> isDecodablePhoto(file, mime) })
+    }, { file, mime -> if (mime == "application/pdf") hasPdfDocument(file) else isDecodablePhoto(file, mime) })
     private val _pairingState = MutableStateFlow<BrowserCastPairingState>(BrowserCastPairingState.Empty)
     val pairingState: StateFlow<BrowserCastPairingState> = _pairingState
     private val pairingStateMachine = BrowserCastPairingStateMachine()
@@ -364,6 +399,7 @@ class BrowserCastReceiver(
 
     fun endSession() {
         photoTransfer.clear()
+        closePdfDisplay()
         requesterName = ""
         photoDataChannel = null
         send(JSONObject().put("type", "leave").put("reason", "receiver-ended"))
@@ -378,6 +414,17 @@ class BrowserCastReceiver(
 
     fun dismissPhoto() {
         photoTransfer.clear()
+        closePdfDisplay()
+        onPhotoTransferState(BrowserPhotoTransferState())
+    }
+
+    fun showPdfPage(index: Int) {
+        photoExecutor.execute {
+            val nextState = renderPdfPage(index) ?: return@execute
+            mainHandler.post {
+                if (!closed) onPhotoTransferState(nextState)
+            }
+        }
     }
 
     fun cancelPhotoTransfer() {
@@ -396,6 +443,7 @@ class BrowserCastReceiver(
     fun stop() {
         closed = true
         photoTransfer.clear()
+        closePdfDisplay()
         pairingStateMachine.stop()
         activeCall?.cancel()
         activeCall = null
@@ -722,6 +770,76 @@ class BrowserCastReceiver(
         android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
         return bounds.outWidth > 0 && bounds.outHeight > 0 && bounds.outMimeType == mime &&
             bounds.outWidth.toLong() * bounds.outHeight <= MAX_PHOTO_PIXELS * 10
+    }
+
+    private fun hasPdfDocument(file: java.io.File): Boolean = runCatching {
+        ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY).use { descriptor ->
+            PdfRenderer(descriptor).use { it.pageCount > 0 }
+        }
+    }.getOrDefault(false)
+
+    private data class PdfPage(val bitmap: Bitmap, val pageCount: Int)
+
+    @Synchronized
+    private fun openPdfAndRenderFirstPage(file: java.io.File): PdfPage? {
+        closePdfDisplay()
+        val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
+        val renderer = runCatching { PdfRenderer(descriptor) }.getOrElse {
+            descriptor.close()
+            throw it
+        }
+        if (renderer.pageCount <= 0) {
+            renderer.close()
+            descriptor.close()
+            return null
+        }
+        pdfDescriptor = descriptor
+        pdfRenderer = renderer
+        pdfFile = file
+        val bitmap = renderPdfPageBitmap(0) ?: run {
+            closePdfDisplay()
+            return null
+        }
+        return PdfPage(bitmap, renderer.pageCount)
+    }
+
+    @Synchronized
+    private fun renderPdfPage(index: Int): BrowserPhotoTransferState? {
+        val renderer = pdfRenderer ?: return null
+        if (renderer.pageCount <= 0) return null
+        val pageIndex = index.coerceIn(0, renderer.pageCount - 1)
+        val bitmap = runCatching { renderPdfPageBitmap(pageIndex) }.getOrNull() ?: return null
+        val current = pdfDisplayState ?: return null
+        return current.copy(bitmap = bitmap, pdfPageIndex = pageIndex).also { pdfDisplayState = it }
+    }
+
+    @Synchronized
+    private fun renderPdfPageBitmap(index: Int): Bitmap? {
+        val renderer = pdfRenderer ?: return null
+        if (index !in 0 until renderer.pageCount) return null
+        val page = renderer.openPage(index)
+        try {
+            val maxDimension = appContext.resources.displayMetrics.run { maxOf(widthPixels, heightPixels).coerceAtLeast(1280) }
+            val scale = minOf(maxDimension.toFloat() / page.width, maxDimension.toFloat() / page.height)
+            val width = (page.width * scale).toInt().coerceAtLeast(1)
+            val height = (page.height * scale).toInt().coerceAtLeast(1)
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+            return bitmap
+        } finally {
+            page.close()
+        }
+    }
+
+    @Synchronized
+    private fun closePdfDisplay() {
+        runCatching { pdfRenderer?.close() }
+        pdfRenderer = null
+        pdfDisplayState = null
+        runCatching { pdfDescriptor?.close() }
+        pdfDescriptor = null
+        runCatching { pdfFile?.delete() }
+        pdfFile = null
     }
 
     private fun org.webrtc.RTCStats.getString(key: String): String? = getMembers()[key] as? String
