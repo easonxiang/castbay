@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Text
-import androidx.compose.material3.Checkbox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -63,7 +62,6 @@ fun BrowserCastRequestDialog(
     val displayName = requester.displayName?.takeIf(String::isNotBlank)
         ?: stringResource(R.string.web_cast_default_requester)
     var avatarBitmap by remember(requester.avatarUrl) { mutableStateOf<ImageBitmap?>(null) }
-    var alwaysAllow by remember(requester) { mutableStateOf(false) }
     var remainingSeconds by remember(requester) {
         mutableIntStateOf(
             remainingSecondsUntil(requester.deadlineElapsedMs, android.os.SystemClock.elapsedRealtime())
@@ -126,25 +124,16 @@ fun BrowserCastRequestDialog(
             )
         }
         Spacer(modifier = Modifier.height(20.dp))
-        if (requester.pairwiseId != null) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Checkbox(checked = alwaysAllow, onCheckedChange = { alwaysAllow = it })
-                Text(
-                    text = stringResource(R.string.web_cast_always_allow),
-                    color = Color.White,
-                    fontSize = 18.sp,
-                    modifier = Modifier.widthIn(max = 560.dp)
-                )
-            }
-            Spacer(modifier = Modifier.height(12.dp))
-        }
-        ApprovalPromptContent(
+        BrowserCastApprovalPromptContent(
             title = stringResource(R.string.web_cast_request_title),
             help = stringResource(R.string.web_cast_request_help),
+            rejectLabel = formatRejectCountdown(stringResource(R.string.web_cast_reject), remainingSeconds),
             allowLabel = stringResource(R.string.web_cast_allow),
-            declineLabel = formatRejectCountdown(stringResource(R.string.web_cast_reject), remainingSeconds),
+            alwaysAllowLabel = stringResource(R.string.web_cast_always_allow),
             focusKey = requester,
-            onAnswer = { allow -> onAnswer(allow, allow && alwaysAllow) }
+            onAnswer = { allow, alwaysAllow ->
+                onAnswer(allow, alwaysAllow && requester.pairwiseId != null)
+            }
         )
     }
 }

@@ -173,7 +173,7 @@
     <string name="web_cast_request_help">Allowing starts screen mirroring.</string>
     <string name="web_cast_allow">Allow</string>
     <string name="web_cast_reject">Decline</string>
-    <string name="web_cast_always_allow">Always allow this account on this TV</string>
+    <string name="web_cast_always_allow">Always allow</string>
     <string name="setting_web_trusted_accounts">Trusted browser accounts</string>
     <string name="setting_web_trusted_accounts_empty">No browser accounts are trusted on this TV.</string>
     <string name="setting_web_trusted_revoke">Revoke</string>

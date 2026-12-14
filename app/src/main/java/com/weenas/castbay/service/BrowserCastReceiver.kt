@@ -40,6 +40,8 @@ import com.weenas.castbay.util.Log
 class BrowserCastReceiver(
     context: Context,
     private val canStart: () -> Boolean,
+    private val isBusy: () -> Boolean = { !canStart() },
+    private val allowTakeover: () -> Boolean = { false },
     private val onStarted: (VideoTrack) -> Unit,
     private val onStopped: () -> Unit,
     private val onFailure: (String) -> Unit,
@@ -128,6 +130,9 @@ class BrowserCastReceiver(
     @Volatile private var pendingGrantRequester: BrowserCastRequester? = null
     @Volatile private var peerRequestGeneration = 0L
     @Volatile private var socket: WebSocket? = null
+    @Volatile private var directSocket: WebSocket? = null
+    @Volatile private var terminalSocket: WebSocket? = null
+    @Volatile private var terminalGeneration = 0L
     @Volatile private var peer: PeerConnection? = null
     @Volatile private var videoTrack: VideoTrack? = null
     @Volatile private var sink: VideoSink? = null
@@ -160,12 +165,20 @@ class BrowserCastReceiver(
     private val lock = Any()
     private val keepalive = object : Runnable {
         override fun run() {
-            val activeSocket = socket
-            if (closed || activeSocket == null || activeSocket !== socket) return
+            val activeSocket = directSocket ?: socket
+            if (closed || activeSocket == null || activeSocket !== (directSocket ?: socket)) return
             if (!activeSocket.send(KEEPALIVE_MESSAGE)) {
                 Log.w(TAG, "Could not send browser-cast signaling keepalive")
             }
             mainHandler.postDelayed(this, KEEPALIVE_INTERVAL_MS)
+        }
+    }
+    private val terminalKeepalive = object : Runnable {
+        override fun run() {
+            val active = terminalSocket ?: return
+            if (closed || active !== terminalSocket) return
+            sendTerminalPresence(active)
+            mainHandler.postDelayed(this, TERMINAL_KEEPALIVE_INTERVAL_MS)
         }
     }
     private var reconnectAttempt = 0
@@ -239,6 +252,7 @@ class BrowserCastReceiver(
                 tvIdentity.grants(token)?.let(tvTrustStore::reconcile)
             }
             if (!isCurrent(requestGeneration)) return@execute
+            tvSessionToken?.let { connectTerminalControl(it) }
             registerPairing(requestGeneration, previousCode, tvSessionToken)
         }
     }
@@ -301,6 +315,11 @@ class BrowserCastReceiver(
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 if (!isCurrent(requestGeneration)) return
+                if (directSocket != null) {
+                    val incomingType = runCatching { JSONObject(text).optString("type") }.getOrNull()
+                    if (incomingType == "peer-joined") webSocket.send(JSONObject().put("type", "reject").toString())
+                    return
+                }
                 handleMessage(text)
             }
 
@@ -507,10 +526,16 @@ class BrowserCastReceiver(
         mainHandler.removeCallbacks(reconnectSignaling)
         mainHandler.removeCallbacks(restartAfterReject)
         mainHandler.removeCallbacks(keepalive)
+        mainHandler.removeCallbacks(terminalKeepalive)
         approvalGate.reset()
         publishPairingState(BrowserCastPairingState.Empty)
         socket?.close(1000, "receiver stopped")
         socket = null
+        directSocket?.close(1000, "receiver stopped")
+        directSocket = null
+        terminalSocket?.close(1000, "receiver stopped")
+        terminalSocket = null
+        terminalGeneration++
         synchronized(lock) { releasePeerLocked() }
         audioDeviceModule?.release()
         audioDeviceModule = null
@@ -558,6 +583,7 @@ class BrowserCastReceiver(
         when (message.optString("type")) {
             "joined" -> Log.d(TAG, "Browser-cast receiver joined signaling room")
             "keepalive" -> Unit
+            "direct-invite" -> handleDirectInvite(message)
             "peer-joined" -> {
                 Log.i(TAG, "A browser requested to cast to this TV")
                 val requester = parseRequester(message, appContext.getString(com.weenas.castbay.R.string.avatar_origin))
@@ -653,6 +679,120 @@ class BrowserCastReceiver(
                 start()
             }
         }
+    }
+
+    private fun connectTerminalControl(identityToken: String) {
+        val generation = ++terminalGeneration
+        val request = Request.Builder()
+            .url("$remoteCastWsBase/api/remote-cast/terminal/socket")
+            .header("Authorization", "Bearer $identityToken")
+            .build()
+        val newSocket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (closed || generation != terminalGeneration) { webSocket.close(1000, "stale terminal session"); return }
+                terminalSocket = webSocket
+                sendTerminalPresence(webSocket)
+                mainHandler.removeCallbacks(terminalKeepalive)
+                mainHandler.postDelayed(terminalKeepalive, TERMINAL_KEEPALIVE_INTERVAL_MS)
+                Log.i(TAG, "Trusted-terminal control channel connected")
+            }
+
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                if (closed || generation != terminalGeneration || text.length > MAX_SIGNALING_MESSAGE_CHARS) return
+                val event = runCatching { JSONObject(text) }.getOrNull() ?: return
+                when (event.optString("type")) {
+                    "direct-invite" -> handleDirectInvite(event)
+                    "grant-revoked" -> {
+                        val pairwiseId = event.optString("pairwiseId").takeIf { it.matches(PAIRWISE_ID) }
+                        if (pairwiseId != null) {
+                            tvTrustStore.remove(pairwiseId)
+                            Log.i(TAG, "A browser account trust grant was revoked remotely")
+                        }
+                    }
+                }
+            }
+
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (generation != terminalGeneration || closed) return
+                mainHandler.removeCallbacks(terminalKeepalive)
+                terminalSocket = null
+                Log.w(TAG, "Trusted-terminal control channel failed: ${t.javaClass.simpleName}; http=${response?.code}")
+                scheduleTerminalReconnect(identityToken, generation)
+            }
+
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                if (generation != terminalGeneration || closed) return
+                mainHandler.removeCallbacks(terminalKeepalive)
+                terminalSocket = null
+                scheduleTerminalReconnect(identityToken, generation)
+            }
+        })
+        if (generation == terminalGeneration && !closed) terminalSocket = newSocket else newSocket.cancel()
+    }
+
+    private fun scheduleTerminalReconnect(identityToken: String, generation: Long) {
+        mainHandler.postDelayed({
+            if (!closed && terminalGeneration == generation && terminalSocket == null) trustExecutor.execute {
+                if (closed || terminalGeneration != generation || terminalSocket != null) return@execute
+                val refreshed = runCatching { tvIdentity.authenticate() }.getOrNull() ?: identityToken
+                tvSessionToken = refreshed
+                connectTerminalControl(refreshed)
+            }
+        }, TERMINAL_RECONNECT_DELAY_MS)
+    }
+
+    private fun handleDirectInvite(message: JSONObject) {
+        val inviteId = message.optString("inviteId").takeIf { it.matches(INVITE_ID) } ?: return
+        val roomId = message.optString("roomId").takeIf { it.matches(ROOM_ID) } ?: return rejectInvite(inviteId)
+        val receiverToken = message.optString("receiverToken").takeIf { it.matches(ROOM_ID) } ?: return rejectInvite(inviteId)
+        val pairwiseId = message.optString("pairwiseId").takeIf { it.matches(PAIRWISE_ID) } ?: return rejectInvite(inviteId)
+        val version = message.optInt("grantVersion", 0).takeIf { it > 0 } ?: return rejectInvite(inviteId)
+        val expiresAt = message.optLong("expiresAt", 0L)
+        if (expiresAt <= System.currentTimeMillis() || !canStart()) return rejectInvite(inviteId)
+        val token = tvSessionToken ?: return rejectInvite(inviteId)
+        val requester = message.optJSONObject("requester")?.let { parseRequester(JSONObject().put("requester", it), appContext.getString(com.weenas.castbay.R.string.avatar_origin)) }
+        val directGeneration = ++peerRequestGeneration
+        val request = Request.Builder()
+            .url("$remoteCastWsBase/api/remote-cast/direct-receiver?room=$roomId")
+            .header("Authorization", "Bearer $token")
+            .header("X-Cast-Receiver-Token", receiverToken)
+            .build()
+        directSocket?.close(1000, "replaced direct invite")
+        val newSocket = client.newWebSocket(request, object : WebSocketListener() {
+            override fun onOpen(webSocket: WebSocket, response: Response) {
+                if (closed || directGeneration != peerRequestGeneration || !canStart()) {
+                    webSocket.close(1000, "terminal unavailable")
+                    rejectInvite(inviteId)
+                    return
+                }
+                directSocket = webSocket
+                Log.i(TAG, "Joined signaling room from trusted-terminal invitation")
+            }
+            override fun onMessage(webSocket: WebSocket, text: String) {
+                if (!closed && directGeneration == peerRequestGeneration) handleMessage(text)
+            }
+            override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
+                if (directGeneration != peerRequestGeneration || closed) return
+                if (directSocket === webSocket) directSocket = null
+                Log.w(TAG, "Trusted-terminal invitation signaling failed: ${t.javaClass.simpleName}; http=${response?.code}")
+                endSession()
+                rejectInvite(inviteId)
+            }
+            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
+                if (directSocket === webSocket) directSocket = null
+                if (directGeneration == peerRequestGeneration && !closed) {
+                    approvalGate.onPeerLeft()
+                    endSession()
+                }
+            }
+        })
+        if (!closed && directGeneration == peerRequestGeneration) directSocket = newSocket else newSocket.cancel()
+        requester?.let { requesterName = it.displayName.orEmpty().take(80) }
+        Log.i(TAG, "Accepted trusted-terminal invitation locally; grantVersion=$version")
+    }
+
+    private fun rejectInvite(inviteId: String) {
+        terminalSocket?.send(JSONObject().put("type", "invite-rejected").put("inviteId", inviteId).toString())
     }
 
     private fun acceptOffer(sdp: String) {
@@ -866,7 +1006,15 @@ class BrowserCastReceiver(
     }
 
     private fun send(message: JSONObject): Boolean {
-        return socket?.send(message.toString()) == true
+        return (directSocket ?: socket)?.send(message.toString()) == true
+    }
+
+    private fun sendTerminalPresence(target: WebSocket) {
+        target.send(JSONObject().put("type", "keepalive").toString())
+        target.send(JSONObject().put("type", "presence")
+            .put("busy", isBusy())
+            .put("webCastEnabled", true)
+            .put("allowTakeover", allowTakeover()).toString())
     }
 
     private fun decodePhoto(file: java.io.File): android.graphics.Bitmap? {
@@ -981,6 +1129,8 @@ class BrowserCastReceiver(
         private const val MAX_PHOTO_FRAME_BYTES = 16 * 1024 + 4
         private const val MAX_PHOTO_PIXELS = 10_000_000L
         private const val KEEPALIVE_INTERVAL_MS = 25_000L
+        private const val TERMINAL_KEEPALIVE_INTERVAL_MS = 10_000L
+        private const val TERMINAL_RECONNECT_DELAY_MS = 5_000L
         private const val REJECT_RESTART_DELAY_MS = 250L
         private const val MAX_SIGNALING_MESSAGE_CHARS = 65_536
         private const val MAX_PENDING_CANDIDATES = 64
@@ -991,6 +1141,8 @@ class BrowserCastReceiver(
 
         private const val DEFAULT_AVATAR_ORIGIN = "https://id.weenas.com"
         private val PAIRWISE_ID = Regex("[A-Za-z0-9_-]{40,64}")
+        private val ROOM_ID = Regex("[A-Za-z0-9_-]{40,64}")
+        private val INVITE_ID = Regex("[A-Za-z0-9_-]{16,64}")
 
         internal fun isValidAvatarUrl(rawUrl: String, allowedOrigin: String = DEFAULT_AVATAR_ORIGIN): Boolean {
             val uri = runCatching { java.net.URI(rawUrl) }.getOrNull() ?: return false

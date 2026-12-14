@@ -170,7 +170,7 @@
     <string name="web_cast_request_help">允许后将开始屏幕镜像。</string>
     <string name="web_cast_allow">允许</string>
     <string name="web_cast_reject">拒绝</string>
-    <string name="web_cast_always_allow">始终允许此帐号在这台电视上投屏</string>
+    <string name="web_cast_always_allow">始终允许</string>
     <string name="setting_web_trusted_accounts">已信任的浏览器帐号</string>
     <string name="setting_web_trusted_accounts_empty">这台电视尚未信任任何浏览器帐号。</string>
     <string name="setting_web_trusted_revoke">撤销</string>
