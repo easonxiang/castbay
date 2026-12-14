@@ -47,9 +47,11 @@ class BrowserCastReceiver(
     private val onPairingState: (BrowserCastPairingState) -> Unit,
     private val onVideoSizeChanged: (Int, Int) -> Unit,
     private val onApprovalRequested: (BrowserCastRequester?) -> Unit,
+    private val onConnectedRequesterChanged: (BrowserCastRequesterProfile?) -> Unit,
     private val onPhotoTransferState: (BrowserPhotoTransferState) -> Unit
 ) {
     private val appContext = context.applicationContext
+    private val requesterProfileStore = BrowserCastRequesterProfileStore.forContext(appContext)
     private val remoteCastBase = appContext.getString(com.weenas.castbay.R.string.remote_cast_url).trimEnd('/')
     private val remoteCastWsBase = remoteCastBase
         .replaceFirst(Regex("^https:"), "wss:")
@@ -63,6 +65,7 @@ class BrowserCastReceiver(
     private var pdfFile: java.io.File? = null
     private var pdfDisplayState: BrowserPhotoTransferState? = null
     @Volatile private var requesterName = ""
+    @Volatile private var pendingRequester: BrowserCastRequester? = null
     @Volatile private var photoDataChannel: DataChannel? = null
     private val photoTransfer = BrowserPhotoTransfer(appContext.cacheDir, { requesterName }, { state ->
         if (state.phase == BrowserPhotoTransferState.Phase.RECEIVING) closePdfDisplay()
@@ -187,6 +190,7 @@ class BrowserCastReceiver(
             Log.i(TAG, "Sent browser-cast approval signal type=$type, sent=$sent")
         },
         onPendingChanged = { requester ->
+            pendingRequester = requester
             if (requester != null) requesterName = requester.displayName.orEmpty().take(80)
             mainHandler.post { if (!closed) onApprovalRequested(requester) }
         },
@@ -401,6 +405,8 @@ class BrowserCastReceiver(
         photoTransfer.clear()
         closePdfDisplay()
         requesterName = ""
+        pendingRequester = null
+        onConnectedRequesterChanged(null)
         photoDataChannel = null
         send(JSONObject().put("type", "leave").put("reason", "receiver-ended"))
         remoteScreenRotation = 0
@@ -437,6 +443,12 @@ class BrowserCastReceiver(
     fun hasVideoTrack(): Boolean = videoTrack != null
 
     fun answerApproval(allow: Boolean) {
+        if (!approvalGate.isPending()) return
+        if (allow) {
+            val requester = pendingRequester ?: BrowserCastRequester()
+            val profile = requesterProfileStore.refresh(requester)
+            onConnectedRequesterChanged(profile)
+        }
         approvalGate.answer(allow)
     }
 
@@ -444,6 +456,9 @@ class BrowserCastReceiver(
         closed = true
         photoTransfer.clear()
         closePdfDisplay()
+        requesterName = ""
+        pendingRequester = null
+        onConnectedRequesterChanged(null)
         pairingStateMachine.stop()
         activeCall?.cancel()
         activeCall = null

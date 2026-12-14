@@ -153,7 +153,7 @@ internal fun computeAvatarSampleSize(width: Int, height: Int, maxTargetPx: Int =
     return sampleSize
 }
 
-private suspend fun loadAvatarBitmap(context: android.content.Context, url: String): ImageBitmap? = withContext(Dispatchers.IO) {
+internal suspend fun loadAvatarBitmap(context: android.content.Context, url: String): ImageBitmap? = withContext(Dispatchers.IO) {
     runCatching {
         val bytes = BrowserCastAvatarCaches.get(context).get(url) ?: return@runCatching null
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }

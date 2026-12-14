@@ -604,6 +604,7 @@ class AirPlayManager private constructor(private val context: Context) {
                 },
                 onVideoSizeChanged = ::onBrowserCastVideoSizeChanged,
                 onApprovalRequested = ::onBrowserCastApprovalRequested,
+                onConnectedRequesterChanged = { _browserCastConnectedRequester.value = it },
                 onPhotoTransferState = ::onBrowserPhotoTransferState
             )
             browserCastReceiver = receiver
@@ -1417,6 +1418,8 @@ class AirPlayManager private constructor(private val context: Context) {
 
     private val _browserCastRequest = kotlinx.coroutines.flow.MutableStateFlow<BrowserCastRequester?>(null)
     val browserCastRequest: kotlinx.coroutines.flow.StateFlow<BrowserCastRequester?> = _browserCastRequest
+    private val _browserCastConnectedRequester = kotlinx.coroutines.flow.MutableStateFlow<BrowserCastRequesterProfile?>(null)
+    val browserCastConnectedRequester: kotlinx.coroutines.flow.StateFlow<BrowserCastRequesterProfile?> = _browserCastConnectedRequester
 
     fun answerBrowserCastRequest(allow: Boolean) {
         browserCastReceiver?.answerApproval(allow)
