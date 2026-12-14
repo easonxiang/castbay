@@ -82,6 +82,9 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.text.font.FontFamily
 import com.weenas.castbay.service.NetworkStatus
 import com.weenas.castbay.service.BrowserCastPairingState
+import com.weenas.castbay.service.BrowserCastRequesterProfile
+import com.weenas.castbay.ui.loadAvatarBitmap
+import com.weenas.castbay.ui.firstCodePointInitial
 import com.weenas.castbay.ui.HomeLayoutMode
 import com.weenas.castbay.ui.NetworkSettingsTarget
 import com.weenas.castbay.ui.formatHomeClock
@@ -601,8 +604,10 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                 rightPanel = {
                     if (com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED && settings.webCastingEnabled) {
                         val pairingState by viewModel.browserCastPairingState.collectAsState()
+                        val connectedRequester by viewModel.browserCastConnectedRequester.collectAsState()
                         BrowserCastPairingCard(
                             state = pairingState,
+                            connectedRequester = connectedRequester,
                             onRefresh = viewModel::refreshBrowserCastPairing
                         )
                     } else if (showReceiverInfo) {
@@ -1153,7 +1158,16 @@ private fun HomeLayout(
 }
 
 @Composable
-private fun BrowserCastPairingCard(state: BrowserCastPairingState, onRefresh: () -> Unit) {
+private fun BrowserCastPairingCard(
+    state: BrowserCastPairingState,
+    connectedRequester: BrowserCastRequesterProfile?,
+    onRefresh: () -> Unit
+) {
+    val context = LocalContext.current.applicationContext
+    var avatarBitmap by remember(connectedRequester?.avatarUrl) { mutableStateOf<androidx.compose.ui.graphics.ImageBitmap?>(null) }
+    LaunchedEffect(connectedRequester?.avatarUrl) {
+        avatarBitmap = connectedRequester?.avatarUrl?.let { loadAvatarBitmap(context, it) }
+    }
     val configuration = LocalConfiguration.current
     val qrSize = when {
         configuration.screenHeightDp < SHORT_HOME_HEIGHT.value.toInt() -> 112.dp
@@ -1199,7 +1213,25 @@ private fun BrowserCastPairingCard(state: BrowserCastPairingState, onRefresh: ()
                 modifier = Modifier.padding(top = 10.dp).graphicsLayer { alpha = contentAlpha }
             )
         }
-        Box(Modifier.fillMaxWidth().height(52.dp), contentAlignment = Alignment.Center) {
+        Row(Modifier.fillMaxWidth().height(52.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            if (connectedRequester != null) {
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    if (avatarBitmap != null) {
+                        Image(avatarBitmap!!, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.size(38.dp).clip(CircleShape))
+                    } else {
+                        Box(Modifier.size(38.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.16f)), contentAlignment = Alignment.Center) {
+                            Text(firstCodePointInitial(connectedRequester.displayName.orEmpty()), color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Text(
+                        connectedRequester.displayName?.takeIf(String::isNotBlank) ?: stringResource(R.string.web_cast_default_requester),
+                        color = Color(0xFFE0E0E5), fontSize = 15.sp, fontWeight = FontWeight.Medium,
+                        maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f)
+                    )
+                }
+            } else {
+                Spacer(Modifier.weight(1f))
+            }
             when (state) {
                 BrowserCastPairingState.Empty,
                 is BrowserCastPairingState.Refreshing -> Text(stringResource(R.string.pairing_updating), color = Color(0xFFE0E0E5), fontSize = 15.sp)

@@ -53,6 +53,8 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     fun refreshBrowserCastPairing() = manager.refreshBrowserCastPairing()
     /** Whether a paired browser is waiting for TV-side confirmation before sending an offer. */
     val browserCastRequest get() = manager.browserCastRequest
+    /** Approved browser sender for the active session; cleared when that session ends. */
+    val browserCastConnectedRequester get() = manager.browserCastConnectedRequester
     fun answerBrowserCastRequest(allow: Boolean) = manager.answerBrowserCastRequest(allow)
     val browserPhotoTransferState get() = manager.browserPhotoTransferState
     fun dismissBrowserPhoto() = manager.dismissBrowserPhoto()
