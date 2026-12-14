@@ -76,7 +76,7 @@ fun CastBayDialog(
 internal enum class ApprovalPromptAction { ALLOW, REJECT }
 internal enum class ApprovalPromptDirection { LEFT, RIGHT }
 
-/** Focus order for the TV confirmation prompt: approve first, then allow D-pad navigation. */
+/** Focus order for the shared two-button prompt. */
 internal object ApprovalPromptFocusPolicy {
     val initialAction = ApprovalPromptAction.ALLOW
 
@@ -86,6 +86,63 @@ internal object ApprovalPromptFocusPolicy {
             action == ApprovalPromptAction.REJECT && direction == ApprovalPromptDirection.LEFT -> ApprovalPromptAction.ALLOW
             else -> null
         }
+}
+
+internal enum class BrowserCastApprovalAction { REJECT, ALLOW, ALWAYS_ALLOW }
+
+internal object BrowserCastApprovalFocusPolicy {
+    val initialAction = BrowserCastApprovalAction.ALLOW
+
+    fun nextAction(action: BrowserCastApprovalAction, direction: ApprovalPromptDirection): BrowserCastApprovalAction? =
+        when {
+            action == BrowserCastApprovalAction.ALLOW && direction == ApprovalPromptDirection.LEFT -> BrowserCastApprovalAction.REJECT
+            action == BrowserCastApprovalAction.ALLOW && direction == ApprovalPromptDirection.RIGHT -> BrowserCastApprovalAction.ALWAYS_ALLOW
+            action == BrowserCastApprovalAction.REJECT && direction == ApprovalPromptDirection.RIGHT -> BrowserCastApprovalAction.ALLOW
+            action == BrowserCastApprovalAction.ALWAYS_ALLOW && direction == ApprovalPromptDirection.LEFT -> BrowserCastApprovalAction.ALLOW
+            else -> null
+        }
+}
+
+/** Three-way browser-cast approval. The ordinary allow action receives focus on first display. */
+@Composable
+fun BrowserCastApprovalPromptContent(
+    title: String,
+    help: String,
+    rejectLabel: String,
+    allowLabel: String,
+    alwaysAllowLabel: String,
+    focusKey: Any,
+    onAnswer: (allow: Boolean, alwaysAllow: Boolean) -> Unit
+) {
+    val rejectFocus = remember(focusKey) { FocusRequester() }
+    val allowFocus = remember(focusKey) { FocusRequester() }
+    val alwaysFocus = remember(focusKey) { FocusRequester() }
+    Text(title, color = Color.White, fontSize = 30.sp, fontWeight = FontWeight.SemiBold,
+        textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 640.dp))
+    Spacer(modifier = Modifier.height(16.dp))
+    Text(help, color = Color.White.copy(alpha = 0.6f), fontSize = 18.sp,
+        textAlign = TextAlign.Center, modifier = Modifier.widthIn(max = 640.dp))
+    Spacer(modifier = Modifier.height(32.dp))
+    Row(horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+        HomeButton(rejectLabel, Modifier.focusRequester(rejectFocus).focusProperties {
+            right = allowFocus
+        }, muted = true) { onAnswer(false, false) }
+        HomeButton(allowLabel, Modifier.focusRequester(allowFocus).focusProperties {
+            left = rejectFocus
+            right = alwaysFocus
+        }) { onAnswer(true, false) }
+        HomeButton(alwaysAllowLabel, Modifier.focusRequester(alwaysFocus).focusProperties {
+            left = allowFocus
+        }) { onAnswer(true, true) }
+    }
+    LaunchedEffect(focusKey) {
+        androidx.compose.runtime.withFrameNanos { }
+            when (BrowserCastApprovalFocusPolicy.initialAction) {
+                BrowserCastApprovalAction.REJECT -> rejectFocus.requestFocus()
+                BrowserCastApprovalAction.ALLOW -> allowFocus.requestFocus()
+                BrowserCastApprovalAction.ALWAYS_ALLOW -> alwaysFocus.requestFocus()
+            }
+    }
 }
 
 /**

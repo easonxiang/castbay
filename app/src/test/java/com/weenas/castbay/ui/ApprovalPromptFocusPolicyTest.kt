@@ -18,4 +18,27 @@ class ApprovalPromptFocusPolicyTest {
         )
         assertNull(ApprovalPromptFocusPolicy.nextAction(ApprovalPromptAction.ALLOW, ApprovalPromptDirection.LEFT))
     }
+
+    @Test
+    fun browserCastDefaultsToAllowAndDpadMovesAcrossThreeActions() {
+        assertEquals(BrowserCastApprovalAction.ALLOW, BrowserCastApprovalFocusPolicy.initialAction)
+        assertEquals(
+            BrowserCastApprovalAction.REJECT,
+            BrowserCastApprovalFocusPolicy.nextAction(BrowserCastApprovalAction.ALLOW, ApprovalPromptDirection.LEFT)
+        )
+        assertEquals(
+            BrowserCastApprovalAction.ALWAYS_ALLOW,
+            BrowserCastApprovalFocusPolicy.nextAction(BrowserCastApprovalAction.ALLOW, ApprovalPromptDirection.RIGHT)
+        )
+        assertEquals(
+            BrowserCastApprovalAction.ALLOW,
+            BrowserCastApprovalFocusPolicy.nextAction(BrowserCastApprovalAction.REJECT, ApprovalPromptDirection.RIGHT)
+        )
+        assertEquals(
+            BrowserCastApprovalAction.ALLOW,
+            BrowserCastApprovalFocusPolicy.nextAction(BrowserCastApprovalAction.ALWAYS_ALLOW, ApprovalPromptDirection.LEFT)
+        )
+        assertNull(BrowserCastApprovalFocusPolicy.nextAction(BrowserCastApprovalAction.REJECT, ApprovalPromptDirection.LEFT))
+        assertNull(BrowserCastApprovalFocusPolicy.nextAction(BrowserCastApprovalAction.ALWAYS_ALLOW, ApprovalPromptDirection.RIGHT))
+    }
 }

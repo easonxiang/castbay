@@ -594,6 +594,8 @@ class AirPlayManager private constructor(private val context: Context) {
             val receiver = BrowserCastReceiver(
                 context = context,
                 canStart = { canBrowserCastStart() },
+                isBusy = { currentState in setOf(AirPlayConnectionState.Connecting, AirPlayConnectionState.Connected, AirPlayConnectionState.Streaming) },
+                allowTakeover = { activeSettings.allowTakeover },
                 onStarted = ::onBrowserCastStarted,
                 onStopped = ::onBrowserCastStopped,
                 onFailure = ::onBrowserCastFailure,
