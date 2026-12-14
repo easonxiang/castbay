@@ -3,6 +3,9 @@ package com.weenas.castbay.service
 import android.content.Context
 import android.content.SharedPreferences
 
+internal fun String.takeBrowserCastCodePoints(limit: Int): String =
+    substring(0, offsetByCodePoints(0, codePointCount(0, length).coerceAtMost(limit)))
+
 data class BrowserCastRequesterProfile(
     val displayName: String?,
     val avatarUrl: String?
@@ -21,7 +24,7 @@ internal class BrowserCastRequesterProfileStore(
 ) {
     fun load(): BrowserCastRequesterProfile? {
         val displayName = preferences.read(KEY_DISPLAY_NAME)
-            ?.trim()?.take(80)?.takeIf(String::isNotEmpty)
+            ?.trim()?.takeBrowserCastCodePoints(MAX_DISPLAY_NAME_CODE_POINTS)?.takeIf(String::isNotEmpty)
         val avatarUrl = preferences.read(KEY_AVATAR_URL)
             ?.takeIf { BrowserCastReceiver.isValidAvatarUrl(it) }
         return BrowserCastRequesterProfile(displayName, avatarUrl)
@@ -31,7 +34,7 @@ internal class BrowserCastRequesterProfileStore(
     /** Persists a new accepted signaling profile asynchronously through SharedPreferences.apply(). */
     fun refresh(requester: BrowserCastRequester): BrowserCastRequesterProfile? {
         val profile = BrowserCastRequesterProfile(
-            displayName = requester.displayName?.trim()?.take(80)?.takeIf(String::isNotEmpty),
+            displayName = requester.displayName?.trim()?.takeBrowserCastCodePoints(MAX_DISPLAY_NAME_CODE_POINTS)?.takeIf(String::isNotEmpty),
             avatarUrl = requester.avatarUrl?.takeIf { BrowserCastReceiver.isValidAvatarUrl(it) }
         )
         preferences.write(profile.displayName, profile.avatarUrl)
@@ -42,6 +45,7 @@ internal class BrowserCastRequesterProfileStore(
         private const val PREFS = "browser_cast_requester_profile"
         private const val KEY_DISPLAY_NAME = "display_name"
         private const val KEY_AVATAR_URL = "avatar_url"
+        private const val MAX_DISPLAY_NAME_CODE_POINTS = 80
 
         fun forContext(context: Context): BrowserCastRequesterProfileStore {
             val preferences = context.applicationContext.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

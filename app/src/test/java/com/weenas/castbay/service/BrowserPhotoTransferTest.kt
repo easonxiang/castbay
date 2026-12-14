@@ -159,6 +159,28 @@ class BrowserPhotoTransferTest {
         dir.deleteRecursively()
     }
 
+    @Test
+    fun clearingOldSessionDeletesPartialPhotoAndAllowsNextTransfer() {
+        val dir = createTempDirectory("browser-photo-reconnect-test").toFile()
+        var state = BrowserPhotoTransferState()
+        val receiver = BrowserPhotoTransfer(dir, { "Sender" }, { state = it })
+        val oldId = UUID.randomUUID().toString()
+        val firstPhoto = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+        receiver.handleText(metadata(oldId, firstPhoto))
+        assertEquals(1, dir.listFiles()?.size)
+
+        receiver.clear()
+
+        assertEquals(0, dir.listFiles()?.size)
+        assertEquals(BrowserPhotoTransferState.Phase.IDLE, state.phase)
+        val nextId = UUID.randomUUID().toString()
+        receiver.handleText(metadata(nextId, firstPhoto))
+        assertEquals("file-ack", JSONObject(receiver.handleBinary(frame(0, firstPhoto))!!).getString("type"))
+        assertEquals("file-received", JSONObject(receiver.handleText(JSONObject()
+            .put("type", "file-end").put("transferId", nextId).toString())!!).getString("type"))
+        dir.deleteRecursively()
+    }
+
     private fun metadata(id: String, bytes: ByteArray, name: String = "photo.png", mime: String = "image/png"): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes).joinToString("") { "%02x".format(it) }
         return JSONObject().put("type", "file-start").put("version", 1).put("transferId", id)
