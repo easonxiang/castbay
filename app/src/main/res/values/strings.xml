@@ -390,4 +390,9 @@
     <string name="web_photo_receiving">Receiving photo</string>
     <string name="web_photo_from">From %1$s</string>
     <string name="web_photo_cancel_hint">Press Back to cancel</string>
+    <string name="web_file_receiving">Receiving file</string>
+    <string name="web_file_from">From %1$s</string>
+    <string name="web_pdf_previous">Previous page</string>
+    <string name="web_pdf_next">Next page</string>
+    <string name="web_pdf_page">Page %1$d of %2$d</string>
 </resources>

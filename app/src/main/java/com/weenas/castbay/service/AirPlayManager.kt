@@ -883,7 +883,8 @@ class AirPlayManager private constructor(private val context: Context) {
             hlsPlayer.stop()
             videoSource = null
             currentStreamInfo = StreamInfo(
-                sourceName = "Photo from browser", sourceModel = "WebRTC", isPlaying = true,
+                sourceName = if (state.contentType == "application/pdf") "PDF from browser" else "Photo from browser",
+                sourceModel = "WebRTC", isPlaying = true,
                 isWebCast = true, sender = state.senderName.ifBlank { "Browser" }
             )
             currentError = null
@@ -898,6 +899,10 @@ class AirPlayManager private constructor(private val context: Context) {
 
     fun dismissBrowserPhoto() {
         browserCastReceiver?.dismissPhoto()
+    }
+
+    fun showBrowserPdfPage(index: Int) {
+        browserCastReceiver?.showPdfPage(index)
     }
 
     fun cancelBrowserPhotoTransfer() {

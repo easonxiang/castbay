@@ -381,4 +381,9 @@
     <string name="web_photo_receiving">正在接收相片</string>
     <string name="web_photo_from">傳送者：%1$s</string>
     <string name="web_photo_cancel_hint">按返回鍵取消接收</string>
+    <string name="web_file_receiving">正在接收檔案</string>
+    <string name="web_file_from">傳送者：%1$s</string>
+    <string name="web_pdf_previous">上一頁</string>
+    <string name="web_pdf_next">下一頁</string>
+    <string name="web_pdf_page">第 %1$d 頁，共 %2$d 頁</string>
 </resources>
