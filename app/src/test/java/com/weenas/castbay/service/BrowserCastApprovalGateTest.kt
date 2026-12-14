@@ -216,6 +216,43 @@ class BrowserCastApprovalGateTest {
     }
 
     @Test
+    fun reconnectingChineseRequesterKeepsUtf8ThroughSignalParsingAndProfileCache() {
+        val displayName = "川流不息 🐸"
+        val signal = org.json.JSONObject()
+            .put("type", "peer-joined")
+            .put("requester", org.json.JSONObject().put("displayName", displayName))
+        val parsed = BrowserCastReceiver.parseRequester(org.json.JSONObject(signal.toString()))
+        val store = BrowserCastRequesterProfileStore(object : BrowserCastProfilePreferences {
+            private var cachedName: String? = null
+            override fun read(key: String): String? = if (key == "display_name") cachedName else null
+            override fun write(displayName: String?, avatarUrl: String?) { cachedName = displayName }
+        })
+
+        assertEquals(displayName, parsed.displayName)
+        assertEquals(displayName, store.refresh(parsed)?.displayName)
+        assertEquals(displayName, store.load()?.displayName)
+
+        val longUnicodeName = "川流不息".repeat(20) + "😀tail"
+        val boundedName = store.refresh(BrowserCastRequester(displayName = longUnicodeName))?.displayName.orEmpty()
+        assertEquals(80, boundedName.codePointCount(0, boundedName.length))
+        assertFalse(boundedName.lastOrNull()?.isHighSurrogate() == true)
+    }
+
+    @Test
+    fun peerJoinDoesNotInvalidateTheActiveDirectSocketGeneration() {
+        val generations = BrowserCastReceiverGenerations()
+        val directSocket = generations.nextDirectSocket()
+
+        val peerRequest = generations.nextPeerRequest()
+
+        assertTrue(generations.isCurrentDirectSocket(directSocket))
+        assertTrue(generations.isCurrentPeerRequest(peerRequest))
+
+        generations.nextDirectSocket()
+        assertFalse(generations.isCurrentDirectSocket(directSocket))
+    }
+
+    @Test
     fun avatarSampleSizeAndCodePointInitialHandleBoundsAndSurrogates() {
         assertEquals(0, com.weenas.castbay.ui.computeAvatarSampleSize(0, 100))
         assertEquals(0, com.weenas.castbay.ui.computeAvatarSampleSize(5000, 100))

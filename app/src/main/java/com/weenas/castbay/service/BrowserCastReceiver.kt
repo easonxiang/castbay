@@ -128,7 +128,7 @@ class BrowserCastReceiver(
     @Volatile private var activeCall: okhttp3.Call? = null
     @Volatile private var tvSessionToken: String? = null
     @Volatile private var pendingGrantRequester: BrowserCastRequester? = null
-    @Volatile private var peerRequestGeneration = 0L
+    private val callbackGenerations = BrowserCastReceiverGenerations()
     @Volatile private var socket: WebSocket? = null
     @Volatile private var directSocket: WebSocket? = null
     @Volatile private var terminalSocket: WebSocket? = null
@@ -214,7 +214,7 @@ class BrowserCastReceiver(
         },
         onPendingChanged = { requester ->
             pendingRequester = requester
-            if (requester != null) requesterName = requester.displayName.orEmpty().take(80)
+            if (requester != null) requesterName = requester.displayName.orEmpty().takeBrowserCastCodePoints(80)
             mainHandler.post { if (!closed) onApprovalRequested(requester) }
         },
         onRejected = {
@@ -445,6 +445,7 @@ class BrowserCastReceiver(
     }
 
     fun endSession() {
+        callbackGenerations.invalidatePeerRequests()
         photoTransfer.clear()
         closePdfDisplay()
         requesterName = ""
@@ -514,7 +515,8 @@ class BrowserCastReceiver(
 
     fun stop() {
         closed = true
-        peerRequestGeneration++
+        callbackGenerations.invalidatePeerRequests()
+        callbackGenerations.invalidateDirectSockets()
         photoTransfer.clear()
         closePdfDisplay()
         requesterName = ""
@@ -590,7 +592,7 @@ class BrowserCastReceiver(
                 val pairwiseId = requester.pairwiseId
                 val version = requester.grantVersion
                 pendingGrantRequester = null
-                val generation = ++peerRequestGeneration
+                val generation = callbackGenerations.nextPeerRequest()
                 val localGrant = pairwiseId?.let(tvTrustStore::find)
                 val token = tvSessionToken
                 if (localGrant == null || token == null || version == null) {
@@ -602,7 +604,7 @@ class BrowserCastReceiver(
                             tvTrustStore.reconcile(remote)
                             BrowserCastTrustPolicy.isAllowed(pairwiseId, version, tvTrustStore.load(), remote)
                         } == true
-                        if (closed || peerRequestGeneration != generation) return@execute
+                        if (closed || !callbackGenerations.isCurrentPeerRequest(generation)) return@execute
                         if (trusted) {
                             requesterProfileStore.refresh(requester)
                             onConnectedRequesterChanged(requesterProfileStore.load())
@@ -663,7 +665,7 @@ class BrowserCastReceiver(
                 }
             }
             "peer-left", "leave" -> {
-                peerRequestGeneration++
+                callbackGenerations.invalidatePeerRequests()
                 val hadPeer = synchronized(lock) { peer != null }
                 approvalGate.onPeerLeft()
                 endSession()
@@ -751,7 +753,7 @@ class BrowserCastReceiver(
         if (expiresAt <= System.currentTimeMillis() || !canStart()) return rejectInvite(inviteId)
         val token = tvSessionToken ?: return rejectInvite(inviteId)
         val requester = message.optJSONObject("requester")?.let { parseRequester(JSONObject().put("requester", it), appContext.getString(com.weenas.castbay.R.string.avatar_origin)) }
-        val directGeneration = ++peerRequestGeneration
+        val directGeneration = callbackGenerations.nextDirectSocket()
         val request = Request.Builder()
             .url("$remoteCastWsBase/api/remote-cast/direct-receiver?room=$roomId")
             .header("Authorization", "Bearer $token")
@@ -760,7 +762,7 @@ class BrowserCastReceiver(
         directSocket?.close(1000, "replaced direct invite")
         val newSocket = client.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (closed || directGeneration != peerRequestGeneration || !canStart()) {
+                if (closed || !callbackGenerations.isCurrentDirectSocket(directGeneration) || !canStart()) {
                     webSocket.close(1000, "terminal unavailable")
                     rejectInvite(inviteId)
                     return
@@ -769,10 +771,10 @@ class BrowserCastReceiver(
                 Log.i(TAG, "Joined signaling room from trusted-terminal invitation")
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
-                if (!closed && directGeneration == peerRequestGeneration) handleMessage(text)
+                if (!closed && callbackGenerations.isCurrentDirectSocket(directGeneration)) handleMessage(text)
             }
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                if (directGeneration != peerRequestGeneration || closed) return
+                if (!callbackGenerations.isCurrentDirectSocket(directGeneration) || closed) return
                 if (directSocket === webSocket) directSocket = null
                 Log.w(TAG, "Trusted-terminal invitation signaling failed: ${t.javaClass.simpleName}; http=${response?.code}")
                 endSession()
@@ -780,14 +782,14 @@ class BrowserCastReceiver(
             }
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (directSocket === webSocket) directSocket = null
-                if (directGeneration == peerRequestGeneration && !closed) {
+                if (callbackGenerations.isCurrentDirectSocket(directGeneration) && !closed) {
                     approvalGate.onPeerLeft()
                     endSession()
                 }
             }
         })
-        if (!closed && directGeneration == peerRequestGeneration) directSocket = newSocket else newSocket.cancel()
-        requester?.let { requesterName = it.displayName.orEmpty().take(80) }
+        if (!closed && callbackGenerations.isCurrentDirectSocket(directGeneration)) directSocket = newSocket else newSocket.cancel()
+        requester?.let { requesterName = it.displayName.orEmpty().takeBrowserCastCodePoints(80) }
         Log.i(TAG, "Accepted trusted-terminal invitation locally; grantVersion=$version")
     }
 

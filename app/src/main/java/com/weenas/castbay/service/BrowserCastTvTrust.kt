@@ -155,7 +155,7 @@ internal class BrowserCastTvTrustStore(context: Context) {
             val item = items.optJSONObject(index) ?: return@mapNotNull null
             val pairwiseId = item.optString("pairwiseId").takeIf { it.matches(PAIRWISE_ID) } ?: return@mapNotNull null
             val version = item.optInt("version").takeIf { it > 0 } ?: return@mapNotNull null
-            val name = item.optString("displayName").take(80)
+            val name = item.optString("displayName").takeBrowserCastCodePoints(80)
             val avatar = item.optString("avatarUrl").takeIf { BrowserCastReceiver.isValidAvatarUrl(it) }
             BrowserCastTrustedAccount(pairwiseId, version, name, avatar)
         }
@@ -170,7 +170,7 @@ internal class BrowserCastTvTrustStore(context: Context) {
         val account = BrowserCastTrustedAccount(
             pairwiseId = pairwiseId,
             version = version,
-            displayName = requester.displayName.orEmpty().trim().take(80),
+            displayName = requester.displayName.orEmpty().trim().takeBrowserCastCodePoints(80),
             avatarUrl = requester.avatarUrl?.takeIf { BrowserCastReceiver.isValidAvatarUrl(it) }
         )
         save(load().filterNot { it.pairwiseId == pairwiseId } + account)
