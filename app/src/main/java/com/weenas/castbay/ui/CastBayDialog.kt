@@ -23,6 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -72,6 +73,21 @@ fun CastBayDialog(
 /** The app's lighter purple, as on the music screen. */
 
 
+internal enum class ApprovalPromptAction { ALLOW, REJECT }
+internal enum class ApprovalPromptDirection { LEFT, RIGHT }
+
+/** Focus order for the TV confirmation prompt: approve first, then allow D-pad navigation. */
+internal object ApprovalPromptFocusPolicy {
+    val initialAction = ApprovalPromptAction.ALLOW
+
+    fun nextAction(action: ApprovalPromptAction, direction: ApprovalPromptDirection): ApprovalPromptAction? =
+        when {
+            action == ApprovalPromptAction.ALLOW && direction == ApprovalPromptDirection.RIGHT -> ApprovalPromptAction.REJECT
+            action == ApprovalPromptAction.REJECT && direction == ApprovalPromptDirection.LEFT -> ApprovalPromptAction.ALLOW
+            else -> null
+        }
+}
+
 /**
  * Shared two-button confirmation prompt inside [CastBayDialog], with remote focus defaulting to
  * the primary allow action and Back/dismiss mapped via [onDismiss].
@@ -85,7 +101,8 @@ fun ApprovalPromptContent(
     focusKey: Any,
     onAnswer: (allow: Boolean) -> Unit
 ) {
-    val focus = remember { FocusRequester() }
+    val allowFocus = remember(focusKey) { FocusRequester() }
+    val rejectFocus = remember(focusKey) { FocusRequester() }
     Text(
         title,
         color = Color.White,
@@ -104,10 +121,31 @@ fun ApprovalPromptContent(
     )
     Spacer(modifier = Modifier.height(32.dp))
     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-        HomeButton(allowLabel, Modifier.focusRequester(focus)) { onAnswer(true) }
-        HomeButton(declineLabel, muted = true) { onAnswer(false) }
+        HomeButton(
+            allowLabel,
+            Modifier.focusRequester(allowFocus).focusProperties {
+                if (ApprovalPromptFocusPolicy.nextAction(ApprovalPromptAction.ALLOW, ApprovalPromptDirection.RIGHT) == ApprovalPromptAction.REJECT) {
+                    right = rejectFocus
+                }
+            }
+        ) { onAnswer(true) }
+        HomeButton(
+            declineLabel,
+            Modifier.focusRequester(rejectFocus).focusProperties {
+                if (ApprovalPromptFocusPolicy.nextAction(ApprovalPromptAction.REJECT, ApprovalPromptDirection.LEFT) == ApprovalPromptAction.ALLOW) {
+                    left = allowFocus
+                }
+            },
+            muted = true
+        ) { onAnswer(false) }
     }
-    LaunchedEffect(focusKey) { focus.requestFocus() }
+    LaunchedEffect(focusKey) {
+        androidx.compose.runtime.withFrameNanos { }
+        when (ApprovalPromptFocusPolicy.initialAction) {
+            ApprovalPromptAction.ALLOW -> allowFocus.requestFocus()
+            ApprovalPromptAction.REJECT -> rejectFocus.requestFocus()
+        }
+    }
 }
 val DIALOG_ACCENT = com.weenas.castbay.ui.theme.Palette.Blue
 
