@@ -126,7 +126,7 @@ fun BrowserCastRequestDialog(
         Spacer(modifier = Modifier.height(20.dp))
         BrowserCastApprovalPromptContent(
             title = stringResource(R.string.web_cast_request_title),
-            help = stringResource(R.string.web_cast_request_help),
+            help = stringResource(if (requester.pairwiseId != null) R.string.web_cast_request_help_trust else R.string.web_cast_request_help),
             rejectLabel = formatRejectCountdown(stringResource(R.string.web_cast_reject), remainingSeconds),
             allowLabel = stringResource(R.string.web_cast_allow),
             alwaysAllowLabel = stringResource(R.string.web_cast_always_allow),
