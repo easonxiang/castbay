@@ -157,12 +157,13 @@ internal class BrowserFileSpace(
         .put("totalUsed", used(null)).put("totalLimit", TOTAL_LIMIT)
 
     @Synchronized
-    fun cleanup(now: Long = System.currentTimeMillis()) {
+    fun cleanup(now: Long = System.currentTimeMillis()): Set<String> {
         pending.values.filter { now - it.lastActivity > 15 * 60_000L }.toList().forEach(::abort)
         val expired = readableDatabase.rawQuery("SELECT owner,id FROM files WHERE expiry<=?", arrayOf(now.toString())).use { c ->
             buildList { while (c.moveToNext()) add(c.getString(0) to c.getString(1)) }
         }
         expired.forEach { (owner, id) -> remove(owner, id) }
+        return expired.mapTo(mutableSetOf()) { it.first }
     }
 
     private fun used(owner: String?): Long = readableDatabase.rawQuery(

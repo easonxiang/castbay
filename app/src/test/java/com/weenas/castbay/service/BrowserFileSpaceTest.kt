@@ -60,7 +60,8 @@ class BrowserFileSpaceTest {
         assertTrue(store.list(alice).isEmpty())
         val entry = save(alice)
         assertFalse(store.setExpiry(alice, entry.id, 0))
-        store.cleanup(entry.expiry)
+        assertEquals(setOf(alice), store.cleanup(entry.expiry))
+        assertTrue(store.cleanup(entry.expiry).isEmpty())
         assertNull(store.get(alice, entry.id))
         assertFalse(entry.file.exists())
     }
