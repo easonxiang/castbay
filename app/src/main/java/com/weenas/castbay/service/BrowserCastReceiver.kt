@@ -165,10 +165,16 @@ class BrowserCastReceiver(
     private val lock = Any()
     private val keepalive = object : Runnable {
         override fun run() {
-            val activeSocket = directSocket ?: socket
-            if (closed || activeSocket == null || activeSocket !== (directSocket ?: socket)) return
-            if (!activeSocket.send(KEEPALIVE_MESSAGE)) {
-                Log.w(TAG, "Could not send browser-cast signaling keepalive")
+            if (closed) return
+            val targets = listOfNotNull(
+                socket?.let { "pairing" to it },
+                directSocket?.let { "trusted invitation" to it }
+            ).distinctBy { it.second }
+            if (targets.isEmpty()) return
+            for ((kind, target) in targets) {
+                if (!target.send(KEEPALIVE_MESSAGE)) {
+                    Log.w(TAG, "Could not send browser-cast $kind signaling keepalive")
+                }
             }
             mainHandler.postDelayed(this, KEEPALIVE_INTERVAL_MS)
         }
@@ -184,8 +190,13 @@ class BrowserCastReceiver(
     private var reconnectAttempt = 0
     private val reconnectSignaling = Runnable {
         if (!closed) {
-            Log.i(TAG, "Restarting browser-cast signaling with a new pairing code")
-            endSession()
+            val peerState = synchronized(lock) { peer?.connectionState() }
+            if (BrowserCastSignalingRecovery.preservePeerDuringPairingReconnect(peerState)) {
+                Log.w(TAG, "Restarting pairing signaling while keeping connected WebRTC media peer")
+            } else {
+                Log.i(TAG, "Restarting browser-cast signaling with an unconnected media peer: $peerState")
+                endSession()
+            }
             socket?.cancel()
             socket = null
             start()
@@ -269,7 +280,7 @@ class BrowserCastReceiver(
                 if (!isCurrent(requestGeneration) || call.isCanceled()) return
                 Log.w(TAG, "Could not register browser-cast pairing: ${e.javaClass.simpleName}: ${e.message}")
                 postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
-                postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
+                reportPairingFailureUnlessMediaIsActive()
                 scheduleSignalingReconnect()
             }
 
@@ -283,7 +294,7 @@ class BrowserCastReceiver(
                     if (code == null || token == null) {
                         Log.w(TAG, "Browser-cast pairing registration failed with HTTP ${it.code}")
                         postPairingState(BrowserCastPairingState.Failed(previousCode), requestGeneration)
-                        postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
+                        reportPairingFailureUnlessMediaIsActive()
                         scheduleSignalingReconnect()
                         return
                     }
@@ -325,18 +336,18 @@ class BrowserCastReceiver(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 if (!isCurrent(requestGeneration)) return
-                mainHandler.removeCallbacks(keepalive)
+                stopPairingKeepaliveIfNoDirectSession()
                 Log.w(TAG, "Browser-cast signaling failed: ${t.javaClass.simpleName}: ${t.message}; http=${response?.code}")
                 postPairingState(BrowserCastPairingState.Failed(if (signalingOpened) pairingCode else previousCode), requestGeneration)
-                postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
+                reportPairingFailureUnlessMediaIsActive()
                 scheduleSignalingReconnect()
             }
 
             override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
                 if (!isCurrent(requestGeneration)) return
-                mainHandler.removeCallbacks(keepalive)
+                stopPairingKeepaliveIfNoDirectSession()
                 postPairingState(BrowserCastPairingState.Failed(if (signalingOpened) pairingCode else previousCode), requestGeneration)
-                postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
+                reportPairingFailureUnlessMediaIsActive()
                 scheduleSignalingReconnect()
             }
         })
@@ -768,6 +779,8 @@ class BrowserCastReceiver(
                     return
                 }
                 directSocket = webSocket
+                mainHandler.removeCallbacks(keepalive)
+                mainHandler.postDelayed(keepalive, KEEPALIVE_INTERVAL_MS)
                 Log.i(TAG, "Joined signaling room from trusted-terminal invitation")
             }
             override fun onMessage(webSocket: WebSocket, text: String) {
@@ -1117,6 +1130,19 @@ class BrowserCastReceiver(
         reconnectAttempt++
         mainHandler.removeCallbacks(reconnectSignaling)
         mainHandler.postDelayed(reconnectSignaling, delayMs)
+    }
+
+    private fun reportPairingFailureUnlessMediaIsActive() {
+        val peerState = synchronized(lock) { peer?.connectionState() }
+        if (BrowserCastSignalingRecovery.preservePeerDuringPairingReconnect(peerState)) {
+            Log.w(TAG, "Pairing signaling was lost; retaining connected WebRTC media peer")
+        } else {
+            postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_signal_failed))
+        }
+    }
+
+    private fun stopPairingKeepaliveIfNoDirectSession() {
+        if (directSocket == null) mainHandler.removeCallbacks(keepalive)
     }
 
     private fun postStarted(track: VideoTrack) = mainHandler.post { onStarted(track) }
