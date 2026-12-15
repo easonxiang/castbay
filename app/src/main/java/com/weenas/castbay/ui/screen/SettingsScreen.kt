@@ -56,7 +56,7 @@ import com.weenas.castbay.viewmodel.AirPlayViewModel
 import kotlinx.coroutines.delay
 
 /** Settings' pages, one tab each. */
-enum class SettingsTab { CONNECTION, MIRRORING, PLAYBACK, GENERAL }
+enum class SettingsTab { CONNECTION, MIRRORING, PLAYBACK, GENERAL, ABOUT }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -127,6 +127,7 @@ fun SettingsScreen(
                         SettingsTab.MIRRORING -> MirroringPage(settings, viewModel)
                         SettingsTab.PLAYBACK -> PlaybackPage(settings, viewModel)
                         SettingsTab.GENERAL -> GeneralPage(settings, viewModel, languageFocus, recreateForLanguage)
+                        SettingsTab.ABOUT -> AboutScreen(viewModel)
                     }
                 }
             }
@@ -140,6 +141,7 @@ private val SettingsTab.title
         SettingsTab.MIRRORING -> R.string.section_mirroring
         SettingsTab.PLAYBACK -> R.string.section_playback
         SettingsTab.GENERAL -> R.string.section_general
+        SettingsTab.ABOUT -> R.string.about
     }
 
 /** What a page's settings affect, above its card. */
@@ -152,6 +154,7 @@ private val SettingsTab.note: Int?
         // Live, and also in the quick menu during playback.
         SettingsTab.PLAYBACK -> R.string.section_playback_note
         SettingsTab.GENERAL -> null
+        SettingsTab.ABOUT -> null
     }
 
 @Composable

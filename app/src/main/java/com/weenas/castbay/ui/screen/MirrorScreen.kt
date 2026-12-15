@@ -851,7 +851,7 @@ private fun HomeButtons(viewModel: AirPlayViewModel, focusFirst: Boolean = true)
     val focused = viewModel.homeFocus
     val update by viewModel.update.collectAsState()
     Surface(
-        shape = RoundedCornerShape(50),
+        shape = RoundedCornerShape(28.dp),
         color = com.weenas.castbay.ui.theme.Palette.Glass,
         border = BorderStroke(1.dp, com.weenas.castbay.ui.theme.Palette.Hairline),
     ) {
@@ -958,6 +958,7 @@ fun HomeButton(
         Box(
             contentAlignment = Alignment.Center,
             modifier = Modifier
+                .height(44.dp)
                 .widthIn(min = LocalHomeButtonMinWidth.current)
                 .clip(RoundedCornerShape(50))
                 .background(bg)
