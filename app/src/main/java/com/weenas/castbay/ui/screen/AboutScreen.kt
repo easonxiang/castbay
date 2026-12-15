@@ -87,11 +87,12 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
             SegmentedChoice(
                 sharingEnabled,
                 listOf(false, true),
-                { stringResource(if (it) R.string.on else R.string.off) }
-            ) { enabled ->
-                viewModel.setUsageStats(enabled)
-                viewModel.setSendErrorReports(enabled)
-            }
+                { stringResource(if (it) R.string.on else R.string.off) },
+                onSelected = { enabled ->
+                    viewModel.setUsageStats(enabled)
+                    viewModel.setSendErrorReports(enabled)
+                }
+            )
         }
         AboutRow(stringResource(R.string.report_upload)) {
             HomeButton(stringResource(R.string.about_upload_logs), onClick = {

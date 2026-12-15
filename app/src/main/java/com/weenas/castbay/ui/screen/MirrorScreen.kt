@@ -873,13 +873,6 @@ private fun HomeButtons(viewModel: AirPlayViewModel, focusFirst: Boolean = true)
                     inCapsule = true,
                     onClick = { viewModel.navigateToHelp() }
                 )
-                HomeButton(
-                    stringResource(R.string.about),
-                    if (focusFirst && focused == "about") Modifier.initialFocus() else Modifier,
-                    inCapsule = true,
-                    badge = update != null,
-                    onClick = { viewModel.navigateToAbout() }
-                )
             }
         }
     }

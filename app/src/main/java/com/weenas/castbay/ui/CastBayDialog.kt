@@ -70,7 +70,7 @@ fun CastBayDialog(
 }
 
 /** The app's lighter purple, as on the music screen. */
-val DIALOG_ACCENT = com.weenas.castbay.ui.theme.Palette.Blue
+
 
 /**
  * Shared two-button confirmation prompt inside [CastBayDialog], with remote focus defaulting to
@@ -109,6 +109,5 @@ fun ApprovalPromptContent(
     }
     LaunchedEffect(focusKey) { focus.requestFocus() }
 }
-||||||| parent of 8e4ecad (Redesign CastBay UI with Apple tvOS visual system)
-val DIALOG_ACCENT = Color(0xFFA48BF5)
+val DIALOG_ACCENT = com.weenas.castbay.ui.theme.Palette.Blue
 

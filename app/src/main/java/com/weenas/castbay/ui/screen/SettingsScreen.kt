@@ -56,13 +56,15 @@ import com.weenas.castbay.viewmodel.AirPlayViewModel
 import kotlinx.coroutines.delay
 
 /** Settings' pages, one tab each. */
-private enum class SettingsTab { CONNECTION, MIRRORING, PLAYBACK, GENERAL }
+enum class SettingsTab { CONNECTION, MIRRORING, PLAYBACK, GENERAL }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SettingsScreen(viewModel: AirPlayViewModel) {
-    // Kept across the recreation a language change causes, so the General page stays open.
-    var tab by rememberSaveable { mutableStateOf(SettingsTab.CONNECTION) }
+fun SettingsScreen(
+    viewModel: AirPlayViewModel,
+    tab: SettingsTab = SettingsTab.CONNECTION,
+    onTabSelected: (SettingsTab) -> Unit = {}
+) {
     // Starts on the tabs: no page scrolls, and no text field opens the keyboard. After a
     // language change recreates the screen, back on the language choice instead.
     val tabsFocus = remember { FocusRequester() }
@@ -95,7 +97,7 @@ fun SettingsScreen(viewModel: AirPlayViewModel) {
                     SettingsTab.entries,
                     display = { stringResource(it.title) },
                     modifier = Modifier.focusRequester(tabsFocus),
-                    onSelected = { tab = it },
+                    onSelected = { onTabSelected(it) },
                     isTabBar = true
                 )
             }
