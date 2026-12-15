@@ -105,7 +105,7 @@ private fun ComponentList(onOpen: (Licence) -> Unit) {
                     )
                 }
                 Spacer(modifier = Modifier.width(16.dp))
-                Text(component.licence.title, fontSize = 14.sp, color = Color(0xFFB9A8FF))
+                Text(component.licence.title, fontSize = 14.sp, color = com.weenas.castbay.ui.theme.Palette.Blue)
             }
         }
     }

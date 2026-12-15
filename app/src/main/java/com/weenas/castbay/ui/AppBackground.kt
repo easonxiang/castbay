@@ -15,7 +15,7 @@ import androidx.compose.ui.layout.ContentScale
 val LocalBackgroundImage = staticCompositionLocalOf<ImageBitmap?> { null }
 
 /** The artwork's darkest tone, shown until (or instead of) the image. */
-private val BACKGROUND_TONE = Color(0xFF0B0910)
+private val BACKGROUND_TONE = com.weenas.castbay.ui.theme.Palette.Background
 
 /**
  * How much the artwork is darkened, the same on every screen so moving between them doesn't

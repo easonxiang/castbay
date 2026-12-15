@@ -92,7 +92,7 @@ internal fun SettingsScreen(
             // The title and the tabs (one focus stop: Left and Right switch pages, Down enters
             // one). No Back button: the remote's Back key leaves, as on other TV apps.
             val title = @Composable {
-                Text(stringResource(R.string.settings), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(R.string.settings), style = com.weenas.castbay.ui.theme.Type.LargeTitle, color = com.weenas.castbay.ui.theme.Palette.Label)
             }
             val tabs = @Composable {
                 SegmentedChoice(
@@ -404,10 +404,9 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(16.dp))
             .background(CARD_BACKGROUND)
-            .border(1.dp, CARD_EDGE, RoundedCornerShape(24.dp))
-            .padding(start = 28.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
+            .padding(horizontal = 24.dp, vertical = 12.dp),
         content = content
     )
 }
@@ -425,9 +424,8 @@ private fun CardDivider() {
 }
 
 /** As the home screen's info panel. */
-private val CARD_BACKGROUND = Color(0x99323238)
-private val CARD_EDGE = Color(0x2EFFFFFF)
-private val CARD_DIVIDER = Color(0x20FFFFFF)
+private val CARD_BACKGROUND = com.weenas.castbay.ui.theme.Palette.Glass
+private val CARD_DIVIDER = com.weenas.castbay.ui.theme.Palette.Hairline
 
 @Composable
 fun <T> ChoiceSetting(

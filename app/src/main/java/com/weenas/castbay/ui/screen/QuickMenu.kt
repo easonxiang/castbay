@@ -109,7 +109,7 @@ fun QuickMenu(
         modifier = modifier
             .then(if (seekable) Modifier.fillMaxWidth() else Modifier)
             .clip(RoundedCornerShape(20.dp))
-            .background(Brush.verticalGradient(listOf(Color(0xE62E2745), Color(0xE61B1826))))
+            .background(com.weenas.castbay.ui.theme.Palette.Glass)
             .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(20.dp))
             .onPreviewKeyEvent { event ->
                 if (event.type == KeyEventType.KeyDown) lastUse++
@@ -308,7 +308,7 @@ private fun MenuItem(label: String, value: String, modifier: Modifier = Modifier
             .background(if (focused) DIALOG_ACCENT else Color.Transparent)
             .padding(horizontal = 16.dp, vertical = 8.dp)
     ) {
-        val ink = Color(0xFF1B1826)
+        val ink = com.weenas.castbay.ui.theme.Palette.OnFocus
         Text(label, color = if (focused) ink.copy(alpha = 0.7f) else Color.White.copy(alpha = 0.6f), fontSize = 12.sp)
         Text(
             value,

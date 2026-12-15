@@ -53,7 +53,7 @@ fun VolumeIndicator(volume: AirPlayManager.SenderVolume?, modifier: Modifier = M
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .clip(RoundedCornerShape(50))
-                .background(Color(0xCC1C1A22))
+                .background(com.weenas.castbay.ui.theme.Palette.Glass)
                 .padding(horizontal = 20.dp, vertical = 12.dp)
         ) {
             Icon(MediaIcons.Speaker, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
@@ -86,4 +86,4 @@ fun VolumeIndicator(volume: AirPlayManager.SenderVolume?, modifier: Modifier = M
 
 private const val VISIBLE_MS = 2000L
 /** The music screen's lighter purple (progress bar, focus glow). */
-private val VOLUME_ACCENT = Color(0xFFA48BF5)
+private val VOLUME_ACCENT = com.weenas.castbay.ui.theme.Palette.Blue

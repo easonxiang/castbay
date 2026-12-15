@@ -52,7 +52,7 @@ fun CastBayDialog(
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
                 .clip(RoundedCornerShape(28.dp))
-                .background(Brush.verticalGradient(listOf(Color(0xFF2E2745), Color(0xFF1B1826))))
+                .background(com.weenas.castbay.ui.theme.Palette.Glass)
                 .border(BorderStroke(1.dp, Color.White.copy(alpha = 0.12f)), RoundedCornerShape(28.dp))
                 .padding(horizontal = 64.dp, vertical = 40.dp)
         ) {
@@ -70,7 +70,7 @@ fun CastBayDialog(
 }
 
 /** The app's lighter purple, as on the music screen. */
-val DIALOG_ACCENT = Color(0xFFA48BF5)
+val DIALOG_ACCENT = com.weenas.castbay.ui.theme.Palette.Blue
 
 /**
  * Shared two-button confirmation prompt inside [CastBayDialog], with remote focus defaulting to
@@ -109,3 +109,6 @@ fun ApprovalPromptContent(
     }
     LaunchedEffect(focusKey) { focus.requestFocus() }
 }
+||||||| parent of 8e4ecad (Redesign CastBay UI with Apple tvOS visual system)
+val DIALOG_ACCENT = Color(0xFFA48BF5)
+

@@ -379,4 +379,5 @@ internal fun UpdateAction(
 
 internal enum class AboutDocument { TERMS, PRIVACY, LICENSES }
 
-private val UPDATE_COLOR = Color(0xFFB9A6FF)
+private val UPDATE_COLOR = com.weenas.castbay.ui.theme.Palette.Blue
+
