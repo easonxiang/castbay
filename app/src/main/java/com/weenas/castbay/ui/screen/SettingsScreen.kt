@@ -68,6 +68,10 @@ fun SettingsScreen(
     // Starts on the tabs: no page scrolls, and no text field opens the keyboard. After a
     // language change recreates the screen, back on the language choice instead.
     val tabsFocus = remember { FocusRequester() }
+    var tabsFocused by remember { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(enabled = !tabsFocused) {
+        runCatching { tabsFocus.requestFocus() }
+    }
     val languageFocus = remember { FocusRequester() }
     var refocusLanguage by rememberSaveable { mutableStateOf(false) }
     val keys = usingKeys()
@@ -96,7 +100,9 @@ fun SettingsScreen(
                     tab,
                     SettingsTab.entries,
                     display = { stringResource(it.title) },
-                    modifier = Modifier.focusRequester(tabsFocus),
+                    modifier = Modifier
+                        .focusRequester(tabsFocus)
+                        .onFocusChanged { tabsFocused = it.hasFocus },
                     onSelected = { onTabSelected(it) },
                     isTabBar = true
                 )
