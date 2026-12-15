@@ -36,6 +36,7 @@ const labels = {
 };
 const footerLinks = [
   ...footerPages.filter((p) => p !== page).map((p) => ({ href: pagePath(lang, p), text: labels[p] })),
+  { href: 'https://launcher.castbay.app', text: lang === 'zh' ? '映湾桌面' : 'CastBay Launcher' },
   { href: 'https://github.com/weenas/castbay/releases', text: s.releases },
   { href: 'https://github.com/weenas/castbay', text: 'GitHub' },
 ];
@@ -134,8 +135,8 @@ const structuredData =
   <div class="wrap">
     <div>
       {lang === 'en'
-        ? <div>© 2026 CastBay · A <a href="https://weenas.com">Weenas</a> project</div>
-        : <div>© 2026 映湾投屏 · <a href="https://weenas.com">Weenas</a> 出品</div>}
+        ? <div>© 2026 CastBay · Yingwan</div>
+        : <div>© 2026 映湾投屏 · 映湾科技</div>}
       <div style="margin-top:6px;max-width:44em">{s.trademarks}</div>
     </div>
     <div class="links">
