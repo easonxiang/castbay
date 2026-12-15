@@ -71,7 +71,8 @@ fun <T> SegmentedChoice(
     choices: List<T>,
     display: @Composable (T) -> String,
     modifier: Modifier = Modifier,
-    onSelected: (T) -> Unit
+    onSelected: (T) -> Unit,
+    isTabBar: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -83,12 +84,17 @@ fun <T> SegmentedChoice(
     // Each segment's x and width, measured, for the sliding highlight.
     val bounds = remember(choices) { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
     val selected = choices.indexOf(value).coerceAtLeast(0)
+    var focusedIndex by remember(choices) { mutableStateOf(selected) }
+    LaunchedEffect(selected, focused) {
+        if (!focused) focusedIndex = selected
+    }
+    val highlightIndex = if (isTabBar) selected else focusedIndex
     fun pick(index: Int) = onSelected(choices[Math.floorMod(index, choices.size)])
 
     // The highlight starts where it belongs, sliding only when the choice changes: animating
     // from where it was before the segments were measured made it sweep in from the left
     // whenever the control appeared (e.g. Settings recreated for a new language).
-    val placed = bounds[selected] != null
+    val placed = bounds[highlightIndex] != null
     var slide by remember { mutableStateOf(false) }
     LaunchedEffect(placed) {
         if (placed && animateHighlight) {
@@ -107,11 +113,14 @@ fun <T> SegmentedChoice(
         }
     }
     val motion = if (slide) tween<Dp>(HIGHLIGHT_DURATION_MS) else snap()
-    val thumbX by animateDpAsState(bounds[selected]?.first ?: 0.dp, motion, label = "thumbX")
-    val thumbWidth by animateDpAsState(bounds[selected]?.second ?: 0.dp, motion, label = "thumbWidth")
-    // Unfocused, the choice stays visible but quieter, so the focused row stands out.
+    val thumbX by animateDpAsState(bounds[highlightIndex]?.first ?: 0.dp, motion, label = "thumbX")
+    val thumbWidth by animateDpAsState(bounds[highlightIndex]?.second ?: 0.dp, motion, label = "thumbWidth")
     val thumbColor by animateColorAsState(
-        if (focused) com.weenas.castbay.ui.theme.Palette.Blue else com.weenas.castbay.ui.theme.Palette.FillStrong,
+        when {
+            focused -> com.weenas.castbay.ui.theme.Palette.Focus
+            isTabBar -> com.weenas.castbay.ui.theme.Palette.FillStrong
+            else -> Color.Transparent
+        },
         animationSpec = if (animateHighlight) tween(HIGHLIGHT_DURATION_MS) else snap(),
         label = "thumbColor"
     )
@@ -126,16 +135,33 @@ fun <T> SegmentedChoice(
             .graphicsLayer { scaleX = scale; scaleY = scale }
             .onKeyEvent { event ->
                 if (event.type != KeyEventType.KeyDown) return@onKeyEvent false
-                when (event.key) {
-                    Key.DirectionLeft -> { pick(selected - 1); true }
-                    Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { pick(selected + 1); true }
-                    else -> false
+                if (isTabBar) {
+                    when (event.key) {
+                        Key.DirectionLeft -> { pick(selected - 1); true }
+                        Key.DirectionRight, Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> { pick(selected + 1); true }
+                        else -> false
+                    }
+                } else {
+                    when (event.key) {
+                        Key.DirectionLeft -> {
+                            focusedIndex = Math.floorMod(focusedIndex - 1, choices.size)
+                            true
+                        }
+                        Key.DirectionRight -> {
+                            focusedIndex = Math.floorMod(focusedIndex + 1, choices.size)
+                            true
+                        }
+                        Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> {
+                            onSelected(choices[focusedIndex])
+                            true
+                        }
+                        else -> false
+                    }
                 }
             }
             .focusable(interactionSource = interaction)
             .clip(PILL)
             .background(com.weenas.castbay.ui.theme.Palette.Fill)
-            .border(2.5.dp, if (focused) com.weenas.castbay.ui.theme.Palette.Focus else Color.Transparent, PILL)
             .padding(4.dp)
             .drawWithContent {
                 // Read animated values during drawing so each frame only redraws the highlight.
@@ -174,11 +200,16 @@ fun <T> SegmentedChoice(
                         .padding(horizontal = 22.dp)
                 ) {
                     val isSelected = index == selected
+                    val isFocusedItem = focused && index == highlightIndex
                     val labelText = display(choice)
                     Text(
-                        if (isSelected) "✓ $labelText" else labelText,
+                        if (!isTabBar && isSelected) "✓ $labelText" else labelText,
                         style = com.weenas.castbay.ui.theme.Type.Headline,
-                        color = if (isSelected) com.weenas.castbay.ui.theme.Palette.Label else com.weenas.castbay.ui.theme.Palette.SecondaryLabel
+                        color = when {
+                            isFocusedItem -> com.weenas.castbay.ui.theme.Palette.OnFocus
+                            isSelected -> com.weenas.castbay.ui.theme.Palette.Label
+                            else -> com.weenas.castbay.ui.theme.Palette.SecondaryLabel
+                        }
                     )
                 }
             }

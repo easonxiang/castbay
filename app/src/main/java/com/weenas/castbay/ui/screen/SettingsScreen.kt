@@ -11,7 +11,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,8 +31,6 @@ import com.weenas.castbay.R
 import com.weenas.castbay.ui.settingValueLabel
 import com.weenas.castbay.ui.AppBackground
 import com.weenas.castbay.ui.SegmentedChoice
-import com.weenas.castbay.ui.PressableButton
-import com.weenas.castbay.ui.timedMeasure
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusDirection
@@ -59,15 +56,13 @@ import com.weenas.castbay.viewmodel.AirPlayViewModel
 import kotlinx.coroutines.delay
 
 /** Settings' pages, one tab each. */
-internal enum class SettingsTab { CONNECTION, MIRRORING, PLAYBACK, GENERAL, ABOUT }
+private enum class SettingsTab { CONNECTION, MIRRORING, PLAYBACK, GENERAL }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun SettingsScreen(
-    viewModel: AirPlayViewModel,
-    tab: SettingsTab,
-    onTabSelected: (SettingsTab) -> Unit
-) {
+fun SettingsScreen(viewModel: AirPlayViewModel) {
+    // Kept across the recreation a language change causes, so the General page stays open.
+    var tab by rememberSaveable { mutableStateOf(SettingsTab.CONNECTION) }
     // Starts on the tabs: no page scrolls, and no text field opens the keyboard. After a
     // language change recreates the screen, back on the language choice instead.
     val tabsFocus = remember { FocusRequester() }
@@ -99,8 +94,10 @@ internal fun SettingsScreen(
                     tab,
                     SettingsTab.entries,
                     display = { stringResource(it.title) },
-                    modifier = Modifier.focusRequester(tabsFocus)
-                ) { onTabSelected(it) }
+                    modifier = Modifier.focusRequester(tabsFocus),
+                    onSelected = { tab = it },
+                    isTabBar = true
+                )
             }
             if (narrow) {
                 // On a phone held upright: the tabs below the title, scrolling sideways.
@@ -114,16 +111,12 @@ internal fun SettingsScreen(
                     tabs()
                 }
             }
-            Spacer(modifier = Modifier.height(24.dp))
+            Spacer(modifier = Modifier.height(20.dp))
             // A page fits a 540 dp tall screen; it scrolls in case (e.g. the password field).
-            Column(
-                modifier = Modifier.fillMaxWidth()
-                    .verticalScroll(rememberScrollState())
-                    .timedMeasure("settings.page.${tab.name.lowercase()}"),
-            ) {
+            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 val touch = hasTouchScreen()
                 tab.note?.let { if (touch && it == R.string.section_playback_note) R.string.section_playback_note_touch else it }?.let {
-                    Text(stringResource(it), color = Color.White.copy(alpha = 0.66f), fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
+                    Text(stringResource(it), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
                 }
                 SettingsCard {
                     val settings by viewModel.settings.collectAsState()
@@ -132,7 +125,6 @@ internal fun SettingsScreen(
                         SettingsTab.MIRRORING -> MirroringPage(settings, viewModel)
                         SettingsTab.PLAYBACK -> PlaybackPage(settings, viewModel)
                         SettingsTab.GENERAL -> GeneralPage(settings, viewModel, languageFocus, recreateForLanguage)
-                        SettingsTab.ABOUT -> AboutScreen(viewModel)
                     }
                 }
             }
@@ -146,7 +138,6 @@ private val SettingsTab.title
         SettingsTab.MIRRORING -> R.string.section_mirroring
         SettingsTab.PLAYBACK -> R.string.section_playback
         SettingsTab.GENERAL -> R.string.section_general
-        SettingsTab.ABOUT -> R.string.about
     }
 
 /** What a page's settings affect, above its card. */
@@ -159,7 +150,6 @@ private val SettingsTab.note: Int?
         // Live, and also in the quick menu during playback.
         SettingsTab.PLAYBACK -> R.string.section_playback_note
         SettingsTab.GENERAL -> null
-        SettingsTab.ABOUT -> null
     }
 
 @Composable
@@ -174,12 +164,6 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     CardDivider()
     SwitchSetting(stringResource(R.string.setting_desktop), settings.desktopEnabled) { enabled ->
         viewModel.updateSettings { it.copy(desktopEnabled = enabled) }
-    }
-    if (com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED) {
-        SwitchSetting(stringResource(R.string.setting_web_casting), settings.webCastingEnabled) { enabled ->
-            viewModel.updateSettings { it.copy(webCastingEnabled = enabled) }
-        }
-        Text(stringResource(R.string.setting_web_casting_note), color = Color.Gray, fontSize = 14.sp)
     }
     SwitchSetting(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
         viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
@@ -215,7 +199,7 @@ private fun KnownDevicesSetting(viewModel: AirPlayViewModel) {
         if (devices.isEmpty()) {
             Text(stringResource(R.string.setting_devices_none), color = Color.Gray, fontSize = 18.sp)
         } else {
-            PressableButton(stringResource(if (armed) R.string.setting_forget_confirm else R.string.setting_forget_known), muted = !armed) {
+            HomeButton(stringResource(if (armed) R.string.setting_forget_confirm else R.string.setting_forget_known), muted = !armed) {
                 if (!armed) {
                     armed = true
                 } else {
@@ -247,16 +231,10 @@ private fun ColumnScope.MirroringPage(settings: ReceiverSettings, viewModel: Air
         viewModel.mirroringProfile(settings.copy(resolution = ReceiverSettings.RESOLUTION_AUTO))
     }
     val resolutionAuto = stringResource(R.string.auto_with, "${autoResolution.height}p")
-    val experimentalUhd = viewModel.mirroringProfile(
-        settings.copy(resolution = ReceiverSettings.RESOLUTION_UHD_TEST, videoCodec = ReceiverSettings.CODEC_AUTO)
-    ).height >= 2160
-    val resolutions = ReceiverSettings.RESOLUTIONS.filter {
-        it != ReceiverSettings.RESOLUTION_UHD_TEST || (experimentalUhd && settings.videoCodec == ReceiverSettings.CODEC_AUTO)
-    }
     ChoiceSetting(
         stringResource(R.string.setting_resolution),
         settings.resolution,
-        resolutions,
+        ReceiverSettings.RESOLUTIONS,
         display = { if (it == ReceiverSettings.RESOLUTION_AUTO) resolutionAuto else settingValueLabel(it) }
     ) { viewModel.updateSettings { current -> current.copy(resolution = it) } }
     CardDivider()
@@ -348,22 +326,6 @@ private fun ColumnScope.GeneralPage(
         viewModel.updateSettings { it.copy(startOnBoot = enabled) }
     }
     Text(stringResource(R.string.setting_start_on_boot_note), color = Color.Gray, fontSize = 14.sp)
-    CardDivider()
-    val context = LocalContext.current
-    SettingLine(stringResource(R.string.setting_notification_revival)) {
-        PressableButton(stringResource(R.string.setting_notification_revival_open), muted = true) {
-            runCatching {
-                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-            }.onFailure {
-                android.widget.Toast.makeText(
-                    context,
-                    R.string.setting_notification_revival_unavailable,
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-            }
-        }
-    }
-    Text(stringResource(R.string.setting_notification_revival_note), color = Color.Gray, fontSize = 14.sp)
     // Store builds (F-Droid) are updated by the store, so they don't look for updates themselves.
     if (BuildConfig.SELF_UPDATE) {
         CardDivider()
@@ -373,6 +335,14 @@ private fun ColumnScope.GeneralPage(
         SwitchSetting(stringResource(R.string.setting_test_versions), settings.testVersions) { viewModel.setTestVersions(it) }
         Text(stringResource(R.string.setting_test_versions_note), color = Color.Gray, fontSize = 14.sp)
     }
+    CardDivider()
+    SwitchSetting(stringResource(R.string.setting_error_reports), settings.sendErrorReports) { viewModel.setSendErrorReports(it) }
+    Text(stringResource(R.string.setting_error_reports_note), color = Color.Gray, fontSize = 14.sp)
+    CardDivider()
+    val usageStatsOn by viewModel.usageStatsOn.collectAsState()
+    SwitchSetting(stringResource(R.string.setting_usage_stats), usageStatsOn) { viewModel.setUsageStats(it) }
+    Text(stringResource(R.string.setting_usage_stats_note), color = Color.Gray, fontSize = 14.sp)
+    CardDivider()
     // Two presses, so a stray OK doesn't wipe the device name and password.
     var armed by remember { mutableStateOf(false) }
     LaunchedEffect(armed) {
@@ -382,7 +352,7 @@ private fun ColumnScope.GeneralPage(
         }
     }
     SettingLine(stringResource(R.string.setting_reset)) {
-        PressableButton(stringResource(if (armed) R.string.setting_reset_confirm else R.string.setting_reset_action), muted = !armed) {
+        HomeButton(stringResource(if (armed) R.string.setting_reset_confirm else R.string.setting_reset_action), muted = !armed) {
             if (!armed) {
                 armed = true
             } else {
@@ -524,7 +494,7 @@ private fun TextSetting(
                 }
         )
         Spacer(modifier = Modifier.width(16.dp))
-        PressableButton(stringResource(R.string.action_save), muted = !savable) { save() }
+        HomeButton(stringResource(R.string.action_save), muted = !savable) { save() }
     }
 }
 
@@ -611,7 +581,7 @@ fun SwitchSetting(label: String, checked: Boolean, modifier: Modifier = Modifier
 private fun SettingLine(label: String, control: @Composable () -> Unit) {
     if (isNarrowScreen()) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Text(label, color = Color.White.copy(alpha = 0.94f), fontSize = 17.sp)
+            Text(label, color = Color.White, fontSize = 18.sp)
             Spacer(modifier = Modifier.height(8.dp))
             Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) { control() }
         }
@@ -621,7 +591,7 @@ private fun SettingLine(label: String, control: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = Color.White.copy(alpha = 0.94f), fontSize = 17.sp, modifier = Modifier.weight(1f))
+        Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
         control()
     }
 }
