@@ -62,7 +62,7 @@ data class AppUpdate(
 }
 
 /**
- * Looks for a newer release at most once every six hours: first on the website (castbay.weenas.com
+ * Looks for a newer release at most once every 24 hours: first on the website (castbay.weenas.com
  * publishes latest.json with each release), through its relay where the website can't be
  * reached, then on GitHub. The one request sends nothing about the TV (the server sees an address, as for
  * any web page). The result is kept, so the home screen can show it at once and without
@@ -80,7 +80,7 @@ class UpdateChecker(context: Context, private val appVersion: String, private va
         return update.takeIf { isNewer(it.version, appVersion) }
     }
 
-    /** Uses the cached result for six hours unless [force] is set; then as [known]. */
+    /** Uses the cached result for 24 hours unless [force] is set; then as [known]. */
     fun check(nowMs: Long = System.currentTimeMillis(), force: Boolean = false): AppUpdate? {
         return UpdateCheckCachePolicy.check(
             nowMs = nowMs,
@@ -151,7 +151,7 @@ class UpdateChecker(context: Context, private val appVersion: String, private va
     companion object {
         private const val TAG = "CastBayUpdate"
         private const val RELEASES_URL = "https://api.github.com/repos/weenas/castbay/releases?per_page=10"
-        internal const val CHECK_INTERVAL_MS = 6 * 60 * 60 * 1000L
+        internal const val CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
         private const val TIMEOUT_MS = 10_000
         private const val KEY_UPDATE = "latest"
         private const val KEY_CHECKED_AT = "checked_at"

@@ -8,12 +8,13 @@ import org.junit.Test
 
 class UpdateCheckerTest {
     @Test
-    fun automaticCheckUsesCachedResultWithoutNetworkUntilSixHoursExpire() {
+    fun automaticCheckUsesCachedResultWithoutNetworkUntil24HoursExpire() {
         val cached = "cached"
         var requests = 0
         val fetch = { requests++; "fresh" }
-        val now = 10_000_000L
+        val now = 100_000_000L
 
+        assertEquals(86_400_000L, UpdateChecker.CHECK_INTERVAL_MS)
         assertEquals(cached, UpdateCheckCachePolicy.check(now, now - UpdateChecker.CHECK_INTERVAL_MS + 1, false, { cached }, fetch))
         assertEquals(0, requests)
         assertEquals("fresh", UpdateCheckCachePolicy.check(now, now - UpdateChecker.CHECK_INTERVAL_MS, false, { cached }, fetch))

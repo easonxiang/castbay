@@ -52,7 +52,7 @@ data class ReceiverSettings(
     val openOnCast: Boolean = false,
     /** The app's language: [LANGUAGE_SYSTEM] (the TV's), [LANGUAGE_ZH] or [LANGUAGE_EN]. */
     val language: String = LANGUAGE_SYSTEM,
-    /** Look for a newer CastBay on GitHub every six hours at most (UpdateChecker). */
+    /** Look for a newer CastBay on GitHub every 24 hours at most (UpdateChecker). */
     val checkUpdates: Boolean = true,
     /** Also offer test versions (GitHub pre-releases) when updating, to help check a fix; off for everybody else. */
     val testVersions: Boolean = false,
