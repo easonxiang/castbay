@@ -176,6 +176,7 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     SwitchSetting(stringResource(R.string.setting_desktop), settings.desktopEnabled) { enabled ->
         viewModel.updateSettings { it.copy(desktopEnabled = enabled) }
     }
+    CardDivider()
     SwitchSetting(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
         viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
     }
@@ -280,12 +281,10 @@ private fun ColumnScope.PlaybackPage(settings: ReceiverSettings, viewModel: AirP
     SwitchSetting(stringResource(R.string.setting_lyrics), settings.showLyrics) { enabled ->
         viewModel.updateSettings { it.copy(showLyrics = enabled) }
     }
-    Text(stringResource(R.string.setting_lyrics_note), color = Color.Gray, fontSize = 14.sp)
     CardDivider()
     SwitchSetting(stringResource(R.string.setting_cover_spin), settings.coverSpin) { enabled ->
         viewModel.updateSettings { it.copy(coverSpin = enabled) }
     }
-    Text(stringResource(R.string.setting_cover_spin_note), color = Color.Gray, fontSize = 14.sp)
     CardDivider()
     val context = LocalContext.current
     SwitchSetting(stringResource(R.string.setting_open_on_cast), settings.openOnCast) { enabled ->
@@ -306,10 +305,21 @@ private fun ColumnScope.PlaybackPage(settings: ReceiverSettings, viewModel: AirP
         viewModel.updateSettings { current -> current.copy(pictureMode = it) }
     }
     CardDivider()
-    ChoiceSetting(stringResource(R.string.setting_screen_saver), settings.screenSaver, ReceiverSettings.SCREEN_SAVERS) {
+    ChoiceSetting(
+        stringResource(R.string.setting_screen_saver),
+        settings.screenSaver,
+        ReceiverSettings.SCREEN_SAVERS,
+        display = {
+            when (it) {
+                ReceiverSettings.SCREEN_SAVER_5M -> "5 min"
+                ReceiverSettings.SCREEN_SAVER_10M -> "10 min"
+                ReceiverSettings.SCREEN_SAVER_20M -> "20 min"
+                else -> stringResource(R.string.off)
+            }
+        }
+    ) {
         viewModel.updateSettings { current -> current.copy(screenSaver = it) }
     }
-    Text(stringResource(R.string.setting_screen_saver_note), color = Color.Gray, fontSize = 14.sp)
 }
 
 @Composable
@@ -336,12 +346,24 @@ private fun ColumnScope.GeneralPage(
     SwitchSetting(stringResource(R.string.setting_start_on_boot), settings.startOnBoot) { enabled ->
         viewModel.updateSettings { it.copy(startOnBoot = enabled) }
     }
-    Text(stringResource(R.string.setting_start_on_boot_note), color = Color.Gray, fontSize = 14.sp)
     // Store builds (F-Droid) are updated by the store, so they don't look for updates themselves.
     if (BuildConfig.SELF_UPDATE) {
         CardDivider()
         SwitchSetting(stringResource(R.string.setting_check_updates), settings.checkUpdates) { viewModel.setCheckUpdates(it) }
-        Text(stringResource(R.string.setting_check_updates_note), color = Color.Gray, fontSize = 14.sp)
+    }
+    CardDivider()
+    val usageStatsOn by viewModel.usageStatsOn.collectAsState()
+    val sharingEnabled = settings.sendErrorReports || usageStatsOn
+    SettingLine(stringResource(R.string.about_data_sharing)) {
+        SegmentedChoice(
+            sharingEnabled,
+            listOf(false, true),
+            { stringResource(if (it) R.string.on else R.string.off) },
+            onSelected = { enabled ->
+                viewModel.setUsageStats(enabled)
+                viewModel.setSendErrorReports(enabled)
+            }
+        )
     }
     CardDivider()
     // Two presses, so a stray OK doesn't wipe the device name and password.

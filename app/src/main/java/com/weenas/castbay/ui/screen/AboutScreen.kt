@@ -83,17 +83,6 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
-        AboutRow(stringResource(R.string.about_data_sharing)) {
-            SegmentedChoice(
-                sharingEnabled,
-                listOf(false, true),
-                { stringResource(if (it) R.string.on else R.string.off) },
-                onSelected = { enabled ->
-                    viewModel.setUsageStats(enabled)
-                    viewModel.setSendErrorReports(enabled)
-                }
-            )
-        }
         AboutRow(stringResource(R.string.report_upload)) {
             HomeButton(stringResource(R.string.about_upload_logs), onClick = {
                 upload = AboutUpload.Preparing
@@ -103,9 +92,11 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
                 }
             })
         }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(com.weenas.castbay.ui.theme.Palette.Hairline))
         AboutRow(stringResource(R.string.netcheck_heading)) {
             HomeButton(stringResource(R.string.netcheck_run), onClick = { networkCheckOpen = true })
         }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(com.weenas.castbay.ui.theme.Palette.Hairline))
         AboutRow("${stringResource(R.string.info_version)} $version") {
             val latest = update
             if (latest == null) {

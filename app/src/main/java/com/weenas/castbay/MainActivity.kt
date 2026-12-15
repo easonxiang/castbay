@@ -114,6 +114,13 @@ class MainActivity : ComponentActivity() {
         return super.dispatchTouchEvent(event)
     }
 
+    private val lastInteractionMs = androidx.compose.runtime.mutableLongStateOf(android.os.SystemClock.uptimeMillis())
+
+    override fun onUserInteraction() {
+        super.onUserInteraction()
+        lastInteractionMs.longValue = android.os.SystemClock.uptimeMillis()
+    }
+
     override fun onStart() {
         super.onStart()
         com.weenas.castbay.service.ScreenLauncher.visible = true
