@@ -124,6 +124,7 @@ fun DiagnosticsScreen(inline: Boolean = false) {
             items(events) { Line(Diagnostics.format(it)) }
         }
     }
+    if (inline) content() else AppBackground { content() }
 }
 
 /** Where an upload of the report is: asked for, read to the person, sent, or not. */

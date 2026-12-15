@@ -82,6 +82,7 @@ internal fun LegalDocumentScreen(
     LaunchedEffect(document, blocks) {
         if (keys && blocks.isNotEmpty()) runCatching { firstBlock.requestFocus() }
     }
+    if (inline) body() else AppBackground { body() }
 }
 
 @Composable
