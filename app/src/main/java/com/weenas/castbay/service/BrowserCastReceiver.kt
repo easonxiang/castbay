@@ -82,7 +82,11 @@ class BrowserCastReceiver(
     private val spaceCleanup = object : Runnable {
         override fun run() {
             if (closed) return
-            photoExecutor.execute { runCatching { fileSpace.cleanup() } }
+            photoExecutor.execute {
+                runCatching { fileSpace.cleanup() }.getOrNull()?.let { owners ->
+                    if (spaceOwner?.let { it in owners } == true) send(JSONObject().put("type", "file.changed"))
+                }
+            }
             mainHandler.postDelayed(this, 60_000)
         }
     }
@@ -911,6 +915,14 @@ class BrowserCastReceiver(
         if (!enabled) {
             fileSpace.clear()
             if (spaceOwner != null) endSession()
+        }
+    }
+
+    fun clearFileSpace(owner: String?) {
+        fileSpace.clear(owner)
+        val activeOwner = spaceOwner
+        if (activeOwner != null && (owner == null || owner == activeOwner)) {
+            send(JSONObject().put("type", "file.changed"))
         }
     }
 

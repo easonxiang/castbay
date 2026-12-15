@@ -1437,7 +1437,7 @@ class AirPlayManager private constructor(private val context: Context) {
         Triple(owner, BrowserCastTvTrustStore(context).find(owner)?.displayName?.takeIf { it.isNotBlank() } ?: owner.take(8), bytes)
     }
     fun clearFileSpace(owner: String?) {
-        BrowserFileSpace.get(context).clear(owner)
+        browserCastReceiver?.clearFileSpace(owner) ?: BrowserFileSpace.get(context).clear(owner)
     }
 
     fun trustedBrowserAccounts(): List<BrowserCastTrustedAccount> = BrowserCastTvTrustStore(context).load()
