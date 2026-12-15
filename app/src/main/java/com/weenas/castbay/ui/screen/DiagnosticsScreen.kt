@@ -71,23 +71,6 @@ fun DiagnosticsScreen(inline: Boolean = false) {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    HomeButton(stringResource(if (checking) R.string.netcheck_running else R.string.netcheck_run), onClick = {
-                        if (checking) return@HomeButton
-                        checking = true
-                        scope.launch {
-                            checkResults = NetworkCheck.run(context)
-                            checking = false
-                            // The check's outcome is now among the events.
-                            events = Diagnostics.events()
-                        }
-                    })
-                    HomeButton(stringResource(R.string.report_upload), onClick = {
-                        upload = Upload.Preparing
-                        scope.launch {
-                            val text = withContext(Dispatchers.IO) { LogReport.build(context) }
-                            upload = Upload.Confirm(text)
-                        }
-                    })
                     HomeButton(stringResource(R.string.diagnostics_clear), muted = true, onClick = {
                         Diagnostics.clear()
                         events = Diagnostics.events()
