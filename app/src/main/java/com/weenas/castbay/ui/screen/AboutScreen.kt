@@ -51,36 +51,63 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
     val sharingEnabled = usageStatsOn || settings.sendErrorReports
     val version = remember { AppVersion.name(context) }
     val update by viewModel.update.collectAsState()
-    var document by remember { mutableStateOf<AboutDocument?>(null) }
-    var lastDocumentButton by remember { mutableStateOf(AboutDocument.TERMS) }
-    var restoreDocumentFocus by remember { mutableStateOf(false) }
-    var networkCheckOpen by remember { mutableStateOf(false) }
+    var subPage by remember { mutableStateOf<AboutSubPage?>(null) }
+    var lastSubPage by remember { mutableStateOf(AboutSubPage.TERMS) }
+    var restoreSubPageFocus by remember { mutableStateOf(false) }
     var upload by remember { mutableStateOf<AboutUpload?>(null) }
+    val netcheckFocus = remember { FocusRequester() }
+    val diagnosticsFocus = remember { FocusRequester() }
     val termsFocus = remember { FocusRequester() }
     val privacyFocus = remember { FocusRequester() }
     val licensesFocus = remember { FocusRequester() }
     val scope = rememberCoroutineScope()
     val keys = usingKeys()
 
-    fun closeDocument() {
-        document = null
-        restoreDocumentFocus = true
+    androidx.activity.compose.BackHandler(enabled = subPage != null) {
+        subPage = null
+        restoreSubPageFocus = true
     }
 
-    LaunchedEffect(document, restoreDocumentFocus) {
-        if (document == null && restoreDocumentFocus) {
-            val requester = when (lastDocumentButton) {
-                AboutDocument.TERMS -> termsFocus
-                AboutDocument.PRIVACY -> privacyFocus
-                AboutDocument.LICENSES -> licensesFocus
+    LaunchedEffect(subPage, restoreSubPageFocus) {
+        if (subPage == null && restoreSubPageFocus) {
+            val requester = when (lastSubPage) {
+                AboutSubPage.NETCHECK -> netcheckFocus
+                AboutSubPage.DIAGNOSTICS -> diagnosticsFocus
+                AboutSubPage.TERMS -> termsFocus
+                AboutSubPage.PRIVACY -> privacyFocus
+                AboutSubPage.LICENSES -> licensesFocus
             }
             runCatching { requester.requestFocus() }
-            restoreDocumentFocus = false
+            restoreSubPageFocus = false
         }
     }
 
+    if (subPage != null) {
+        Column(modifier = Modifier.fillMaxSize()) {
+            when (subPage) {
+                AboutSubPage.NETCHECK -> NetworkCheckDialog(onDismiss = { subPage = null; restoreSubPageFocus = true })
+                AboutSubPage.DIAGNOSTICS -> DiagnosticsScreen()
+                AboutSubPage.TERMS -> LegalDocumentScreen(
+                    title = stringResource(R.string.legal_terms_title),
+                    effectiveDate = stringResource(R.string.legal_effective_date),
+                    asset = "legal/terms",
+                    document = AboutDocument.TERMS
+                )
+                AboutSubPage.PRIVACY -> LegalDocumentScreen(
+                    title = stringResource(R.string.legal_privacy_title),
+                    effectiveDate = stringResource(R.string.legal_effective_date),
+                    asset = "legal/privacy",
+                    document = AboutDocument.PRIVACY
+                )
+                AboutSubPage.LICENSES -> LicensesScreen(onClose = { subPage = null; restoreSubPageFocus = true })
+                null -> Unit
+            }
+        }
+        return
+    }
+
     Column(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxSize(),
         verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         AboutRow(stringResource(R.string.report_upload)) {
@@ -94,7 +121,10 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(com.weenas.castbay.ui.theme.Palette.Hairline))
         AboutRow(stringResource(R.string.netcheck_heading)) {
-            HomeButton(stringResource(R.string.netcheck_run), onClick = { networkCheckOpen = true })
+            HomeButton(stringResource(R.string.netcheck_run), modifier = Modifier.focusRequester(netcheckFocus), onClick = {
+                lastSubPage = AboutSubPage.NETCHECK
+                subPage = AboutSubPage.NETCHECK
+            })
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(com.weenas.castbay.ui.theme.Palette.Hairline))
         AboutRow("${stringResource(R.string.info_version)} $version") {
@@ -125,10 +155,13 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(com.weenas.castbay.ui.theme.Palette.Hairline))
         AboutRow(stringResource(R.string.about_diagnostics)) {
-            HomeButton(stringResource(R.string.about_diagnostics), muted = true, onClick = viewModel::navigateToDiagnostics)
+            HomeButton(stringResource(R.string.about_diagnostics), modifier = Modifier.focusRequester(diagnosticsFocus), muted = true, onClick = {
+                lastSubPage = AboutSubPage.DIAGNOSTICS
+                subPage = AboutSubPage.DIAGNOSTICS
+            })
         }
 
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.weight(1f))
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
@@ -139,8 +172,8 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
                 modifier = Modifier.focusRequester(termsFocus),
                 muted = true,
                 onClick = {
-                    lastDocumentButton = AboutDocument.TERMS
-                    document = AboutDocument.TERMS
+                    lastSubPage = AboutSubPage.TERMS
+                    subPage = AboutSubPage.TERMS
                 }
             )
             HomeButton(
@@ -148,8 +181,8 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
                 modifier = Modifier.focusRequester(privacyFocus),
                 muted = true,
                 onClick = {
-                    lastDocumentButton = AboutDocument.PRIVACY
-                    document = AboutDocument.PRIVACY
+                    lastSubPage = AboutSubPage.PRIVACY
+                    subPage = AboutSubPage.PRIVACY
                 }
             )
             HomeButton(
@@ -157,41 +190,13 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
                 modifier = Modifier.focusRequester(licensesFocus),
                 muted = true,
                 onClick = {
-                    lastDocumentButton = AboutDocument.LICENSES
-                    document = AboutDocument.LICENSES
+                    lastSubPage = AboutSubPage.LICENSES
+                    subPage = AboutSubPage.LICENSES
                 }
             )
         }
     }
 
-    document?.let { opened ->
-        Dialog(
-            onDismissRequest = ::closeDocument,
-            properties = DialogProperties(usePlatformDefaultWidth = false)
-        ) {
-            Box(Modifier.fillMaxSize().background(Color(0xFF100E19))) {
-                when (opened) {
-                    AboutDocument.TERMS -> LegalDocumentScreen(
-                        title = stringResource(R.string.legal_terms_title),
-                        effectiveDate = stringResource(R.string.legal_effective_date),
-                        asset = "legal/terms",
-                        document = opened
-                    )
-                    AboutDocument.PRIVACY -> LegalDocumentScreen(
-                        title = stringResource(R.string.legal_privacy_title),
-                        effectiveDate = stringResource(R.string.legal_effective_date),
-                        asset = "legal/privacy",
-                        document = opened
-                    )
-                    AboutDocument.LICENSES -> LicensesScreen(onClose = ::closeDocument)
-                }
-            }
-        }
-    }
-
-    if (networkCheckOpen) {
-        NetworkCheckDialog(onDismiss = { networkCheckOpen = false })
-    }
     if (upload != null) {
         UploadLogDialog(
             upload = upload!!,
@@ -253,8 +258,12 @@ private fun UploadLogDialog(upload: AboutUpload, onDismiss: () -> Unit, onRetry:
         title = { Text(stringResource(R.string.about_upload_logs)) },
         text = { Text(message) },
         confirmButton = {
+            val sendFocus = remember { FocusRequester() }
+            LaunchedEffect(upload) {
+                if (upload is AboutUpload.Confirm) runCatching { sendFocus.requestFocus() }
+            }
             when (upload) {
-                is AboutUpload.Confirm -> HomeButton(stringResource(R.string.report_send), onClick = { onRetry(upload.text) })
+                is AboutUpload.Confirm -> HomeButton(stringResource(R.string.report_send), modifier = Modifier.focusRequester(sendFocus), onClick = { onRetry(upload.text) })
                 is AboutUpload.Failed -> HomeButton(stringResource(R.string.report_retry), onClick = { onRetry(upload.text) })
                 is AboutUpload.Done -> HomeButton(stringResource(R.string.close), onClick = onDismiss)
                 else -> CircularProgressIndicator(Modifier.size(28.dp), color = Color(0xFF79D9F7))
@@ -371,6 +380,7 @@ internal fun UpdateAction(
 }
 
 internal enum class AboutDocument { TERMS, PRIVACY, LICENSES }
+internal enum class AboutSubPage { NETCHECK, DIAGNOSTICS, TERMS, PRIVACY, LICENSES }
 
 private val UPDATE_COLOR = com.weenas.castbay.ui.theme.Palette.Blue
 
