@@ -22,7 +22,7 @@
 
 **官网：[castbay.weenas.com](https://castbay.weenas.com)** · [使用指南](https://castbay.weenas.com/zh/guide) · [下载页面](https://castbay.weenas.com/zh/download) · [工作原理](https://castbay.weenas.com/zh/tech) · **下载：[CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)**（[全部版本](https://github.com/weenas/castbay/releases)） · [隐私政策](https://castbay.weenas.com/zh/privacy)
 
-F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。
+F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本由 F-Droid 签名，无法与官网或 GitHub 版互相覆盖升级，切换渠道前需先卸载映湾投屏。详见[常见问题](https://castbay.weenas.com/zh/faq#在哪里可以下载映湾投屏不同渠道之间能互相升级吗)。
 
 <p align="center">
   <a href="https://github.com/weenas/castbay/releases/latest/download/CastBay.apk"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="从 GitHub 下载" height="60"></a>

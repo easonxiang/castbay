@@ -23,7 +23,7 @@
 
 **Website: [castbay.app](https://castbay.app)** · [User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [How it works](https://castbay.app/tech) · **Download: [CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)** ([all releases](https://github.com/weenas/castbay/releases)) · [Privacy policy](https://castbay.app/privacy)
 
-The F-Droid build is reviewed before publication and may lag behind the GitHub release.
+The F-Droid build is reviewed before publication and may lag behind the GitHub release. It is signed by F-Droid and cannot update over the website or GitHub build (or vice versa). Uninstall CastBay before switching channels. See the [FAQ](https://castbay.app/faq#where-can-i-get-castbay-and-can-i-switch-between-sources).
 
 <p align="center">
   <a href="https://github.com/weenas/castbay/releases/latest/download/CastBay.apk"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
