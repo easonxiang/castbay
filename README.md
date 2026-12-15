@@ -23,9 +23,12 @@
 
 **Website: [castbay.app](https://castbay.app)** · [User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [How it works](https://castbay.app/tech) · **Download: [CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)** ([all releases](https://github.com/weenas/castbay/releases)) · [Privacy policy](https://castbay.app/privacy)
 
+The F-Droid build is reviewed before publication and may lag behind the GitHub release.
+
 <p align="center">
   <a href="https://github.com/weenas/castbay/releases/latest/download/CastBay.apk"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/weenas/castbay"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
+  <a href="https://f-droid.org/packages/com.weenas.castbay"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="60"></a>
 </p>
 
 CastBay turns an Android TV, TV box, car display or tablet into a receiver for iPhone, iPad and Mac: AirPlay screen mirroring, music and video, plus the cast button in video and music apps (DLNA). **CastBay for PC** casts a Windows or Linux computer's screen or a window to it too ([download](https://castbay.app/download) · [guide](https://castbay.app/desktop-guide) · [source](desktop/)). Free, open source, no ads.
