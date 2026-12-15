@@ -1,13 +1,6 @@
 package com.weenas.castbay.ui.screen
 
-import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import android.net.Uri
-import android.content.Intent
-import com.weenas.castbay.ui.usingKeys
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +9,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.*
+import androidx.activity.compose.BackHandler
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,35 +31,75 @@ import com.weenas.castbay.ui.BrandSlogan
 import com.weenas.castbay.ui.BrandTitle
 import com.weenas.castbay.ui.QrCode
 import com.weenas.castbay.ui.isNarrowScreen
+import com.weenas.castbay.ui.usingKeys
 import com.weenas.castbay.util.AppVersion
 import com.weenas.castbay.viewmodel.AirPlayViewModel
 
 const val WEBSITE_URL = "https://castbay.weenas.com"
-private const val PRIVACY_URL = "https://castbay.weenas.com/privacy"
-private const val SOURCE_URL = "https://github.com/weenas/castbay"
 /** The latest APK, from the website (short enough to type on a TV, too). */
 private const val APK_URL = "https://castbay.weenas.com/apk"
 
 /**
- * The app, its version and where to find more: the website, the privacy policy and the source,
- * each a link the device's browser opens, and a QR code to download CastBay with a phone (to
- * pass it on, or to update by hand). A TV without a browser shows a link's QR code instead.
+ * The app, its version and where to find more. Legal documents open in-app so they can be read
+ * and scrolled with a TV remote; Back restores focus to the button that opened the document.
  */
 @Composable
 fun AboutScreen(viewModel: AirPlayViewModel) {
     val context = LocalContext.current
     val version = remember { AppVersion.name(context) }
     val update by viewModel.update.collectAsState()
+    var document by remember { mutableStateOf<AboutDocument?>(null) }
+    var lastDocumentButton by remember { mutableStateOf(AboutDocument.TERMS) }
+    var restoreDocumentFocus by remember { mutableStateOf(false) }
+    var defaultFocusPending by remember { mutableStateOf(true) }
+    val termsFocus = remember { FocusRequester() }
+    val privacyFocus = remember { FocusRequester() }
+    val licensesFocus = remember { FocusRequester() }
+
+    fun closeDocument() {
+        document = null
+        restoreDocumentFocus = true
+    }
+
+    BackHandler(enabled = document == AboutDocument.TERMS || document == AboutDocument.PRIVACY) {
+        closeDocument()
+    }
+    LaunchedEffect(document, restoreDocumentFocus) {
+        if (document == null && restoreDocumentFocus) {
+            val requester = when (lastDocumentButton) {
+                AboutDocument.TERMS -> termsFocus
+                AboutDocument.PRIVACY -> privacyFocus
+                AboutDocument.LICENSES -> licensesFocus
+            }
+            runCatching { requester.requestFocus() }
+            restoreDocumentFocus = false
+        }
+    }
+
+    if (document != null) {
+        when (document) {
+            AboutDocument.TERMS -> LegalDocumentScreen(
+                title = stringResource(R.string.legal_terms_title),
+                effectiveDate = stringResource(R.string.legal_effective_date),
+                asset = "legal/terms",
+                document = AboutDocument.TERMS
+            )
+            AboutDocument.PRIVACY -> LegalDocumentScreen(
+                title = stringResource(R.string.legal_privacy_title),
+                effectiveDate = stringResource(R.string.legal_effective_date),
+                asset = "legal/privacy",
+                document = AboutDocument.PRIVACY
+            )
+            AboutDocument.LICENSES -> LicensesScreen(onClose = ::closeDocument)
+            null -> Unit
+        }
+        return
+    }
+
     // A link this device couldn't open (no browser, as on many TVs): its QR code, for a phone.
     var linkForPhone by remember { mutableStateOf<String?>(null) }
     val qrUrl = linkForPhone ?: APK_URL
     val qr = remember(qrUrl) { QrCode.bitmap(qrUrl, 512)?.asImageBitmap() }
-    val open = { url: String ->
-        val opened = runCatching {
-            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-        }.isSuccess
-        linkForPhone = if (opened) null else url
-    }
 
     // Beside each other on a TV or a car's screen; the QR code goes below on a phone held
     // upright, where the text would otherwise be squeezed to a letter a line.
@@ -78,7 +112,7 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
         Text(stringResource(R.string.app_tagline), fontSize = 20.sp, color = Color.White.copy(alpha = 0.7f))
         Spacer(modifier = Modifier.height(28.dp))
         AboutLine(stringResource(R.string.info_version), version)
-        if (update == null && BuildConfig.SELF_UPDATE) CheckAction(viewModel)
+        if (update == null && BuildConfig.SELF_UPDATE) CheckAction(viewModel, defaultFocusPending)
         update?.let {
             Text(
                 stringResource(R.string.about_update, it.version),
@@ -97,16 +131,50 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
                 )
             }
         }
-        LinkLine(stringResource(R.string.about_website), WEBSITE_URL) { open(WEBSITE_URL) }
-        LinkLine(stringResource(R.string.about_privacy), PRIVACY_URL) { open(PRIVACY_URL) }
-        LinkLine(stringResource(R.string.about_source), SOURCE_URL) { open(SOURCE_URL) }
+        // Keep a TV without focusable links on the update action until a legal page is opened.
+        LaunchedEffect(Unit) { defaultFocusPending = false }
         Spacer(modifier = Modifier.height(16.dp))
-        Text(stringResource(R.string.about_license), fontSize = 15.sp, color = Color.White.copy(alpha = 0.6f))
-        Spacer(modifier = Modifier.height(16.dp))
-        // Out of the way: for reporting a problem on a device without adb (a car's).
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            HomeButton(stringResource(R.string.about_diagnostics), muted = true, onClick = { viewModel.navigateToDiagnostics() })
-            HomeButton(stringResource(R.string.about_licenses), muted = true, onClick = { viewModel.navigateToLicenses() })
+        HomeButton(
+            stringResource(R.string.about_diagnostics),
+            muted = true,
+            onClick = { viewModel.navigateToDiagnostics() }
+        )
+        Spacer(modifier = Modifier.height(20.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            HomeButton(
+                stringResource(R.string.about_terms),
+                modifier = Modifier.focusRequester(termsFocus),
+                muted = true,
+                onClick = {
+                    lastDocumentButton = AboutDocument.TERMS
+                    defaultFocusPending = false
+                    document = AboutDocument.TERMS
+                }
+            )
+            HomeButton(
+                stringResource(R.string.about_privacy),
+                modifier = Modifier.focusRequester(privacyFocus),
+                muted = true,
+                onClick = {
+                    lastDocumentButton = AboutDocument.PRIVACY
+                    defaultFocusPending = false
+                    document = AboutDocument.PRIVACY
+                }
+            )
+            HomeButton(
+                stringResource(R.string.about_licenses),
+                modifier = Modifier.focusRequester(licensesFocus),
+                muted = true,
+                onClick = {
+                    lastDocumentButton = AboutDocument.LICENSES
+                    defaultFocusPending = false
+                    document = AboutDocument.LICENSES
+                }
+            )
         }
     }
     val qrCode: @Composable (ImageBitmap) -> Unit = { bitmap ->
@@ -167,11 +235,11 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
 
 /** Checks for a newer version now, and says how it went; a newer one replaces it with [UpdateAction]. */
 @Composable
-private fun CheckAction(viewModel: AirPlayViewModel) {
+private fun CheckAction(viewModel: AirPlayViewModel, takeDefaultFocus: Boolean) {
     val state by viewModel.updateCheck.collectAsState()
     val focus = remember { FocusRequester() }
     val keys = usingKeys()
-    LaunchedEffect(Unit) { if (keys) focus.requestFocus() }
+    LaunchedEffect(Unit) { if (keys && takeDefaultFocus) focus.requestFocus() }
     Row(
         modifier = Modifier.padding(start = 120.dp, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -246,27 +314,6 @@ internal fun UpdateAction(
     }
 }
 
-/** A labelled link: the accent colour, outlined when focused; OK or a tap opens it. */
-@Composable
-private fun LinkLine(label: String, url: String, onClick: () -> Unit) {
-    var focused by remember { mutableStateOf(false) }
-    Row(modifier = Modifier.padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-        Text(label, fontSize = 18.sp, color = Color.White.copy(alpha = 0.6f), modifier = Modifier.width(120.dp))
-        Text(
-            url.removePrefix("https://"),
-            fontSize = 18.sp,
-            color = LINK_COLOR,
-            textDecoration = TextDecoration.Underline,
-            modifier = Modifier
-                .clip(RoundedCornerShape(8.dp))
-                .onFocusChanged { focused = it.isFocused }
-                .then(if (focused) Modifier.border(2.dp, Color.White, RoundedCornerShape(8.dp)) else Modifier)
-                .clickable(onClick = onClick)
-                .padding(horizontal = 6.dp, vertical = 3.dp)
-        )
-    }
-}
-
 @Composable
 private fun AboutLine(label: String, value: String) {
     Row(modifier = Modifier.padding(vertical = 5.dp)) {
@@ -275,7 +322,7 @@ private fun AboutLine(label: String, value: String) {
     }
 }
 
-private val LINK_COLOR = Color(0xFFCBBDFF)
+internal enum class AboutDocument { TERMS, PRIVACY, LICENSES }
 
 /** The new-version notice: the accent purple, bright on the dark background. */
 private val UPDATE_COLOR = Color(0xFFB9A6FF)

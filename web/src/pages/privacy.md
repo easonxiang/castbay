@@ -5,7 +5,7 @@ page: privacy
 title: 'Privacy Policy – CastBay'
 description: 'CastBay''s privacy policy: no account, no ads, no third-party analytics; nothing is sent unless you choose to. Lyrics lookups, the update check, problem reports and anonymous usage statistics are optional.'
 heading: 'Privacy Policy'
-intro: 'Effective: October 29, 2026'
+intro: 'Effective: December 15, 2026'
 ---
 
 CastBay is an open-source casting receiver app for Android TVs, car displays and tablets. It needs no account and contains no ads or third-party analytics or tracking code.
@@ -133,4 +133,4 @@ CastBay collects no personal information from anyone, including children. Proble
 
 ## Changes and contact
 
-If this policy changes, we will update this page and its effective date. For questions, please open an issue on [GitHub](https://github.com/weenas/castbay/issues).
+If this policy changes, we will update this page and its effective date. The service is operated by Chengdu Yingwan Technology Co., Ltd. (成都映湾科技有限公司). For privacy questions, contact [hello@castbay.app](mailto:hello@castbay.app), or open an issue on [GitHub](https://github.com/weenas/castbay/issues).

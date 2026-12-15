@@ -180,10 +180,12 @@
     <string name="frame_rate_fps">%1$d 帧/秒</string>
     <!-- About -->
     <string name="about">关于</string>
-    <string name="about_website">官网</string>
+    <string name="about_terms">用户协议</string>
     <string name="about_privacy">隐私政策</string>
-    <string name="about_source">源代码</string>
     <string name="about_licenses">开源许可</string>
+    <string name="legal_terms_title">用户协议</string>
+    <string name="legal_privacy_title">隐私政策</string>
+    <string name="legal_effective_date">生效日期：2026 年 12 月 15 日</string>
     <string name="licenses_title">开源许可</string>
     <string name="licenses_intro">映湾投屏是以 GPL-3.0 协议发布的自由软件，基于下列开源项目构建。选择一项可以查看它的许可证全文。</string>
     <string name="licenses_castbay">本应用</string>
@@ -199,7 +201,6 @@
     <string name="licenses_kotlin">编程语言和基础库</string>
     <string name="licenses_zxing">二维码</string>
     <string name="licenses_gson">JSON 处理</string>
-    <string name="about_license">以 GPL-3.0 协议开源，基于 UxPlay、libplist、Apple ALAC 和 Media3。</string>
     <string name="about_update">有新版本 %1$s 可以更新</string>
     <string name="about_scan_update">用手机扫码下载新版本</string>
     <string name="about_scan">用手机扫码下载映湾投屏</string>

@@ -161,10 +161,12 @@
     <string name="setting_append_tv_name_note">スマートフォンでの表示名：%1$s</string>
     <string name="frame_rate_fps">%1$d FPS</string>
     <string name="about">アプリ情報</string>
-    <string name="about_website">ウェブサイト</string>
-    <string name="about_privacy">プライバシー</string>
-    <string name="about_source">ソースコード</string>
+    <string name="about_terms">利用規約</string>
+    <string name="about_privacy">プライバシーポリシー</string>
     <string name="about_licenses">オープンソースライセンス</string>
+    <string name="legal_terms_title">利用規約</string>
+    <string name="legal_privacy_title">プライバシーポリシー</string>
+    <string name="legal_effective_date">施行日：2026 年 12 月 15 日</string>
     <string name="licenses_title">オープンソースライセンス</string>
     <string name="licenses_intro">CastBayはGPL-3.0ライセンスのフリーソフトウェアであり、以下のオープンソースプロジェクトをもとに開発されています。項目を選ぶとライセンス全文を表示します。</string>
     <string name="licenses_castbay">このアプリ</string>
@@ -180,7 +182,6 @@
     <string name="licenses_kotlin">プログラミング言語とライブラリ</string>
     <string name="licenses_zxing">QRコード</string>
     <string name="licenses_gson">JSON</string>
-    <string name="about_license">GPL-3.0に基づくオープンソースです（UxPlay、libplist、Apple ALAC、Media3を使用）。</string>
     <string name="about_update">バージョン %1$s が利用可能です</string>
     <string name="about_scan_update">スマートフォンでスキャンして新しいバージョンをダウンロード</string>
     <string name="about_scan">スマートフォンでスキャンしてCastBayをダウンロード</string>

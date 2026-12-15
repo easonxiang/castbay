@@ -168,10 +168,12 @@
     <string name="frame_rate_fps">%1$d 影格/秒</string>
     <!-- About -->
     <string name="about">關於</string>
-    <string name="about_website">官網</string>
+    <string name="about_terms">使用者協議</string>
     <string name="about_privacy">隱私權政策</string>
-    <string name="about_source">原始碼</string>
     <string name="about_licenses">開放原始碼授權</string>
+    <string name="legal_terms_title">使用者協議</string>
+    <string name="legal_privacy_title">隱私權政策</string>
+    <string name="legal_effective_date">生效日期：2026 年 12 月 15 日</string>
     <string name="licenses_title">開放原始碼授權</string>
     <string name="licenses_intro">映灣投屏是以 GPL-3.0 授權釋出的自由軟體，使用下列開放原始碼專案建置。選擇項目即可查看完整授權條款。</string>
     <string name="licenses_castbay">本應用程式</string>
@@ -187,7 +189,6 @@
     <string name="licenses_kotlin">程式語言與函式庫</string>
     <string name="licenses_zxing">QR Code</string>
     <string name="licenses_gson">JSON 處理</string>
-    <string name="about_license">以 GPL-3.0 授權開放原始碼，使用 UxPlay、libplist、Apple ALAC 與 Media3 建置。</string>
     <string name="about_update">有新版本 %1$s 可以更新</string>
     <string name="about_scan_update">用手機掃描 QR Code 下載新版本</string>
     <string name="about_scan">用手機掃描 QR Code 下載映灣投屏</string>

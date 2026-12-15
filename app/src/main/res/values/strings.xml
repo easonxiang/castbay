@@ -184,10 +184,12 @@
 
     <!-- About -->
     <string name="about">About</string>
-    <string name="about_website">Website</string>
-    <string name="about_privacy">Privacy</string>
-    <string name="about_source">Source code</string>
+    <string name="about_terms">Terms of Use</string>
+    <string name="about_privacy">Privacy Policy</string>
     <string name="about_licenses">Open-Source Licenses</string>
+    <string name="legal_terms_title">Terms of Use</string>
+    <string name="legal_privacy_title">Privacy Policy</string>
+    <string name="legal_effective_date">Effective: December 15, 2026</string>
     <string name="licenses_title">Open-source licenses</string>
     <string name="licenses_intro">CastBay is free software under the GPL-3.0, built on the open-source projects below. Choose one to read its license.</string>
     <string name="licenses_castbay">This app</string>
@@ -203,7 +205,6 @@
     <string name="licenses_kotlin">Programming language and libraries</string>
     <string name="licenses_zxing">QR codes</string>
     <string name="licenses_gson">JSON</string>
-    <string name="about_license">Open source under GPL-3.0, built on UxPlay, libplist, Apple ALAC and Media3.</string>
     <string name="about_update">Version %1$s is available</string>
     <string name="about_scan_update">Scan with your phone to download the new version</string>
     <string name="about_scan">Scan with your phone to download CastBay</string>
