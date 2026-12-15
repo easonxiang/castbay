@@ -703,7 +703,7 @@ private fun NetworkHomeAction(viewModel: AirPlayViewModel) {
         },
         label = label,
         focusedScale = 1.06f,
-        focusShape = RoundedCornerShape(16.dp),
+        focusShape = RoundedCornerShape(50),
         focusBorderColor = Color.Transparent,
         modifier = Modifier
             .height(44.dp)
@@ -713,9 +713,10 @@ private fun NetworkHomeAction(viewModel: AirPlayViewModel) {
         val contentColor = if (focused) APPLE_FOCUS_CONTENT else Color.White.copy(alpha = 0.92f)
         Row(
             Modifier
-                .clip(RoundedCornerShape(16.dp))
+                .fillMaxHeight()
+                .clip(RoundedCornerShape(50))
                 .background(if (focused) APPLE_FOCUS_SURFACE else Color.Transparent)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -816,7 +817,7 @@ private fun HomeAction(
             onClick = onClick,
             label = label,
             focusedScale = 1.06f,
-            focusShape = RoundedCornerShape(16.dp),
+            focusShape = RoundedCornerShape(50),
             focusBorderColor = Color.Transparent,
             modifier = modifier
                 .height(44.dp)
@@ -827,7 +828,8 @@ private fun HomeAction(
             val contentColor = if (focused) APPLE_FOCUS_CONTENT else Color.White.copy(alpha = 0.92f)
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .fillMaxHeight()
+                    .clip(RoundedCornerShape(50))
                     .background(surfaceColor)
                     .padding(horizontal = if (focused) 16.dp else 15.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (focused) 10.dp else 0.dp),
