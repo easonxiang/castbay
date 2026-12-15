@@ -85,7 +85,7 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
     if (subPage != null) {
         Column(modifier = Modifier.fillMaxSize()) {
             when (subPage) {
-                AboutSubPage.NETCHECK -> NetworkCheckDialog(onDismiss = { subPage = null; restoreSubPageFocus = true })
+                AboutSubPage.NETCHECK -> NetworkCheckPanel()
                 AboutSubPage.DIAGNOSTICS -> DiagnosticsScreen()
                 AboutSubPage.TERMS -> LegalDocumentScreen(
                     title = stringResource(R.string.legal_terms_title),
@@ -275,6 +275,44 @@ private fun UploadLogDialog(upload: AboutUpload, onDismiss: () -> Unit, onRetry:
             }
         }
     )
+}
+
+@Composable
+private fun NetworkCheckPanel() {
+    val context = LocalContext.current
+    var results by remember { mutableStateOf<List<NetworkCheck.Result>?>(null) }
+    var failed by remember { mutableStateOf(false) }
+    val first = remember { FocusRequester() }
+    LaunchedEffect(Unit) {
+        runCatching { NetworkCheck.run(context) }
+            .onSuccess { results = it }
+            .onFailure { failed = true }
+    }
+    Column(modifier = Modifier.fillMaxSize()) {
+        Text(stringResource(R.string.netcheck_heading), style = com.weenas.castbay.ui.theme.Type.Title, color = com.weenas.castbay.ui.theme.Palette.Label)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            stringResource(R.string.netcheck_intro),
+            fontSize = 14.sp,
+            color = Color.White.copy(alpha = 0.72f),
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+        when {
+            results != null -> LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                items(results!!.size) { index ->
+                    CheckRow(results!![index], if (index == 0) Modifier.focusRequester(first) else Modifier)
+                }
+            }
+            failed -> Text(stringResource(R.string.netcheck_failed), color = Color(0xFFFF8A80))
+            else -> Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                CircularProgressIndicator(Modifier.size(24.dp), color = Color(0xFF79D9F7))
+                Text(stringResource(R.string.netcheck_running))
+            }
+        }
+    }
 }
 
 @Composable

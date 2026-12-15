@@ -121,7 +121,15 @@ fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
             // A page fits a 540 dp tall screen; it scrolls in case (e.g. the password field).
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            // About manages its own bounded height for inline scrollable subpages.
+            if (tab == SettingsTab.ABOUT) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    SettingsCard {
+                        AboutScreen(viewModel)
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 val touch = hasTouchScreen()
                 tab.note?.let { if (touch && it == R.string.section_playback_note) R.string.section_playback_note_touch else it }?.let {
                     Text(stringResource(it), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
@@ -133,9 +141,10 @@ fun SettingsScreen(
                         SettingsTab.MIRRORING -> MirroringPage(settings, viewModel)
                         SettingsTab.PLAYBACK -> PlaybackPage(settings, viewModel)
                         SettingsTab.GENERAL -> GeneralPage(settings, viewModel, languageFocus, recreateForLanguage)
-                        SettingsTab.ABOUT -> AboutScreen(viewModel)
+                        SettingsTab.ABOUT -> Unit
                     }
                 }
+            }
             }
         }
     }
