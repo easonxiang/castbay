@@ -110,6 +110,7 @@ fun Pressable(
     selected: Boolean? = null,
     focusedScale: Float = 1.035f,
     focusShape: androidx.compose.ui.graphics.Shape = RoundedCornerShape(12.dp),
+    focusBorderColor: Color = Color.White,
     onKey: ((KeyEvent) -> Boolean)? = null,
     content: @Composable BoxScope.(PressableState) -> Unit
 ) {
@@ -180,7 +181,7 @@ fun Pressable(
             }
             .focusable(enabled)
             .clip(focusShape)
-            .border(2.dp, if (state.focused) Color.White else Color.Transparent, focusShape)
+            .border(2.dp, if (state.focused) focusBorderColor else Color.Transparent, focusShape)
             .graphicsLayer { scaleX = scale; scaleY = scale },
         content = { content(state) }
     )

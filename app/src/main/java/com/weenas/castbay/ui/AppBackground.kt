@@ -22,13 +22,14 @@ private val BACKGROUND_TONE = Color(0xFF0B0910)
  * flicker, and dark enough for text on top.
  */
 private const val BACKGROUND_DIM = 0.7f
+private const val HOME_BACKGROUND_DIM = 0.52f
 
 /**
  * The home and Settings backdrop: the launch artwork under a black veil, so text on top stays
  * readable. Playback screens keep a plain black background instead.
  */
 @Composable
-fun AppBackground(content: @Composable () -> Unit) {
+fun AppBackground(home: Boolean = false, content: @Composable () -> Unit) {
     Box(modifier = Modifier.fillMaxSize().background(BACKGROUND_TONE)) {
         LocalBackgroundImage.current?.let { image ->
             Image(
@@ -38,7 +39,8 @@ fun AppBackground(content: @Composable () -> Unit) {
                 modifier = Modifier.fillMaxSize()
             )
         }
-        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = BACKGROUND_DIM)))
+        val dim = if (home) HOME_BACKGROUND_DIM else BACKGROUND_DIM
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = dim)))
         content()
     }
 }

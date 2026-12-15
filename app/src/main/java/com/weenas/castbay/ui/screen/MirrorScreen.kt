@@ -65,7 +65,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.Dp
 import com.weenas.castbay.ui.LocalBackgroundImage
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.ImageShader
@@ -130,7 +129,6 @@ import com.weenas.castbay.ui.timedMeasure
 import com.weenas.castbay.ui.timedComposition
 import com.weenas.castbay.ui.Pressable
 import com.weenas.castbay.ui.PressableButton
-import com.weenas.castbay.ui.theme.LocalReducedMotion
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -367,7 +365,7 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
         }
     }
     // No app bar: the name is on screen already, and Settings sits beside the main button.
-    AppBackground {
+    AppBackground(home = true) {
         Box(
             modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
@@ -695,7 +693,6 @@ private fun HomeActions(
 @Composable
 private fun NetworkHomeAction(viewModel: AirPlayViewModel) {
     val network by viewModel.network.collectAsState()
-    val reducedMotion = LocalReducedMotion.current
     val label = stringResource(R.string.info_network)
     val context = LocalContext.current
     Pressable(
@@ -705,31 +702,32 @@ private fun NetworkHomeAction(viewModel: AirPlayViewModel) {
             }
         },
         label = label,
-        focusShape = RoundedCornerShape(18.dp),
+        focusedScale = 1.06f,
+        focusShape = RoundedCornerShape(16.dp),
+        focusBorderColor = Color.Transparent,
         modifier = Modifier
-            .then(if (reducedMotion) Modifier else Modifier.animateContentSize())
             .height(44.dp)
             .widthIn(min = 48.dp)
     ) { pressState ->
         val focused = pressState.focused
+        val contentColor = if (focused) APPLE_FOCUS_CONTENT else Color.White.copy(alpha = 0.92f)
         Row(
             Modifier
-                .clip(RoundedCornerShape(18.dp))
-                .background(if (focused) Color(0xFF5441A8) else Color.Transparent)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (focused) APPLE_FOCUS_SURFACE else Color.Transparent)
                 .padding(horizontal = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            NetworkGlyph(network.type, Modifier.size(24.dp))
-            if (focused) Text(label, color = Color.White, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
+            NetworkGlyph(network.type, contentColor, Modifier.size(24.dp))
+            if (focused) Text(label, color = contentColor, fontSize = 16.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.widthIn(max = 120.dp))
         }
     }
 }
 
 @Composable
-private fun NetworkGlyph(type: NetworkStatus.Type, modifier: Modifier = Modifier) {
+private fun NetworkGlyph(type: NetworkStatus.Type, color: Color, modifier: Modifier = Modifier) {
     androidx.compose.foundation.Canvas(modifier) {
-        val color = Color.White
         val stroke = Stroke(width = size.minDimension * 0.09f, cap = androidx.compose.ui.graphics.StrokeCap.Round)
         val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height * 0.72f)
         when (type) {
@@ -798,6 +796,12 @@ private fun openNetworkSettings(context: android.content.Context, type: NetworkS
 
 private enum class HomeActionKind { SETTINGS, HELP }
 
+private val APPLE_FOCUS_SURFACE = Color(0xFFF5F5F7)
+private val APPLE_FOCUS_CONTENT = Color(0xFF1D1D1F)
+private val HOME_GLASS_SURFACE = Color(0x99323238)
+private val HOME_GLASS_EDGE = Color(0x2EFFFFFF)
+private val HOME_GLASS_SHAPE = RoundedCornerShape(28.dp)
+
 /** The focused shortcut expands to show its name; the icons retain a sofa-friendly hit target. */
 @Composable
 private fun HomeAction(
@@ -807,29 +811,30 @@ private fun HomeAction(
     badge: Boolean = false,
     onClick: () -> Unit
 ) {
-    val reducedMotion = LocalReducedMotion.current
     Box {
         Pressable(
             onClick = onClick,
             label = label,
-            focusShape = RoundedCornerShape(18.dp),
+            focusedScale = 1.06f,
+            focusShape = RoundedCornerShape(16.dp),
+            focusBorderColor = Color.Transparent,
             modifier = modifier
-                .then(if (reducedMotion) Modifier else Modifier.animateContentSize())
                 .height(44.dp)
                 .widthIn(min = 48.dp)
         ) { pressState ->
             val focused = pressState.focused
-            val surfaceColor = if (focused) Color(0xFF5441A8) else Color.Transparent
+            val surfaceColor = if (focused) APPLE_FOCUS_SURFACE else Color.Transparent
+            val contentColor = if (focused) APPLE_FOCUS_CONTENT else Color.White.copy(alpha = 0.92f)
             Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(16.dp))
                     .background(surfaceColor)
                     .padding(horizontal = if (focused) 16.dp else 15.dp),
                 horizontalArrangement = Arrangement.spacedBy(if (focused) 10.dp else 0.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                HomeActionGlyph(kind, surfaceColor, Modifier.size(24.dp))
-                if (focused) Text(label, color = Color.White, fontSize = 18.sp, maxLines = 1)
+                HomeActionGlyph(kind, contentColor, Modifier.size(24.dp))
+                if (focused) Text(label, color = contentColor, fontSize = 17.sp, maxLines = 1)
             }
         }
         if (badge) {
@@ -842,10 +847,10 @@ private fun HomeAction(
 }
 
 @Composable
-private fun HomeActionGlyph(kind: HomeActionKind, surfaceColor: Color, modifier: Modifier = Modifier) {
+private fun HomeActionGlyph(kind: HomeActionKind, tint: Color, modifier: Modifier = Modifier) {
     Box(modifier, contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.fillMaxSize()) {
-            val color = Color.White
+            val color = tint
             val stroke = Stroke(width = size.minDimension * 0.09f)
             val center = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
             when (kind) {
@@ -881,7 +886,7 @@ private fun HomeActionGlyph(kind: HomeActionKind, surfaceColor: Color, modifier:
             }
         }
         if (kind != HomeActionKind.SETTINGS) {
-            Text(if (kind == HomeActionKind.HELP) "?" else "i", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Medium)
+            Text(if (kind == HomeActionKind.HELP) "?" else "i", color = tint, fontSize = 17.sp, fontWeight = FontWeight.Medium)
         }
     }
 }
@@ -1001,7 +1006,10 @@ private fun BrowserCastPairingCard(state: BrowserCastPairingState, onRefresh: ()
     val qrBitmap = remember(qrUrl) { qrUrl?.let { QrCode.bitmap(it, 320)?.asImageBitmap() } }
     Column(
         modifier = Modifier.fillMaxWidth().widthIn(max = 720.dp).height(400.dp)
-            .clip(RoundedCornerShape(24.dp)).background(Color(0x1FFFFFFF)).padding(20.dp),
+            .clip(HOME_GLASS_SHAPE)
+            .background(HOME_GLASS_SURFACE)
+            .border(1.dp, HOME_GLASS_EDGE, HOME_GLASS_SHAPE)
+            .padding(20.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
@@ -1048,7 +1056,9 @@ private fun BrowserCastPairingCard(state: BrowserCastPairingState, onRefresh: ()
 private fun ReceiverInfoPlaceholder() {
     Box(
         Modifier.fillMaxWidth().widthIn(max = 720.dp).height(400.dp)
-            .clip(RoundedCornerShape(16.dp)).background(Color(0x1FFFFFFF))
+            .clip(HOME_GLASS_SHAPE)
+            .background(HOME_GLASS_SURFACE)
+            .border(1.dp, HOME_GLASS_EDGE, HOME_GLASS_SHAPE)
     )
 }
 
@@ -1069,8 +1079,9 @@ fun ReceiverInfo(viewModel: AirPlayViewModel, compact: Boolean = false) {
             .widthIn(max = 720.dp)
             .fillMaxWidth()
             .height(400.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color(0x1FFFFFFF))
+            .clip(HOME_GLASS_SHAPE)
+            .background(HOME_GLASS_SURFACE)
+            .border(1.dp, HOME_GLASS_EDGE, HOME_GLASS_SHAPE)
             .padding(horizontal = 32.dp, vertical = if (compact) 14.dp else 24.dp)
             .verticalScroll(rememberScrollState())
             .timedMeasure("home.receiver-info.content")

@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -32,6 +33,7 @@ import com.weenas.castbay.ui.settingValueLabel
 import com.weenas.castbay.ui.AppBackground
 import com.weenas.castbay.ui.SegmentedChoice
 import com.weenas.castbay.ui.PressableButton
+import com.weenas.castbay.ui.timedMeasure
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.focus.FocusDirection
@@ -90,7 +92,7 @@ internal fun SettingsScreen(
             // The title and the tabs (one focus stop: Left and Right switch pages, Down enters
             // one). No Back button: the remote's Back key leaves, as on other TV apps.
             val title = @Composable {
-                Text(stringResource(R.string.settings), fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                Text(stringResource(R.string.settings), fontSize = 32.sp, fontWeight = FontWeight.Bold, color = Color.White)
             }
             val tabs = @Composable {
                 SegmentedChoice(
@@ -112,12 +114,16 @@ internal fun SettingsScreen(
                     tabs()
                 }
             }
-            Spacer(modifier = Modifier.height(20.dp))
+            Spacer(modifier = Modifier.height(24.dp))
             // A page fits a 540 dp tall screen; it scrolls in case (e.g. the password field).
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            Column(
+                modifier = Modifier.fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .timedMeasure("settings.page.${tab.name.lowercase()}"),
+            ) {
                 val touch = hasTouchScreen()
                 tab.note?.let { if (touch && it == R.string.section_playback_note) R.string.section_playback_note_touch else it }?.let {
-                    Text(stringResource(it), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
+                    Text(stringResource(it), color = Color.White.copy(alpha = 0.66f), fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp, bottom = 12.dp))
                 }
                 SettingsCard {
                     val settings by viewModel.settings.collectAsState()
@@ -398,9 +404,10 @@ private fun SettingsCard(content: @Composable ColumnScope.() -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(24.dp))
             .background(CARD_BACKGROUND)
-            .padding(start = 24.dp, end = 16.dp, top = 10.dp, bottom = 10.dp),
+            .border(1.dp, CARD_EDGE, RoundedCornerShape(24.dp))
+            .padding(start = 28.dp, end = 20.dp, top = 14.dp, bottom = 14.dp),
         content = content
     )
 }
@@ -418,8 +425,9 @@ private fun CardDivider() {
 }
 
 /** As the home screen's info panel. */
-private val CARD_BACKGROUND = Color(0x1FFFFFFF)
-private val CARD_DIVIDER = Color(0x14FFFFFF)
+private val CARD_BACKGROUND = Color(0x99323238)
+private val CARD_EDGE = Color(0x2EFFFFFF)
+private val CARD_DIVIDER = Color(0x20FFFFFF)
 
 @Composable
 fun <T> ChoiceSetting(
@@ -605,7 +613,7 @@ fun SwitchSetting(label: String, checked: Boolean, modifier: Modifier = Modifier
 private fun SettingLine(label: String, control: @Composable () -> Unit) {
     if (isNarrowScreen()) {
         Column(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-            Text(label, color = Color.White, fontSize = 18.sp)
+            Text(label, color = Color.White.copy(alpha = 0.94f), fontSize = 17.sp)
             Spacer(modifier = Modifier.height(8.dp))
             Box(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) { control() }
         }
@@ -615,7 +623,7 @@ private fun SettingLine(label: String, control: @Composable () -> Unit) {
         modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = Color.White, fontSize = 18.sp, modifier = Modifier.weight(1f))
+        Text(label, color = Color.White.copy(alpha = 0.94f), fontSize = 17.sp, modifier = Modifier.weight(1f))
         control()
     }
 }
