@@ -123,6 +123,7 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
                 }
             }
         }
+        Spacer(Modifier.fillMaxWidth().height(1.dp).background(com.weenas.castbay.ui.theme.Palette.Hairline))
         AboutRow(stringResource(R.string.about_diagnostics)) {
             HomeButton(stringResource(R.string.about_diagnostics), muted = true, onClick = viewModel::navigateToDiagnostics)
         }

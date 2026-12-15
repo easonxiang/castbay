@@ -311,9 +311,9 @@ private fun ColumnScope.PlaybackPage(settings: ReceiverSettings, viewModel: AirP
         ReceiverSettings.SCREEN_SAVERS,
         display = {
             when (it) {
-                ReceiverSettings.SCREEN_SAVER_5M -> "5 min"
-                ReceiverSettings.SCREEN_SAVER_10M -> "10 min"
-                ReceiverSettings.SCREEN_SAVER_20M -> "20 min"
+                ReceiverSettings.SCREEN_SAVER_5M -> stringResource(R.string.screen_saver_5m)
+                ReceiverSettings.SCREEN_SAVER_10M -> stringResource(R.string.screen_saver_10m)
+                ReceiverSettings.SCREEN_SAVER_20M -> stringResource(R.string.screen_saver_20m)
                 else -> stringResource(R.string.off)
             }
         }
