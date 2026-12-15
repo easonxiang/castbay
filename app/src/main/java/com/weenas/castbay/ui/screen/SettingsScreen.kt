@@ -200,6 +200,7 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
         }
         Text(stringResource(R.string.setting_web_casting_note), color = Color.Gray, fontSize = 14.sp)
         TrustedBrowserAccountsSetting(viewModel)
+        FileSpaceSetting(viewModel)
     }
     SwitchSetting(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
         viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
@@ -215,6 +216,39 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     ) { choice -> viewModel.updateSettings { it.copy(allowTakeover = choice == TAKEOVER_ALLOW) } }
     CardDivider()
     KnownDevicesSetting(viewModel)
+}
+
+@Composable
+private fun FileSpaceSetting(viewModel: AirPlayViewModel) {
+    var enabled by remember { mutableStateOf(viewModel.fileSpaceEnabled()) }
+    var spaces by remember { mutableStateOf(viewModel.fileSpaceUsage()) }
+    var confirm by remember { mutableStateOf<String?>(null) }
+    SwitchSetting(stringResource(R.string.file_space_enabled), enabled) {
+        enabled = it
+        viewModel.setFileSpaceEnabled(it)
+        spaces = viewModel.fileSpaceUsage()
+    }
+    if (enabled) {
+        Text(stringResource(R.string.file_space_usage), color = Color.White, fontSize = 18.sp)
+        spaces.forEach { (owner, name, bytes) ->
+            SettingLine("$name · ${bytes / 1024 / 1024} MB") {
+                PressableButton(stringResource(if (confirm == owner) R.string.file_space_confirm else R.string.file_space_clear), muted = true) {
+                    if (confirm == owner) {
+                        viewModel.clearFileSpace(owner)
+                        spaces = viewModel.fileSpaceUsage()
+                        confirm = null
+                    } else confirm = owner
+                }
+            }
+        }
+        PressableButton(stringResource(if (confirm == "all") R.string.file_space_confirm else R.string.file_space_clear_all), muted = true) {
+            if (confirm == "all") {
+                viewModel.clearFileSpace(null)
+                spaces = viewModel.fileSpaceUsage()
+                confirm = null
+            } else confirm = "all"
+        }
+    }
 }
 
 @Composable
