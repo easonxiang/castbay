@@ -13,13 +13,14 @@ class CastScreenPolicyTest {
     }
 
     @Test
-    fun allMusicCastTypesWakeAStandbyTvButStayInTheBackgroundWhenItIsOn() {
+    fun allMusicCastTypesWakeAStandbyTvAndRespectAutoOpenWhenItIsOn() {
         val airPlayMusic = StreamInfo(isAudioOnly = true)
         val dlnaMusic = StreamInfo(isAudioOnly = true, isDlna = true)
 
         for (music in listOf(airPlayMusic, dlnaMusic)) {
             assertTrue(CastScreenPolicy.shouldOpen(music, screenInteractive = false, openOnCast = false))
-            assertFalse(CastScreenPolicy.shouldOpen(music, screenInteractive = true, openOnCast = true))
+            assertTrue(CastScreenPolicy.shouldOpen(music, screenInteractive = true, openOnCast = true))
+            assertFalse(CastScreenPolicy.shouldOpen(music, screenInteractive = true, openOnCast = false))
         }
     }
 
@@ -37,7 +38,7 @@ class CastScreenPolicyTest {
     }
 
     @Test
-    fun hintIsShownOnlyForPictureCastsWhenTheTvIsOnAndAutoOpenIsOff() {
+    fun hintIsShownForCastsWhenTheTvIsOnAndAutoOpenIsOff() {
         val video = StreamInfo(isVideoPlayback = true)
         val mirroring = StreamInfo(isMirroring = true)
         val music = StreamInfo(isAudioOnly = true)
@@ -46,16 +47,17 @@ class CastScreenPolicyTest {
         assertTrue(CastScreenPolicy.shouldHint(mirroring, screenInteractive = true, openOnCast = false))
         assertFalse(CastScreenPolicy.shouldHint(video, screenInteractive = false, openOnCast = false))
         assertFalse(CastScreenPolicy.shouldHint(video, screenInteractive = true, openOnCast = true))
-        assertFalse(CastScreenPolicy.shouldHint(music, screenInteractive = true, openOnCast = false))
+        assertTrue(CastScreenPolicy.shouldHint(music, screenInteractive = true, openOnCast = false))
+        assertFalse(CastScreenPolicy.shouldHint(music, screenInteractive = true, openOnCast = true))
     }
 
     @Test
-    fun displayCastTrackingIncludesPicturesAndOnlyStandbyMusic() {
+    fun displayCastTrackingIncludesPicturesAndMusic() {
         val video = StreamInfo(isVideoPlayback = true)
         val music = StreamInfo(isAudioOnly = true)
 
         assertTrue(CastScreenPolicy.isDisplayCast(video, screenInteractive = true))
         assertTrue(CastScreenPolicy.isDisplayCast(music, screenInteractive = false))
-        assertFalse(CastScreenPolicy.isDisplayCast(music, screenInteractive = true))
+        assertTrue(CastScreenPolicy.isDisplayCast(music, screenInteractive = true))
     }
 }

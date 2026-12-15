@@ -48,7 +48,7 @@ import java.util.Locale
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiagnosticsScreen() {
+fun DiagnosticsScreen(inline: Boolean = false) {
     val context = LocalContext.current
     val device = remember { Diagnostics.deviceInfo(context) }
     var events by remember { mutableStateOf(Diagnostics.events()) }
@@ -57,10 +57,10 @@ fun DiagnosticsScreen() {
     var checkResults by remember { mutableStateOf<List<NetworkCheck.Result>?>(null) }
     val scope = rememberCoroutineScope()
 
-    AppBackground {
+    val content: @Composable () -> Unit = {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 32.dp),
+            contentPadding = if (inline) PaddingValues(0.dp) else PaddingValues(horizontal = 56.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             item {
@@ -71,23 +71,6 @@ fun DiagnosticsScreen() {
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    HomeButton(stringResource(if (checking) R.string.netcheck_running else R.string.netcheck_run), onClick = {
-                        if (checking) return@HomeButton
-                        checking = true
-                        scope.launch {
-                            checkResults = NetworkCheck.run(context)
-                            checking = false
-                            // The check's outcome is now among the events.
-                            events = Diagnostics.events()
-                        }
-                    })
-                    HomeButton(stringResource(R.string.report_upload), onClick = {
-                        upload = Upload.Preparing
-                        scope.launch {
-                            val text = withContext(Dispatchers.IO) { LogReport.build(context) }
-                            upload = Upload.Confirm(text)
-                        }
-                    })
                     HomeButton(stringResource(R.string.diagnostics_clear), muted = true, onClick = {
                         Diagnostics.clear()
                         events = Diagnostics.events()
@@ -124,6 +107,7 @@ fun DiagnosticsScreen() {
             items(events) { Line(Diagnostics.format(it)) }
         }
     }
+    if (inline) content() else AppBackground { content() }
 }
 
 /** Where an upload of the report is: asked for, read to the person, sent, or not. */

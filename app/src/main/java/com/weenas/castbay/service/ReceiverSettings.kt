@@ -63,7 +63,7 @@ data class ReceiverSettings(
      * little when idle (against burn-in), [SCREEN_SAVER_MUSIC_OFF] blacks it out while the music
      * plays on, [SCREEN_SAVER_OFF] leaves it as it is.
      */
-    val screenSaver: String = SCREEN_SAVER_BURN_IN
+    val screenSaver: String = SCREEN_SAVER_OFF
 ) {
     /**
      * The display size advertised to senders, which they size mirroring to. "Auto" is the
@@ -100,7 +100,7 @@ data class ReceiverSettings(
 
     private fun withoutLiveSettings() = copy(
         showStats = false, pictureMode = PICTURE_FIT, showLyrics = false, coverSpin = true, openOnCast = false, language = LANGUAGE_SYSTEM, checkUpdates = true, testVersions = false,
-        sendErrorReports = false, screenSaver = SCREEN_SAVER_BURN_IN, startOnBoot = true
+        sendErrorReports = false, screenSaver = SCREEN_SAVER_OFF, startOnBoot = true
     )
 
     /** Frames per second senders may mirror at. "Auto" is 60: TVs decode in hardware. */
@@ -140,7 +140,17 @@ data class ReceiverSettings(
         const val SCREEN_SAVER_OFF = "off"
         const val SCREEN_SAVER_BURN_IN = "burnin"
         const val SCREEN_SAVER_MUSIC_OFF = "music_off"
-        val SCREEN_SAVERS = listOf(SCREEN_SAVER_BURN_IN, SCREEN_SAVER_MUSIC_OFF, SCREEN_SAVER_OFF)
+        const val SCREEN_SAVER_5M = "5m"
+        const val SCREEN_SAVER_10M = "10m"
+        const val SCREEN_SAVER_20M = "20m"
+        val SCREEN_SAVERS = listOf(SCREEN_SAVER_5M, SCREEN_SAVER_10M, SCREEN_SAVER_20M, SCREEN_SAVER_OFF)
+
+        fun screenSaverTimeoutMs(value: String): Long? = when (value) {
+            SCREEN_SAVER_5M -> 5 * 60_000L
+            SCREEN_SAVER_10M -> 10 * 60_000L
+            SCREEN_SAVER_20M -> 20 * 60_000L
+            else -> null
+        }
         const val CODEC_AUTO = "Auto"
         const val CODEC_H264_ONLY = "H.264 only"
         val VIDEO_CODECS = listOf(CODEC_AUTO, CODEC_H264_ONLY)
@@ -200,7 +210,7 @@ class ReceiverSettingsStore(context: Context) {
         testVersions = preferences.getBoolean("test_versions", false),
         sendErrorReports = preferences.getBoolean("send_error_reports", false),
         screenSaver = preferences.getString("screen_saver", null)
-            ?.takeIf { it in ReceiverSettings.SCREEN_SAVERS } ?: ReceiverSettings.SCREEN_SAVER_BURN_IN
+            ?.takeIf { it in ReceiverSettings.SCREEN_SAVERS } ?: ReceiverSettings.SCREEN_SAVER_OFF
     )
 
     private fun loadDeviceName(): String = synchronized(preferences) {

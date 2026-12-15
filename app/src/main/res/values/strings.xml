@@ -110,7 +110,10 @@
     <string name="update_notes">What\'s New</string>
     <string name="changelog_title">What\'s new in CastBay %1$s</string>
     <string name="changelog_installed">This TV has %1$s. Every change since then:</string>
-    <string name="setting_screen_saver">Music Screen When Idle</string>
+    <string name="setting_screen_saver">Screen Saver</string>
+    <string name="screen_saver_5m">5 min</string>
+    <string name="screen_saver_10m">10 min</string>
+    <string name="screen_saver_20m">20 min</string>
     <string name="setting_screen_saver_note">Against burn-in: after 10 minutes without a key or tap, the music screen dims and shifts a little. Screen off: after 2 minutes it goes black (the dimmest a TV can show) while the music plays on. Any key, tap or new cast wakes it; media keys keep working. Not while lyrics are showing.</string>
     <string name="screen_saver_burn_in">Against burn-in</string>
     <string name="screen_saver_music_off">Screen off</string>
@@ -171,11 +174,11 @@
     <string name="setting_picture">Picture</string>
     <string name="setting_lyrics">Show lyrics for music</string>
     <string name="menu_cover_spin">Spinning cover</string>
-    <string name="setting_cover_spin">Spin the cover</string>
+    <string name="setting_cover_spin">Spin music cover</string>
     <string name="setting_cover_spin_note">The album cover turns, round, while music plays and stops when it is paused. Off by default on devices with little memory.</string>
     <string name="setting_lyrics_note">Looks up lyrics on lrclib.net by the song\'s title and artist.</string>
     <string name="setting_open_on_cast">Open When Casting</string>
-    <string name="setting_open_on_cast_note">Opens CastBay for mirroring or video while the TV is on. Any cast wakes the TV from standby; music keeps the current screen when the TV is already on. Needs "Display over other apps" for CastBay (this opens its settings page). If your TV has no such page, a computer can grant it: adb shell appops set com.weenas.castbay SYSTEM_ALERT_WINDOW allow</string>
+    <string name="setting_open_on_cast_note">Opens CastBay automatically when casting starts. Needs "Display over other apps" for CastBay.</string>
     <string name="open_on_cast_toast">Open CastBay on the TV to see the cast</string>
     <string name="open_on_cast_off_toast">A device is casting, but CastBay is not on screen. Turn on Settings → Playback → Open When Casting to open it automatically</string>
     <string name="setting_append_tv_name">Add the TV\'s name after it</string>

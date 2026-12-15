@@ -32,7 +32,8 @@ internal fun LegalDocumentScreen(
     title: String,
     effectiveDate: String,
     asset: String,
-    document: AboutDocument
+    document: AboutDocument,
+    inline: Boolean = false
 ) {
     val context = LocalContext.current
     val locale = ConfigurationCompat.getLocales(LocalConfiguration.current)[0]
@@ -54,10 +55,10 @@ internal fun LegalDocumentScreen(
     val firstBlock = remember(document) { FocusRequester() }
     val keys = usingKeys()
 
-    AppBackground {
+    val body: @Composable () -> Unit = {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 32.dp),
+            contentPadding = if (inline) PaddingValues(0.dp) else PaddingValues(horizontal = 56.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             item {
@@ -81,6 +82,7 @@ internal fun LegalDocumentScreen(
     LaunchedEffect(document, blocks) {
         if (keys && blocks.isNotEmpty()) runCatching { firstBlock.requestFocus() }
     }
+    if (inline) body() else AppBackground { body() }
 }
 
 @Composable

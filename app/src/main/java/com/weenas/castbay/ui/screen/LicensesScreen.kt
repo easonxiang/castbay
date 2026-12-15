@@ -61,14 +61,18 @@ private val COMPONENTS = listOf(
  * the focus in turn, so a remote moves through them; Back from a text returns to the list.
  */
 @Composable
-fun LicensesScreen(onClose: (() -> Unit)? = null) {
+fun LicensesScreen(onClose: (() -> Unit)? = null, inline: Boolean = false) {
     var open by remember { mutableStateOf<Licence?>(null) }
     val licence = open
     BackHandler(enabled = licence != null || onClose != null) {
         if (licence != null) open = null else onClose?.invoke()
     }
-    AppBackground {
+    if (inline) {
         if (licence == null) ComponentList(onOpen = { open = it }) else LicenceText(licence)
+    } else {
+        AppBackground {
+            if (licence == null) ComponentList(onOpen = { open = it }) else LicenceText(licence)
+        }
     }
 }
 

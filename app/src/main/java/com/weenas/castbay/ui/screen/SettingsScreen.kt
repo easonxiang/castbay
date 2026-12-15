@@ -121,7 +121,15 @@ fun SettingsScreen(
             }
             Spacer(modifier = Modifier.height(20.dp))
             // A page fits a 540 dp tall screen; it scrolls in case (e.g. the password field).
-            Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+            // About manages its own bounded height for inline scrollable subpages.
+            if (tab == SettingsTab.ABOUT) {
+                Box(modifier = Modifier.fillMaxWidth().weight(1f)) {
+                    SettingsCard {
+                        AboutScreen(viewModel)
+                    }
+                }
+            } else {
+                Column(modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
                 val touch = hasTouchScreen()
                 tab.note?.let { if (touch && it == R.string.section_playback_note) R.string.section_playback_note_touch else it }?.let {
                     Text(stringResource(it), color = Color.Gray, fontSize = 14.sp, modifier = Modifier.padding(start = 8.dp, bottom = 10.dp))
@@ -133,9 +141,10 @@ fun SettingsScreen(
                         SettingsTab.MIRRORING -> MirroringPage(settings, viewModel)
                         SettingsTab.PLAYBACK -> PlaybackPage(settings, viewModel)
                         SettingsTab.GENERAL -> GeneralPage(settings, viewModel, languageFocus, recreateForLanguage)
-                        SettingsTab.ABOUT -> AboutScreen(viewModel)
+                        SettingsTab.ABOUT -> Unit
                     }
                 }
+            }
             }
         }
     }
@@ -176,6 +185,7 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     SwitchSetting(stringResource(R.string.setting_desktop), settings.desktopEnabled) { enabled ->
         viewModel.updateSettings { it.copy(desktopEnabled = enabled) }
     }
+    CardDivider()
     SwitchSetting(stringResource(R.string.setting_dlna), settings.dlnaEnabled) { enabled ->
         viewModel.updateSettings { it.copy(dlnaEnabled = enabled) }
     }
@@ -280,12 +290,10 @@ private fun ColumnScope.PlaybackPage(settings: ReceiverSettings, viewModel: AirP
     SwitchSetting(stringResource(R.string.setting_lyrics), settings.showLyrics) { enabled ->
         viewModel.updateSettings { it.copy(showLyrics = enabled) }
     }
-    Text(stringResource(R.string.setting_lyrics_note), color = Color.Gray, fontSize = 14.sp)
     CardDivider()
     SwitchSetting(stringResource(R.string.setting_cover_spin), settings.coverSpin) { enabled ->
         viewModel.updateSettings { it.copy(coverSpin = enabled) }
     }
-    Text(stringResource(R.string.setting_cover_spin_note), color = Color.Gray, fontSize = 14.sp)
     CardDivider()
     val context = LocalContext.current
     SwitchSetting(stringResource(R.string.setting_open_on_cast), settings.openOnCast) { enabled ->
@@ -306,10 +314,21 @@ private fun ColumnScope.PlaybackPage(settings: ReceiverSettings, viewModel: AirP
         viewModel.updateSettings { current -> current.copy(pictureMode = it) }
     }
     CardDivider()
-    ChoiceSetting(stringResource(R.string.setting_screen_saver), settings.screenSaver, ReceiverSettings.SCREEN_SAVERS) {
+    ChoiceSetting(
+        stringResource(R.string.setting_screen_saver),
+        settings.screenSaver,
+        ReceiverSettings.SCREEN_SAVERS,
+        display = {
+            when (it) {
+                ReceiverSettings.SCREEN_SAVER_5M -> stringResource(R.string.screen_saver_5m)
+                ReceiverSettings.SCREEN_SAVER_10M -> stringResource(R.string.screen_saver_10m)
+                ReceiverSettings.SCREEN_SAVER_20M -> stringResource(R.string.screen_saver_20m)
+                else -> stringResource(R.string.off)
+            }
+        }
+    ) {
         viewModel.updateSettings { current -> current.copy(screenSaver = it) }
     }
-    Text(stringResource(R.string.setting_screen_saver_note), color = Color.Gray, fontSize = 14.sp)
 }
 
 @Composable
@@ -336,12 +355,24 @@ private fun ColumnScope.GeneralPage(
     SwitchSetting(stringResource(R.string.setting_start_on_boot), settings.startOnBoot) { enabled ->
         viewModel.updateSettings { it.copy(startOnBoot = enabled) }
     }
-    Text(stringResource(R.string.setting_start_on_boot_note), color = Color.Gray, fontSize = 14.sp)
     // Store builds (F-Droid) are updated by the store, so they don't look for updates themselves.
     if (BuildConfig.SELF_UPDATE) {
         CardDivider()
         SwitchSetting(stringResource(R.string.setting_check_updates), settings.checkUpdates) { viewModel.setCheckUpdates(it) }
-        Text(stringResource(R.string.setting_check_updates_note), color = Color.Gray, fontSize = 14.sp)
+    }
+    CardDivider()
+    val usageStatsOn by viewModel.usageStatsOn.collectAsState()
+    val sharingEnabled = settings.sendErrorReports || usageStatsOn
+    SettingLine(stringResource(R.string.about_data_sharing)) {
+        SegmentedChoice(
+            sharingEnabled,
+            listOf(false, true),
+            { stringResource(if (it) R.string.on else R.string.off) },
+            onSelected = { enabled ->
+                viewModel.setUsageStats(enabled)
+                viewModel.setSendErrorReports(enabled)
+            }
+        )
     }
     CardDivider()
     // Two presses, so a stray OK doesn't wipe the device name and password.

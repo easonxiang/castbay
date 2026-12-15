@@ -6,14 +6,14 @@ internal object CastScreenPolicy {
 
     fun isCast(stream: StreamInfo): Boolean = isPicture(stream) || stream.isAudioOnly
 
-    /** Track picture sessions even when automatic foreground opening is disabled. */
-    fun isDisplayCast(stream: StreamInfo, screenInteractive: Boolean): Boolean =
-        isPicture(stream) || (stream.isAudioOnly && !screenInteractive)
+    /** Track all cast sessions (mirroring, video, and audio). */
+    fun isDisplayCast(stream: StreamInfo, @Suppress("UNUSED_PARAMETER") screenInteractive: Boolean): Boolean =
+        isCast(stream)
 
-    /** Every cast wakes a sleeping TV; on an already lit TV, only pictures follow the setting. */
+    /** Every cast wakes a sleeping TV; on a lit TV, any cast follows the openOnCast setting. */
     fun shouldOpen(stream: StreamInfo, screenInteractive: Boolean, openOnCast: Boolean): Boolean =
-        isCast(stream) && (!screenInteractive || (isPicture(stream) && openOnCast))
+        isCast(stream) && (!screenInteractive || openOnCast)
 
     fun shouldHint(stream: StreamInfo, screenInteractive: Boolean, openOnCast: Boolean): Boolean =
-        isPicture(stream) && screenInteractive && !openOnCast
+        isCast(stream) && screenInteractive && !openOnCast
 }
