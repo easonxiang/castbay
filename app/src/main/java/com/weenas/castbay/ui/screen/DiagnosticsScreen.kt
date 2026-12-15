@@ -48,7 +48,7 @@ import java.util.Locale
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DiagnosticsScreen() {
+fun DiagnosticsScreen(inline: Boolean = false) {
     val context = LocalContext.current
     val device = remember { Diagnostics.deviceInfo(context) }
     var events by remember { mutableStateOf(Diagnostics.events()) }
@@ -57,10 +57,10 @@ fun DiagnosticsScreen() {
     var checkResults by remember { mutableStateOf<List<NetworkCheck.Result>?>(null) }
     val scope = rememberCoroutineScope()
 
-    AppBackground {
+    val content: @Composable () -> Unit = {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 56.dp, vertical = 32.dp),
+            contentPadding = if (inline) PaddingValues(0.dp) else PaddingValues(horizontal = 56.dp, vertical = 32.dp),
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             item {

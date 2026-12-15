@@ -86,20 +86,22 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
         Column(modifier = Modifier.fillMaxSize()) {
             when (subPage) {
                 AboutSubPage.NETCHECK -> NetworkCheckPanel()
-                AboutSubPage.DIAGNOSTICS -> DiagnosticsScreen()
+                AboutSubPage.DIAGNOSTICS -> DiagnosticsScreen(inline = true)
                 AboutSubPage.TERMS -> LegalDocumentScreen(
                     title = stringResource(R.string.legal_terms_title),
                     effectiveDate = stringResource(R.string.legal_effective_date),
                     asset = "legal/terms",
-                    document = AboutDocument.TERMS
+                    document = AboutDocument.TERMS,
+                    inline = true
                 )
                 AboutSubPage.PRIVACY -> LegalDocumentScreen(
                     title = stringResource(R.string.legal_privacy_title),
                     effectiveDate = stringResource(R.string.legal_effective_date),
                     asset = "legal/privacy",
-                    document = AboutDocument.PRIVACY
+                    document = AboutDocument.PRIVACY,
+                    inline = true
                 )
-                AboutSubPage.LICENSES -> LicensesScreen(onClose = { subPage = null; restoreSubPageFocus = true })
+                AboutSubPage.LICENSES -> LicensesScreen(onClose = { subPage = null; restoreSubPageFocus = true }, inline = true)
                 null -> Unit
             }
         }
