@@ -157,7 +157,7 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
         }
         Spacer(Modifier.fillMaxWidth().height(1.dp).background(com.weenas.castbay.ui.theme.Palette.Hairline))
         AboutRow(stringResource(R.string.about_diagnostics)) {
-            HomeButton(stringResource(R.string.about_diagnostics), modifier = Modifier.focusRequester(diagnosticsFocus), muted = true, onClick = {
+            HomeButton(stringResource(R.string.about_diagnostics), modifier = Modifier.focusRequester(diagnosticsFocus), onClick = {
                 lastSubPage = AboutSubPage.DIAGNOSTICS
                 subPage = AboutSubPage.DIAGNOSTICS
             })
@@ -172,7 +172,6 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
             HomeButton(
                 stringResource(R.string.about_terms),
                 modifier = Modifier.focusRequester(termsFocus),
-                muted = true,
                 onClick = {
                     lastSubPage = AboutSubPage.TERMS
                     subPage = AboutSubPage.TERMS
@@ -181,7 +180,6 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
             HomeButton(
                 stringResource(R.string.about_privacy),
                 modifier = Modifier.focusRequester(privacyFocus),
-                muted = true,
                 onClick = {
                     lastSubPage = AboutSubPage.PRIVACY
                     subPage = AboutSubPage.PRIVACY
@@ -190,7 +188,6 @@ fun AboutScreen(viewModel: AirPlayViewModel) {
             HomeButton(
                 stringResource(R.string.about_licenses),
                 modifier = Modifier.focusRequester(licensesFocus),
-                muted = true,
                 onClick = {
                     lastSubPage = AboutSubPage.LICENSES
                     subPage = AboutSubPage.LICENSES
