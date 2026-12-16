@@ -55,4 +55,4 @@ fun BrandSlogan(
     )
 }
 
-private val SLOGAN_COLOR = com.weenas.castbay.ui.theme.Palette.Blue
+private val SLOGAN_COLOR = Color(0xFFA48BF5)
