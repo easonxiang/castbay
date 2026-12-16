@@ -514,7 +514,7 @@ private fun HomeScreen(viewModel: AirPlayViewModel, showNotice: Boolean = true, 
                     BrandSlogan(fontSize = 19.sp, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(stringResource(R.string.app_tagline), fontSize = 18.sp, color = Color.Gray, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-                    Spacer(modifier = Modifier.height(16.dp))
+                    Spacer(modifier = Modifier.height(if (LocalShortHome.current) 16.dp else 48.dp))
                     val configuration = LocalConfiguration.current
                     val consentVisible = consentNeeded && showNotice && crashNotice == null
                     val regularStatusHeight = if (LocalShortHome.current) SHORT_HOME_STATUS_MIN_HEIGHT else HOME_STATUS_MIN_HEIGHT
@@ -1137,7 +1137,7 @@ fun ReceiverInfo(viewModel: AirPlayViewModel, compact: Boolean = false) {
             .verticalScroll(rememberScrollState())
             .timedMeasure("home.receiver-info.content")
     ) {
-        InfoRow(stringResource(R.string.info_network), networkLabel(network))
+        InfoRow(stringResource(R.string.info_network), networkLabel(network), compact)
         if (network.type == NetworkStatus.Type.WIFI && network.ssid == null) {
             if (!viewModel.canReadWifiName()) {
                 // Android only reveals the Wi-Fi name to apps with the location permission.
@@ -1148,16 +1148,16 @@ fun ReceiverInfo(viewModel: AirPlayViewModel, compact: Boolean = false) {
                 Text(stringResource(R.string.wifi_name_needs_location), color = Color.Gray, fontSize = 14.sp)
             }
         }
-        InfoRow(stringResource(R.string.info_ip), network.ipv4.joinToString(", ").ifEmpty { "—" })
+        InfoRow(stringResource(R.string.info_ip), network.ipv4.joinToString(", ").ifEmpty { "—" }, compact)
         val mirroring = remember(settings) { viewModel.mirroringProfile(settings) }
-        InfoRow(stringResource(R.string.info_mirroring), mirroringLabel(mirroring))
-        InfoRow(stringResource(R.string.info_desktop), stringResource(if (settings.desktopEnabled) R.string.on else R.string.off))
-        InfoRow(stringResource(R.string.info_dlna), stringResource(if (settings.dlnaEnabled) R.string.on else R.string.off))
+        InfoRow(stringResource(R.string.info_mirroring), mirroringLabel(mirroring), compact)
+        InfoRow(stringResource(R.string.info_desktop), stringResource(if (settings.desktopEnabled) R.string.on else R.string.off), compact)
+        InfoRow(stringResource(R.string.info_dlna), stringResource(if (settings.dlnaEnabled) R.string.on else R.string.off), compact)
         if (com.weenas.castbay.BuildConfig.REMOTE_CAST_ENABLED) {
-            InfoRow(stringResource(R.string.info_web_cast), stringResource(if (settings.webCastingEnabled) R.string.on else R.string.off))
+            InfoRow(stringResource(R.string.info_web_cast), stringResource(if (settings.webCastingEnabled) R.string.on else R.string.off), compact)
         }
-        InfoRow(stringResource(R.string.info_access), accessLabel(settings.access))
-        InfoRow(stringResource(R.string.info_second_device), stringResource(if (settings.allowTakeover) R.string.info_takes_over else R.string.info_refused))
+        InfoRow(stringResource(R.string.info_access), accessLabel(settings.access), compact)
+        InfoRow(stringResource(R.string.info_second_device), stringResource(if (settings.allowTakeover) R.string.info_takes_over else R.string.info_refused), compact)
         if (network.type == NetworkStatus.Type.NONE) {
             Spacer(modifier = Modifier.height(12.dp))
             Text(stringResource(R.string.no_network), color = Color(0xFFFFB4AB), fontSize = 16.sp)
@@ -1175,8 +1175,8 @@ private fun networkLabel(network: NetworkStatus): String = when (network.type) {
 
 /** One line each: text too long for it scrolls, so the panel's layout never shifts. */
 @Composable
-private fun InfoRow(label: String, value: String) {
-    Row(modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+private fun InfoRow(label: String, value: String, compact: Boolean = false) {
+    Row(modifier = Modifier.fillMaxWidth().padding(vertical = if (compact) 6.dp else 11.dp)) {
         Text(
             label, color = Color.Gray, fontSize = 18.sp, maxLines = 1,
             modifier = Modifier.weight(0.4f).padding(end = 12.dp).marquee()

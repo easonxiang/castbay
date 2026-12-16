@@ -303,9 +303,9 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     val crashNotice: StateFlow<CrashNotice?> = _crashNotice.asStateFlow()
 
     init {
-        // A crash from the last run: sent quietly if the person turned that on, else asked about.
+        // A crash from the last run: sent quietly if the person turned that on, else cleared silently.
         if (CrashReports.pending(getApplication()) != null) {
-            if (_settings.value.sendErrorReports) sendCrashReport(quiet = true) else _crashNotice.value = CrashNotice.Ask
+            if (_settings.value.sendErrorReports) sendCrashReport(quiet = true) else CrashReports.clear(getApplication())
         }
     }
 
@@ -337,9 +337,7 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
         _usageStatsOn.value = on
     }
 
-    private val _consentNeeded = MutableStateFlow(
-        ConsentPrompt.shouldAsk(ConsentPrompt.asked(application), UsageStats.isOn(application), _settings.value.sendErrorReports)
-    )
+    private val _consentNeeded = MutableStateFlow(false)
     /** Whether the home screen's one-time card about statistics and error reports is due. */
     val consentNeeded: StateFlow<Boolean> = _consentNeeded.asStateFlow()
 
