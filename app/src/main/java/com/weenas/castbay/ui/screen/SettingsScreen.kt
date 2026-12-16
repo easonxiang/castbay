@@ -472,34 +472,24 @@ fun DeviceNameSetting(
         ?: DeviceNameOption.CUSTOM
     var showCustomDialog by remember { mutableStateOf(false) }
 
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(vertical = 8.dp)
-    ) {
-        Text(
-            text = stringResource(R.string.setting_device_name),
-            color = Color.White,
-            fontSize = 20.sp
-        )
-        Spacer(modifier = Modifier.height(12.dp))
-        SegmentedChoice(
-            value = selectedOption,
-            choices = DeviceNameOption.entries,
-            display = { stringResource(it.labelRes) },
-            wrap = true,
-            modifier = Modifier.fillMaxWidth(),
-            onSelected = { option ->
-                val key = option.key
-                if (key == null) {
-                    showCustomDialog = true
-                } else {
-                    onPresetSelected(key)
+    Column(modifier = modifier) {
+        SettingLine(stringResource(R.string.setting_device_name)) {
+            SegmentedChoice(
+                value = selectedOption,
+                choices = DeviceNameOption.entries,
+                display = { stringResource(it.labelRes) },
+                compact = true,
+                onSelected = { option ->
+                    val key = option.key
+                    if (key == null) {
+                        showCustomDialog = true
+                    } else {
+                        onPresetSelected(key)
+                    }
                 }
-            }
-        )
+            )
+        }
         if (selectedOption == DeviceNameOption.CUSTOM && deviceName.isNotBlank()) {
-            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = stringResource(R.string.setting_device_name_custom_value, deviceName),
                 color = Color.Gray,

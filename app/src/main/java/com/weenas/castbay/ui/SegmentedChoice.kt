@@ -76,7 +76,8 @@ fun <T> SegmentedChoice(
     modifier: Modifier = Modifier,
     onSelected: (T) -> Unit,
     isTabBar: Boolean = false,
-    wrap: Boolean = false
+    wrap: Boolean = false,
+    compact: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -189,7 +190,7 @@ fun <T> SegmentedChoice(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
                         .height(SEGMENT_HEIGHT)
-                        .widthIn(min = 88.dp)
+                        .widthIn(min = if (compact) 64.dp else 88.dp)
                         .bringIntoViewRequester(requesters[index])
                         .onPlaced { placed ->
                             bounds[index] = with(density) {
@@ -203,7 +204,7 @@ fun <T> SegmentedChoice(
                             role = Role.RadioButton
                             this.selected = index == selected
                         }
-                        .padding(horizontal = 22.dp)
+                        .padding(horizontal = if (compact) 16.dp else 22.dp)
                 ) {
                     val isSelected = index == selected
                     val isFocusedItem = focused && index == highlightIndex
