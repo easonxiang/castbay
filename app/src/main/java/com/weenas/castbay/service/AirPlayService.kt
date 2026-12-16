@@ -23,8 +23,8 @@ class AirPlayService : Service() {
         const val CHANNEL_ID = "castbay_channel"
         const val NOTIFICATION_ID = 1
         private const val TAG = "CastBayService"
-        /** How often the service looks whether the six-hour update check is due. */
-        private const val UPDATE_CHECK_POLL_MS = 6L * 60 * 60 * 1000
+        /** How often the service checks whether the daily update check is due. */
+        private const val UPDATE_CHECK_POLL_MS = 24L * 60 * 60 * 1000
         private const val FIRST_UPDATE_CHECK_DELAY_MS = 60_000L
 
         /** Tried in turn; see [enterForeground]. */
@@ -101,7 +101,7 @@ class AirPlayService : Service() {
 
     /**
      * The periodic update check, from the receiver itself: a car or TV box that nobody opens
-     * the screen on would never ask otherwise. Its six-hour cache timestamp is shared with the
+     * the screen on would never ask otherwise. Its 24-hour cache timestamp is shared with the
      * app screen; it follows the same setting and is off in store builds.
      */
     private val updateCheck = object : Runnable {

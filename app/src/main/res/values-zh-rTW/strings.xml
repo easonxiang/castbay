@@ -93,7 +93,7 @@
     <string name="setting_check_updates">檢查更新</string>
     <string name="setting_test_versions">接收測試版本</string>
     <string name="setting_test_versions_note">有測試版（標示 beta）發布時，也會提示更新，協助驗證修正。測試版可能較不穩定，下一個正式版會取代它。會向 GitHub 查詢，不會傳送這台電視的任何資訊。</string>
-    <string name="setting_check_updates_note">每六小時最多向 castbay.weenas.com（或 GitHub）查詢一次最新版本號，不會傳送這台電視的任何資訊。</string>
+    <string name="setting_check_updates_note">每天最多向 castbay.weenas.com（或 GitHub）查詢一次最新版本號，不會傳送這台電視的任何資訊。</string>
     <string name="setting_start_on_boot">開機自啟</string>
     <string name="setting_start_on_boot_note">開啟後，電視開機後不用打開映灣投屏就能投屏。關閉後，只有打開映灣投屏時才會開始接收。</string>
     <string name="setting_error_reports">自動傳送錯誤報告</string>

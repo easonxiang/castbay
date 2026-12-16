@@ -86,7 +86,7 @@
     <string name="setting_check_updates">アップデートの自動確認</string>
     <string name="setting_test_versions">テスト版</string>
     <string name="setting_test_versions_note">修正の確認などのため、CastBayのテスト版（beta表記）が公開された場合も更新候補として案内します。動作が不安定な場合がありますが、次の正式版で置き換わります。GitHubへ問い合わせを行いますが、このテレビに関する情報は送信されません。</string>
-    <string name="setting_check_updates_note">最長6時間ごとに、castbay.weenas.com（またはGitHub）へ最新バージョン番号を問い合わせます。このテレビに関する情報は送信されません。</string>
+    <string name="setting_check_updates_note">1日に最大1回、castbay.weenas.com（またはGitHub）へ最新バージョン番号を問い合わせます。このテレビに関する情報は送信されません。</string>
     <string name="setting_start_on_boot">起動時に自動開始</string>
     <string name="setting_start_on_boot_note">オンにすると、テレビの起動後にアプリを開かなくてもCastBayが受信できる状態になります。オフの場合は、アプリを開いたときのみ開始されます。</string>
     <string name="setting_error_reports">エラーレポートを送信</string>

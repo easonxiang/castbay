@@ -1055,7 +1055,7 @@ fn main() {
                 // Switched on in a file or by an older copy of the settings: there must be an ID.
                 usage::turn_on(&data_dir);
             }
-            // Finished days go out a minute after the start, and every six hours while it runs.
+            // Finished days go out a minute after the start; pending summaries are retried periodically.
             let sender = app.handle().clone();
             std::thread::spawn(move || {
                 std::thread::sleep(Duration::from_secs(60));
