@@ -95,7 +95,10 @@ data class ReceiverSettings(
      */
     /** The name senders list this TV under. */
     val advertisedName: String
-        get() = DeviceName.compose(DeviceName.resolveName(deviceName), if (appendTvName) tvName else "")
+        get() = DeviceName.compose(
+            DeviceName.resolveName(deviceName, DeviceName.localeForLanguage(language)),
+            if (appendTvName) tvName else ""
+        )
 
     fun needsRestartComparedTo(previous: ReceiverSettings): Boolean =
         withoutLiveSettings() != previous.withoutLiveSettings()

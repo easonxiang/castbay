@@ -126,6 +126,11 @@ object DeviceName {
         return if (debugBuild) "$localizedName Dev" else localizedName
     }
 
+    fun localeForLanguage(language: String): Locale = when (language) {
+        "", ReceiverSettings.LANGUAGE_SYSTEM -> systemLocale()
+        else -> Locale.forLanguageTag(language)
+    }
+
     /** Uses the system locale even if CastBay's in-app language was explicitly changed. */
     fun systemLocale(): Locale {
         val configuration = Resources.getSystem().configuration
