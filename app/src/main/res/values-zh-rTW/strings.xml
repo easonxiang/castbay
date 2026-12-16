@@ -123,8 +123,7 @@
     <string name="setting_device_name">裝置名稱</string>
     <string name="device_name_brand">映灣投屏</string>
     <string name="device_name_living_room">客廳</string>
-    <string name="device_name_master_bedroom">主臥</string>
-    <string name="device_name_second_bedroom">次臥</string>
+    <string name="device_name_bedroom">臥室</string>
     <string name="device_name_study">書房</string>
     <string name="device_name_outdoor">戶外</string>
     <string name="device_name_custom">自訂</string>

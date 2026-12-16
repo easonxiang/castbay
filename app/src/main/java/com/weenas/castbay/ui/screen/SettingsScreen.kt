@@ -454,8 +454,7 @@ fun <T> ChoiceSetting(
 private enum class DeviceNameOption(val key: String?, val labelRes: Int) {
     BRAND(com.weenas.castbay.service.DeviceName.PRESET_BRAND, R.string.device_name_brand),
     LIVING_ROOM(com.weenas.castbay.service.DeviceName.PRESET_LIVING_ROOM, R.string.device_name_living_room),
-    MASTER_BEDROOM(com.weenas.castbay.service.DeviceName.PRESET_MASTER_BEDROOM, R.string.device_name_master_bedroom),
-    SECOND_BEDROOM(com.weenas.castbay.service.DeviceName.PRESET_SECOND_BEDROOM, R.string.device_name_second_bedroom),
+    BEDROOM(com.weenas.castbay.service.DeviceName.PRESET_BEDROOM, R.string.device_name_bedroom),
     STUDY(com.weenas.castbay.service.DeviceName.PRESET_STUDY, R.string.device_name_study),
     OUTDOOR(com.weenas.castbay.service.DeviceName.PRESET_OUTDOOR, R.string.device_name_outdoor),
     CUSTOM(null, R.string.device_name_custom),

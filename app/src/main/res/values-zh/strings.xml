@@ -134,8 +134,7 @@
     <string name="setting_device_name">设备名称</string>
     <string name="device_name_brand">映湾投屏</string>
     <string name="device_name_living_room">客厅</string>
-    <string name="device_name_master_bedroom">主卧</string>
-    <string name="device_name_second_bedroom">次卧</string>
+    <string name="device_name_bedroom">卧室</string>
     <string name="device_name_study">书房</string>
     <string name="device_name_outdoor">户外</string>
     <string name="device_name_custom">自定义</string>

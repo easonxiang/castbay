@@ -121,8 +121,7 @@
     <string name="setting_device_name">デバイス名</string>
     <string name="device_name_brand">CastBay</string>
     <string name="device_name_living_room">リビング</string>
-    <string name="device_name_master_bedroom">主寝室</string>
-    <string name="device_name_second_bedroom">寝室2</string>
+    <string name="device_name_bedroom">寝室</string>
     <string name="device_name_study">書斎</string>
     <string name="device_name_outdoor">屋外</string>
     <string name="device_name_custom">カスタム</string>

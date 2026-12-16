@@ -23,16 +23,14 @@ object DeviceName {
 
     const val PRESET_BRAND = "brand"
     const val PRESET_LIVING_ROOM = "living_room"
-    const val PRESET_MASTER_BEDROOM = "master_bedroom"
-    const val PRESET_SECOND_BEDROOM = "second_bedroom"
+    const val PRESET_BEDROOM = "bedroom"
     const val PRESET_STUDY = "study"
     const val PRESET_OUTDOOR = "outdoor"
 
     val PRESET_KEYS = listOf(
         PRESET_BRAND,
         PRESET_LIVING_ROOM,
-        PRESET_MASTER_BEDROOM,
-        PRESET_SECOND_BEDROOM,
+        PRESET_BEDROOM,
         PRESET_STUDY,
         PRESET_OUTDOOR,
     )
@@ -48,14 +46,18 @@ object DeviceName {
         "客厅" to PRESET_LIVING_ROOM,
         "客廳" to PRESET_LIVING_ROOM,
         "リビング" to PRESET_LIVING_ROOM,
-        "Master Bedroom" to PRESET_MASTER_BEDROOM,
-        "主卧" to PRESET_MASTER_BEDROOM,
-        "主臥" to PRESET_MASTER_BEDROOM,
-        "主寝室" to PRESET_MASTER_BEDROOM,
-        "Second Bedroom" to PRESET_SECOND_BEDROOM,
-        "次卧" to PRESET_SECOND_BEDROOM,
-        "次臥" to PRESET_SECOND_BEDROOM,
-        "寝室2" to PRESET_SECOND_BEDROOM,
+        "Bedroom" to PRESET_BEDROOM,
+        "卧室" to PRESET_BEDROOM,
+        "臥室" to PRESET_BEDROOM,
+        "寝室" to PRESET_BEDROOM,
+        "Master Bedroom" to PRESET_BEDROOM,
+        "主卧" to PRESET_BEDROOM,
+        "主臥" to PRESET_BEDROOM,
+        "主寝室" to PRESET_BEDROOM,
+        "Second Bedroom" to PRESET_BEDROOM,
+        "次卧" to PRESET_BEDROOM,
+        "次臥" to PRESET_BEDROOM,
+        "寝室2" to PRESET_BEDROOM,
         "Study" to PRESET_STUDY,
         "书房" to PRESET_STUDY,
         "書房" to PRESET_STUDY,
@@ -92,17 +94,11 @@ object DeviceName {
                 isHant -> "客廳"
                 else -> "客厅"
             }
-            PRESET_MASTER_BEDROOM -> when {
-                locale.language == "ja" -> "主寝室"
-                locale.language != "zh" -> "Master Bedroom"
-                isHant -> "主臥"
-                else -> "主卧"
-            }
-            PRESET_SECOND_BEDROOM -> when {
-                locale.language == "ja" -> "寝室2"
-                locale.language != "zh" -> "Second Bedroom"
-                isHant -> "次臥"
-                else -> "次卧"
+            PRESET_BEDROOM -> when {
+                locale.language == "ja" -> "寝室"
+                locale.language != "zh" -> "Bedroom"
+                isHant -> "臥室"
+                else -> "卧室"
             }
             PRESET_STUDY -> when {
                 locale.language == "ja" -> "書斎"

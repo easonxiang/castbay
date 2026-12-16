@@ -138,8 +138,7 @@
     <string name="setting_device_name">Device Name</string>
     <string name="device_name_brand">CastBay</string>
     <string name="device_name_living_room">Living Room</string>
-    <string name="device_name_master_bedroom">Master Bedroom</string>
-    <string name="device_name_second_bedroom">Second Bedroom</string>
+    <string name="device_name_bedroom">Bedroom</string>
     <string name="device_name_study">Study</string>
     <string name="device_name_outdoor">Outdoor</string>
     <string name="device_name_custom">Custom</string>
