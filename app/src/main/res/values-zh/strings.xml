@@ -132,6 +132,7 @@
     <string name="section_playback">播放</string>
     <string name="section_playback_note">立即生效。投屏时按遥控器的下键或菜单键也可以修改。</string>
     <string name="setting_device_name">设备名称</string>
+    <string name="device_name_brand">映湾投屏</string>
     <string name="device_name_living_room">客厅</string>
     <string name="device_name_master_bedroom">主卧</string>
     <string name="device_name_second_bedroom">次卧</string>

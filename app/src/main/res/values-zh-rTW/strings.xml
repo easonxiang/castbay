@@ -121,6 +121,7 @@
     <string name="section_playback">播放</string>
     <string name="section_playback_note">立即生效。投放時也可按遙控器的下鍵或選單鍵修改。</string>
     <string name="setting_device_name">裝置名稱</string>
+    <string name="device_name_brand">映灣投屏</string>
     <string name="device_name_living_room">客廳</string>
     <string name="device_name_master_bedroom">主臥</string>
     <string name="device_name_second_bedroom">次臥</string>

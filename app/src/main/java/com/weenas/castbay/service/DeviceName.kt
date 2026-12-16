@@ -23,10 +23,9 @@ object DeviceName {
 
     /** Default name for a genuinely new installation, based on the device locale. */
     fun initialName(locale: Locale, debugBuild: Boolean = false): String = when {
-        locale.language == "ja" -> "リビング"
-        locale.language != "zh" -> "Living Room"
-        locale.script.equals("Hant", ignoreCase = true) || locale.country in TRADITIONAL_CHINESE_REGIONS -> "客廳"
-        else -> "客厅"
+        locale.language != "zh" -> "CastBay"
+        locale.script.equals("Hant", ignoreCase = true) || locale.country in TRADITIONAL_CHINESE_REGIONS -> "映灣投屏"
+        else -> "映湾投屏"
     }
 
     /** Uses the system locale even if CastBay's in-app language was explicitly changed. */

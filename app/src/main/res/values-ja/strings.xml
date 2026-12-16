@@ -119,6 +119,7 @@
     <string name="section_playback">再生</string>
     <string name="section_playback_note">これらの設定はすぐに反映されます。キャスト中にリモコンの ↓ またはメニューボタンを押しても変更できます。</string>
     <string name="setting_device_name">デバイス名</string>
+    <string name="device_name_brand">CastBay</string>
     <string name="device_name_living_room">リビング</string>
     <string name="device_name_master_bedroom">主寝室</string>
     <string name="device_name_second_bedroom">寝室2</string>

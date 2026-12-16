@@ -49,21 +49,21 @@ class DeviceNameTest {
 
     @Test
     fun initialNameUsesChineseScriptAndRegionRatherThanLanguageAlone() {
-        assertEquals("客厅", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = false))
-        assertEquals("客廳", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = false))
-        assertEquals("客廳", DeviceName.initialName(Locale.forLanguageTag("zh-HK"), debugBuild = false))
-        assertEquals("客廳", DeviceName.initialName(Locale.forLanguageTag("zh-MO"), debugBuild = false))
-        assertEquals("客廳", DeviceName.initialName(Locale.forLanguageTag("zh-Hant"), debugBuild = false))
-        assertEquals("客厅", DeviceName.initialName(Locale.forLanguageTag("zh-Hans"), debugBuild = false))
-        assertEquals("リビング", DeviceName.initialName(Locale.forLanguageTag("ja-JP"), debugBuild = false))
-        assertEquals("Living Room", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = false))
+        assertEquals("映湾投屏", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-HK"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-MO"), debugBuild = false))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-Hant"), debugBuild = false))
+        assertEquals("映湾投屏", DeviceName.initialName(Locale.forLanguageTag("zh-Hans"), debugBuild = false))
+        assertEquals("CastBay", DeviceName.initialName(Locale.forLanguageTag("ja-JP"), debugBuild = false))
+        assertEquals("CastBay", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = false))
     }
 
     @Test
-    fun debugBuildsUseLivingRoomPresetWithoutDevSuffix() {
-        assertEquals("客厅", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = true))
-        assertEquals("客廳", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = true))
-        assertEquals("Living Room", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = true))
+    fun debugBuildsUseBrandPresetWithoutDevSuffix() {
+        assertEquals("映湾投屏", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = true))
+        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = true))
+        assertEquals("CastBay", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = true))
     }
 
     @Test

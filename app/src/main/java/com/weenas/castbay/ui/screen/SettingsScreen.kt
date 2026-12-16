@@ -452,6 +452,7 @@ fun <T> ChoiceSetting(
 }
 
 private enum class DeviceNameOption(val labelRes: Int) {
+    BRAND(R.string.device_name_brand),
     LIVING_ROOM(R.string.device_name_living_room),
     MASTER_BEDROOM(R.string.device_name_master_bedroom),
     SECOND_BEDROOM(R.string.device_name_second_bedroom),
@@ -469,6 +470,7 @@ fun DeviceNameSetting(
     onCustomSaved: (String) -> Unit
 ) {
     val presetLabels = mapOf(
+        DeviceNameOption.BRAND to stringResource(R.string.device_name_brand),
         DeviceNameOption.LIVING_ROOM to stringResource(R.string.device_name_living_room),
         DeviceNameOption.MASTER_BEDROOM to stringResource(R.string.device_name_master_bedroom),
         DeviceNameOption.SECOND_BEDROOM to stringResource(R.string.device_name_second_bedroom),
