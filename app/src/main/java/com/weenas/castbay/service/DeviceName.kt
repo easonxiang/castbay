@@ -21,11 +21,113 @@ object DeviceName {
 
     const val MAX_CUSTOM_LENGTH = 16
 
+    const val PRESET_BRAND = "brand"
+    const val PRESET_LIVING_ROOM = "living_room"
+    const val PRESET_MASTER_BEDROOM = "master_bedroom"
+    const val PRESET_SECOND_BEDROOM = "second_bedroom"
+    const val PRESET_STUDY = "study"
+    const val PRESET_OUTDOOR = "outdoor"
+
+    val PRESET_KEYS = listOf(
+        PRESET_BRAND,
+        PRESET_LIVING_ROOM,
+        PRESET_MASTER_BEDROOM,
+        PRESET_SECOND_BEDROOM,
+        PRESET_STUDY,
+        PRESET_OUTDOOR,
+    )
+
+    private val LEGACY_PRESET_MAP: Map<String, String> = mapOf(
+        "CastBay" to PRESET_BRAND,
+        "CastBay Dev" to PRESET_BRAND,
+        "映湾投屏" to PRESET_BRAND,
+        "映湾投屏 Dev" to PRESET_BRAND,
+        "映灣投屏" to PRESET_BRAND,
+        "映灣投屏 Dev" to PRESET_BRAND,
+        "Living Room" to PRESET_LIVING_ROOM,
+        "客厅" to PRESET_LIVING_ROOM,
+        "客廳" to PRESET_LIVING_ROOM,
+        "リビング" to PRESET_LIVING_ROOM,
+        "Master Bedroom" to PRESET_MASTER_BEDROOM,
+        "主卧" to PRESET_MASTER_BEDROOM,
+        "主臥" to PRESET_MASTER_BEDROOM,
+        "主寝室" to PRESET_MASTER_BEDROOM,
+        "Second Bedroom" to PRESET_SECOND_BEDROOM,
+        "次卧" to PRESET_SECOND_BEDROOM,
+        "次臥" to PRESET_SECOND_BEDROOM,
+        "寝室2" to PRESET_SECOND_BEDROOM,
+        "Study" to PRESET_STUDY,
+        "书房" to PRESET_STUDY,
+        "書房" to PRESET_STUDY,
+        "書斎" to PRESET_STUDY,
+        "Outdoor" to PRESET_OUTDOOR,
+        "户外" to PRESET_OUTDOOR,
+        "戶外" to PRESET_OUTDOOR,
+        "屋外" to PRESET_OUTDOOR,
+    )
+
+    fun isPresetKey(value: String): Boolean = value in PRESET_KEYS
+
+    /** Migrates any legacy localized preset label to its stable preset key; custom names stay as-is. */
+    fun migrateToKey(raw: String): String {
+        val trimmed = raw.trim()
+        if (trimmed.isEmpty()) return PRESET_BRAND
+        if (trimmed in PRESET_KEYS) return trimmed
+        return LEGACY_PRESET_MAP[trimmed] ?: trimmed
+    }
+
+    /** Resolves a preset key to the localized display/advertised name, or returns custom names as-is. */
+    fun resolveName(
+        keyOrCustom: String,
+        locale: Locale = Locale.getDefault(),
+        debugBuild: Boolean = com.weenas.castbay.BuildConfig.DEBUG
+    ): String {
+        val isHant = locale.language == "zh" &&
+            (locale.script.equals("Hant", ignoreCase = true) || locale.country in TRADITIONAL_CHINESE_REGIONS)
+        return when (keyOrCustom) {
+            PRESET_BRAND -> initialName(locale, debugBuild)
+            PRESET_LIVING_ROOM -> when {
+                locale.language == "ja" -> "リビング"
+                locale.language != "zh" -> "Living Room"
+                isHant -> "客廳"
+                else -> "客厅"
+            }
+            PRESET_MASTER_BEDROOM -> when {
+                locale.language == "ja" -> "主寝室"
+                locale.language != "zh" -> "Master Bedroom"
+                isHant -> "主臥"
+                else -> "主卧"
+            }
+            PRESET_SECOND_BEDROOM -> when {
+                locale.language == "ja" -> "寝室2"
+                locale.language != "zh" -> "Second Bedroom"
+                isHant -> "次臥"
+                else -> "次卧"
+            }
+            PRESET_STUDY -> when {
+                locale.language == "ja" -> "書斎"
+                locale.language != "zh" -> "Study"
+                isHant -> "書房"
+                else -> "书房"
+            }
+            PRESET_OUTDOOR -> when {
+                locale.language == "ja" -> "屋外"
+                locale.language != "zh" -> "Outdoor"
+                isHant -> "戶外"
+                else -> "户外"
+            }
+            else -> keyOrCustom.trim().ifBlank { initialName(locale, debugBuild) }
+        }
+    }
+
     /** Default name for a genuinely new installation, based on the device locale. */
-    fun initialName(locale: Locale, debugBuild: Boolean = false): String = when {
-        locale.language != "zh" -> "CastBay"
-        locale.script.equals("Hant", ignoreCase = true) || locale.country in TRADITIONAL_CHINESE_REGIONS -> "映灣投屏"
-        else -> "映湾投屏"
+    fun initialName(locale: Locale, debugBuild: Boolean = false): String {
+        val localizedName = when {
+            locale.language != "zh" -> "CastBay"
+            locale.script.equals("Hant", ignoreCase = true) || locale.country in TRADITIONAL_CHINESE_REGIONS -> "映灣投屏"
+            else -> "映湾投屏"
+        }
+        return if (debugBuild) "$localizedName Dev" else localizedName
     }
 
     /** Uses the system locale even if CastBay's in-app language was explicitly changed. */

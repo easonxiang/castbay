@@ -18,6 +18,8 @@ import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -65,6 +67,7 @@ private val PILL = RoundedCornerShape(50)
  * (wrapping from one end to the other) and OK the next one, with the highlight sliding over.
  * Up and Down still move between settings, so the remote never gets stuck inside it.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun <T> SegmentedChoice(
     value: T,
@@ -72,7 +75,8 @@ fun <T> SegmentedChoice(
     display: @Composable (T) -> String,
     modifier: Modifier = Modifier,
     onSelected: (T) -> Unit,
-    isTabBar: Boolean = false
+    isTabBar: Boolean = false,
+    wrap: Boolean = false
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
@@ -81,8 +85,8 @@ fun <T> SegmentedChoice(
     val animateHighlight = remember(context) {
         context.getSystemService(ActivityManager::class.java)?.isLowRamDevice != true
     }
-    // Each segment's x and width, measured, for the sliding highlight.
-    val bounds = remember(choices) { mutableStateMapOf<Int, Pair<Dp, Dp>>() }
+    // Each segment's (x, y) and (width, height), measured, for the sliding highlight.
+    val bounds = remember(choices) { mutableStateMapOf<Int, Pair<Pair<Dp, Dp>, Pair<Dp, Dp>>>() }
     val selected = choices.indexOf(value).coerceAtLeast(0)
     var focusedIndex by remember(choices) { mutableStateOf(selected) }
     LaunchedEffect(selected, focused) {
@@ -113,8 +117,9 @@ fun <T> SegmentedChoice(
         }
     }
     val motion = if (slide) tween<Dp>(HIGHLIGHT_DURATION_MS) else snap()
-    val thumbX by animateDpAsState(bounds[highlightIndex]?.first ?: 0.dp, motion, label = "thumbX")
-    val thumbWidth by animateDpAsState(bounds[highlightIndex]?.second ?: 0.dp, motion, label = "thumbWidth")
+    val thumbX by animateDpAsState(bounds[highlightIndex]?.first?.first ?: 0.dp, motion, label = "thumbX")
+    val thumbY by animateDpAsState(bounds[highlightIndex]?.first?.second ?: 0.dp, motion, label = "thumbY")
+    val thumbWidth by animateDpAsState(bounds[highlightIndex]?.second?.first ?: 0.dp, motion, label = "thumbWidth")
     val thumbColor by animateColorAsState(
         when {
             focused -> com.weenas.castbay.ui.theme.Palette.Focus
@@ -160,7 +165,7 @@ fun <T> SegmentedChoice(
                 }
             }
             .focusable(interactionSource = interaction)
-            .clip(PILL)
+            .clip(if (wrap) RoundedCornerShape(26.dp) else PILL)
             .background(com.weenas.castbay.ui.theme.Palette.Fill)
             .padding(4.dp)
             .drawWithContent {
@@ -170,7 +175,7 @@ fun <T> SegmentedChoice(
                 if (width > 0) {
                     drawRoundRect(
                         color = thumbColor,
-                        topLeft = Offset(thumbX.toPx(), 0f),
+                        topLeft = Offset(thumbX.toPx(), thumbY.toPx()),
                         size = Size(width, height),
                         cornerRadius = CornerRadius(minOf(width, height) / 2)
                     )
@@ -178,7 +183,7 @@ fun <T> SegmentedChoice(
                 drawContent()
             }
     ) {
-        Row {
+        val segmentContent: @Composable () -> Unit = {
             choices.forEachIndexed { index, choice ->
                 Box(
                     contentAlignment = Alignment.Center,
@@ -188,7 +193,8 @@ fun <T> SegmentedChoice(
                         .bringIntoViewRequester(requesters[index])
                         .onPlaced { placed ->
                             bounds[index] = with(density) {
-                                placed.positionInParent().x.toDp() to placed.size.width.toDp()
+                                (placed.positionInParent().x.toDp() to placed.positionInParent().y.toDp()) to
+                                    (placed.size.width.toDp() to placed.size.height.toDp())
                             }
                         }
                         // Taps for touch screens; not focusable, so the remote treats the row as one.
@@ -213,6 +219,11 @@ fun <T> SegmentedChoice(
                     )
                 }
             }
+        }
+        if (wrap) {
+            FlowRow { segmentContent() }
+        } else {
+            Row { segmentContent() }
         }
     }
 }

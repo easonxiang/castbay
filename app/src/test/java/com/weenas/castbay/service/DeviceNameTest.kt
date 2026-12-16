@@ -60,10 +60,31 @@ class DeviceNameTest {
     }
 
     @Test
-    fun debugBuildsUseBrandPresetWithoutDevSuffix() {
-        assertEquals("映湾投屏", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = true))
-        assertEquals("映灣投屏", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = true))
-        assertEquals("CastBay", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = true))
+    fun debugBuildsKeepDevSuffixOnBrandPreset() {
+        assertEquals("映湾投屏 Dev", DeviceName.initialName(Locale.forLanguageTag("zh-CN"), debugBuild = true))
+        assertEquals("映灣投屏 Dev", DeviceName.initialName(Locale.forLanguageTag("zh-TW"), debugBuild = true))
+        assertEquals("CastBay Dev", DeviceName.initialName(Locale.forLanguageTag("en-US"), debugBuild = true))
+    }
+
+    @Test
+    fun migrateToKeyMapsAnyLocalizedPresetAndPreservesCustomNames() {
+        assertEquals(DeviceName.PRESET_BRAND, DeviceName.migrateToKey("映湾投屏"))
+        assertEquals(DeviceName.PRESET_BRAND, DeviceName.migrateToKey("映湾投屏 Dev"))
+        assertEquals(DeviceName.PRESET_BRAND, DeviceName.migrateToKey("CastBay"))
+        assertEquals(DeviceName.PRESET_BRAND, DeviceName.migrateToKey("CastBay Dev"))
+        assertEquals(DeviceName.PRESET_LIVING_ROOM, DeviceName.migrateToKey("客厅"))
+        assertEquals(DeviceName.PRESET_LIVING_ROOM, DeviceName.migrateToKey("Living Room"))
+        assertEquals(DeviceName.PRESET_OUTDOOR, DeviceName.migrateToKey("屋外"))
+        assertEquals("Balcony", DeviceName.migrateToKey("Balcony"))
+    }
+
+    @Test
+    fun resolveNameLocalizesPresetKeysAndKeepsCustomNames() {
+        assertEquals("CastBay", DeviceName.resolveName(DeviceName.PRESET_BRAND, Locale.forLanguageTag("en-US"), debugBuild = false))
+        assertEquals("映湾投屏", DeviceName.resolveName(DeviceName.PRESET_BRAND, Locale.forLanguageTag("zh-CN"), debugBuild = false))
+        assertEquals("Living Room", DeviceName.resolveName(DeviceName.PRESET_LIVING_ROOM, Locale.forLanguageTag("en-US"), debugBuild = false))
+        assertEquals("客廳", DeviceName.resolveName(DeviceName.PRESET_LIVING_ROOM, Locale.forLanguageTag("zh-TW"), debugBuild = false))
+        assertEquals("Balcony", DeviceName.resolveName("Balcony", Locale.forLanguageTag("en-US"), debugBuild = false))
     }
 
     @Test
