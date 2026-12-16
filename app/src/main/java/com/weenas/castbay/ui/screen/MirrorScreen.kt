@@ -168,6 +168,36 @@ fun MirrorScreen(viewModel: AirPlayViewModel) {
         return
     }
 
+    if (BuildConfig.REMOTE_CAST_ENABLED && photoState.localFile != null &&
+        (photoState.contentType.startsWith("video/") || photoState.contentType.startsWith("audio/"))) {
+        BackHandler { viewModel.dismissBrowserPhoto() }
+        val context = LocalContext.current
+        val file = photoState.localFile!!
+        var player by remember(file) { mutableStateOf<androidx.media3.exoplayer.ExoPlayer?>(null) }
+        DisposableEffect(file) {
+            player = com.weenas.castbay.service.BrowserSpacePlayback.open(context, file)
+            onDispose { com.weenas.castbay.service.BrowserSpacePlayback.close(); player = null }
+        }
+        Box(Modifier.fillMaxSize().background(Color.Black)) {
+            AndroidView(
+                factory = { ctx -> PlayerView(ctx).apply {
+                    useController = true
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    isFocusable = true
+                    isFocusableInTouchMode = true
+                    requestFocus()
+                } },
+                update = { it.player = player },
+                modifier = Modifier.fillMaxSize()
+            )
+            if (photoState.contentType.startsWith("audio/")) {
+                Text(photoState.fileName, color = Color.White, fontSize = 28.sp,
+                    modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        return
+    }
+
     if (BuildConfig.REMOTE_CAST_ENABLED && photoState.contentType == "application/pdf" &&
         photoState.bitmap != null && photoState.pdfPageCount > 0) {
         BackHandler { viewModel.dismissBrowserPhoto() }

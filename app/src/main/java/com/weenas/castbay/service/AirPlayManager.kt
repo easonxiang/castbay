@@ -1427,6 +1427,19 @@ class AirPlayManager private constructor(private val context: Context) {
         browserCastReceiver?.answerApproval(allow, alwaysAllow)
     }
 
+    fun fileSpaceEnabled(): Boolean = context.getSharedPreferences("browser_file_space_settings", Context.MODE_PRIVATE).getBoolean("enabled", true)
+    fun setFileSpaceEnabled(enabled: Boolean) {
+        context.getSharedPreferences("browser_file_space_settings", Context.MODE_PRIVATE).edit().putBoolean("enabled", enabled).apply()
+        browserCastReceiver?.setFileSpaceEnabled(enabled)
+        if (!enabled) BrowserFileSpace.get(context).clear()
+    }
+    fun fileSpaceUsage(): List<Triple<String, String, Long>> = BrowserFileSpace.get(context).owners().map { (owner, bytes) ->
+        Triple(owner, BrowserCastTvTrustStore(context).find(owner)?.displayName?.takeIf { it.isNotBlank() } ?: owner.take(8), bytes)
+    }
+    fun clearFileSpace(owner: String?) {
+        browserCastReceiver?.clearFileSpace(owner) ?: BrowserFileSpace.get(context).clear(owner)
+    }
+
     fun trustedBrowserAccounts(): List<BrowserCastTrustedAccount> = BrowserCastTvTrustStore(context).load()
 
     fun revokeTrustedBrowserAccount(pairwiseId: String) {
@@ -1435,6 +1448,7 @@ class AirPlayManager private constructor(private val context: Context) {
             return
         }
         BrowserCastTvTrustStore(context).remove(pairwiseId)
+        BrowserFileSpace.get(context).clear(pairwiseId)
         Thread({
             val url = context.getString(com.weenas.castbay.R.string.remote_cast_url).trimEnd('/')
             val identity = BrowserCastTvIdentity(context, url, okhttp3.OkHttpClient())
