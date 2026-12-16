@@ -133,7 +133,7 @@ object DeviceName {
 
     /** Uses the system locale even if CastBay's in-app language was explicitly changed. */
     fun systemLocale(): Locale {
-        val configuration = Resources.getSystem().configuration
+        val configuration = Resources.getSystem()?.configuration ?: return Locale.getDefault()
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             configuration.locales.get(0) ?: Locale.getDefault()
         } else {
