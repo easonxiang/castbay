@@ -6,6 +6,8 @@ import com.weenas.castbay.BuildConfig
 data class ReceiverSettings(
     /** The name the user chose; senders see [advertisedName]. */
     val deviceName: String = DeviceName.BRAND,
+    /** Last custom device name entered by the user, preserved across preset switches. */
+    val customDeviceName: String = "",
     /** Add the TV's own name after [deviceName], so several TVs on one network tell apart. */
     val appendTvName: Boolean = true,
     /** The TV's device name (or model), read from the system on load; not stored. */
@@ -180,6 +182,7 @@ class ReceiverSettingsStore(context: Context) {
 
     fun load() = ReceiverSettings(
         deviceName = loadDeviceName(),
+        customDeviceName = preferences.getString("custom_device_name", null).orEmpty().trim().take(DeviceName.MAX_CUSTOM_LENGTH),
         appendTvName = preferences.getBoolean("append_tv_name", true),
         tvName = tvName,
         // Values from older versions (e.g. "4K") fall back to Auto.
@@ -245,6 +248,7 @@ class ReceiverSettingsStore(context: Context) {
     fun save(settings: ReceiverSettings) {
         preferences.edit()
             .putString("device_name", settings.deviceName.trim().ifBlank { DeviceName.BRAND })
+            .putString("custom_device_name", settings.customDeviceName.trim().take(DeviceName.MAX_CUSTOM_LENGTH))
             .putBoolean("append_tv_name", settings.appendTvName)
             .putString("resolution", settings.resolution)
             .putString("frame_rate", settings.frameRate)

@@ -174,9 +174,16 @@ private val SettingsTab.note: Int?
 
 @Composable
 private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: AirPlayViewModel) {
-    DeviceNameSetting(value = settings.deviceName) { name ->
-        viewModel.updateSettings { it.copy(deviceName = name) }
-    }
+    DeviceNameSetting(
+        deviceName = settings.deviceName,
+        customDeviceName = settings.customDeviceName,
+        onPresetSelected = { preset ->
+            viewModel.updateSettings { it.copy(deviceName = preset) }
+        },
+        onCustomSaved = { custom ->
+            viewModel.updateSettings { it.copy(deviceName = custom, customDeviceName = custom) }
+        }
+    )
     SwitchSetting(stringResource(R.string.setting_append_tv_name), settings.appendTvName) { enabled ->
         viewModel.updateSettings { it.copy(appendTvName = enabled) }
     }
@@ -444,15 +451,135 @@ fun <T> ChoiceSetting(
     }
 }
 
+private enum class DeviceNameOption(val labelRes: Int) {
+    LIVING_ROOM(R.string.device_name_living_room),
+    MASTER_BEDROOM(R.string.device_name_master_bedroom),
+    SECOND_BEDROOM(R.string.device_name_second_bedroom),
+    STUDY(R.string.device_name_study),
+    OUTDOOR(R.string.device_name_outdoor),
+    CUSTOM(R.string.device_name_custom),
+}
+
 @Composable
-fun DeviceNameSetting(value: String, modifier: Modifier = Modifier, onSaved: (String) -> Unit) {
-    TextSetting(
-        value = value,
-        modifier = modifier,
-        label = stringResource(R.string.setting_device_name),
-        canSave = { it.isNotBlank() },
-        onSaved = onSaved
+fun DeviceNameSetting(
+    deviceName: String,
+    customDeviceName: String,
+    modifier: Modifier = Modifier,
+    onPresetSelected: (String) -> Unit,
+    onCustomSaved: (String) -> Unit
+) {
+    val presetLabels = mapOf(
+        DeviceNameOption.LIVING_ROOM to stringResource(R.string.device_name_living_room),
+        DeviceNameOption.MASTER_BEDROOM to stringResource(R.string.device_name_master_bedroom),
+        DeviceNameOption.SECOND_BEDROOM to stringResource(R.string.device_name_second_bedroom),
+        DeviceNameOption.STUDY to stringResource(R.string.device_name_study),
+        DeviceNameOption.OUTDOOR to stringResource(R.string.device_name_outdoor),
     )
+    val selectedOption = presetLabels.entries.firstOrNull { it.value == deviceName }?.key
+        ?: DeviceNameOption.CUSTOM
+    var showCustomDialog by remember { mutableStateOf(false) }
+
+    Column(modifier = modifier) {
+        SettingLine(stringResource(R.string.setting_device_name)) {
+            SegmentedChoice(
+                value = selectedOption,
+                choices = DeviceNameOption.entries,
+                display = { stringResource(it.labelRes) },
+                onSelected = { option ->
+                    if (option == DeviceNameOption.CUSTOM) {
+                        showCustomDialog = true
+                    } else {
+                        presetLabels[option]?.let(onPresetSelected)
+                    }
+                }
+            )
+        }
+        if (selectedOption == DeviceNameOption.CUSTOM && deviceName.isNotBlank()) {
+            Text(
+                text = stringResource(R.string.setting_device_name_custom_value, deviceName),
+                color = Color.Gray,
+                fontSize = 14.sp
+            )
+        }
+    }
+
+    if (showCustomDialog) {
+        val prefill = customDeviceName.ifBlank {
+            if (selectedOption == DeviceNameOption.CUSTOM) deviceName else ""
+        }
+        CustomDeviceNameDialog(
+            initialValue = prefill,
+            onDismiss = { showCustomDialog = false },
+            onConfirm = { saved ->
+                showCustomDialog = false
+                onCustomSaved(saved)
+            }
+        )
+    }
+}
+
+@Composable
+private fun CustomDeviceNameDialog(
+    initialValue: String,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit
+) {
+    val clippedInitial = initialValue.take(com.weenas.castbay.service.DeviceName.MAX_CUSTOM_LENGTH)
+    var editing by remember(clippedInitial) {
+        mutableStateOf(TextFieldValue(clippedInitial, TextRange(clippedInitial.length)))
+    }
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    LaunchedEffect(Unit) {
+        focusRequester.requestFocus()
+        keyboard?.show()
+    }
+    val trimmed = editing.text.trim()
+    val canSave = trimmed.isNotEmpty()
+    val confirm = {
+        if (canSave) {
+            keyboard?.hide()
+            onConfirm(trimmed)
+        }
+    }
+
+    com.weenas.castbay.ui.CastBayDialog(onDismiss = onDismiss, showBrand = false) {
+        Text(
+            text = stringResource(R.string.setting_device_name),
+            color = Color.White,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        OutlinedTextField(
+            value = editing,
+            onValueChange = { changed ->
+                val limited = changed.text.take(com.weenas.castbay.service.DeviceName.MAX_CUSTOM_LENGTH)
+                editing = if (limited == changed.text) {
+                    changed
+                } else {
+                    TextFieldValue(limited, TextRange(limited.length))
+                }
+            },
+            placeholder = { Text(stringResource(R.string.setting_device_name_custom_hint)) },
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
+            keyboardActions = KeyboardActions(onDone = { confirm() }),
+            modifier = Modifier
+                .width(420.dp)
+                .focusRequester(focusRequester)
+        )
+        Spacer(modifier = Modifier.height(24.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+            HomeButton(stringResource(R.string.setting_device_name_cancel), muted = true) {
+                keyboard?.hide()
+                onDismiss()
+            }
+            HomeButton(stringResource(R.string.setting_device_name_confirm), muted = !canSave) {
+                confirm()
+            }
+        }
+    }
 }
 
 /**

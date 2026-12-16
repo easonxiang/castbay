@@ -19,14 +19,14 @@ object DeviceName {
     private const val MAX_MDNS_LABEL_BYTES = 63
     private const val MAX_BYTES = MAX_MDNS_LABEL_BYTES - RAOP_PREFIX_BYTES
 
+    const val MAX_CUSTOM_LENGTH = 16
+
     /** Default name for a genuinely new installation, based on the device locale. */
-    fun initialName(locale: Locale, debugBuild: Boolean): String {
-        val localizedName = when {
-            locale.language != "zh" -> "CastBay"
-            locale.script.equals("Hant", ignoreCase = true) || locale.country in TRADITIONAL_CHINESE_REGIONS -> "映灣投屏"
-            else -> "映湾投屏"
-        }
-        return if (debugBuild) "$localizedName Dev" else localizedName
+    fun initialName(locale: Locale, debugBuild: Boolean = false): String = when {
+        locale.language == "ja" -> "リビング"
+        locale.language != "zh" -> "Living Room"
+        locale.script.equals("Hant", ignoreCase = true) || locale.country in TRADITIONAL_CHINESE_REGIONS -> "客廳"
+        else -> "客厅"
     }
 
     /** Uses the system locale even if CastBay's in-app language was explicitly changed. */

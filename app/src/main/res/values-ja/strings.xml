@@ -119,6 +119,16 @@
     <string name="section_playback">再生</string>
     <string name="section_playback_note">これらの設定はすぐに反映されます。キャスト中にリモコンの ↓ またはメニューボタンを押しても変更できます。</string>
     <string name="setting_device_name">デバイス名</string>
+    <string name="device_name_living_room">リビング</string>
+    <string name="device_name_master_bedroom">主寝室</string>
+    <string name="device_name_second_bedroom">寝室2</string>
+    <string name="device_name_study">書斎</string>
+    <string name="device_name_outdoor">屋外</string>
+    <string name="device_name_custom">カスタム</string>
+    <string name="setting_device_name_custom_value">カスタム：%1$s</string>
+    <string name="setting_device_name_custom_hint">デバイス名を入力（16文字以内）</string>
+    <string name="setting_device_name_cancel">キャンセル</string>
+    <string name="setting_device_name_confirm">確認</string>
     <string name="setting_resolution">最大解像度</string>
     <string name="setting_frame_rate">最大フレームレート</string>
     <string name="setting_codec">コーデック</string>

@@ -136,6 +136,16 @@
     <string name="section_playback">Playback</string>
     <string name="section_playback_note">These apply right away. While casting, press Down or Menu on the remote to change them.</string>
     <string name="setting_device_name">Device Name</string>
+    <string name="device_name_living_room">Living Room</string>
+    <string name="device_name_master_bedroom">Master Bedroom</string>
+    <string name="device_name_second_bedroom">Second Bedroom</string>
+    <string name="device_name_study">Study</string>
+    <string name="device_name_outdoor">Outdoor</string>
+    <string name="device_name_custom">Custom</string>
+    <string name="setting_device_name_custom_value">Custom: %1$s</string>
+    <string name="setting_device_name_custom_hint">Enter device name (up to 16 chars)</string>
+    <string name="setting_device_name_cancel">Cancel</string>
+    <string name="setting_device_name_confirm">Confirm</string>
     <string name="setting_resolution">Maximum Resolution</string>
     <string name="setting_frame_rate">Maximum Frame Rate</string>
     <string name="setting_codec">Codec</string>

@@ -121,6 +121,16 @@
     <string name="section_playback">播放</string>
     <string name="section_playback_note">立即生效。投放時也可按遙控器的下鍵或選單鍵修改。</string>
     <string name="setting_device_name">裝置名稱</string>
+    <string name="device_name_living_room">客廳</string>
+    <string name="device_name_master_bedroom">主臥</string>
+    <string name="device_name_second_bedroom">次臥</string>
+    <string name="device_name_study">書房</string>
+    <string name="device_name_outdoor">戶外</string>
+    <string name="device_name_custom">自訂</string>
+    <string name="setting_device_name_custom_value">自訂：%1$s</string>
+    <string name="setting_device_name_custom_hint">輸入裝置名稱（最多 16 字）</string>
+    <string name="setting_device_name_cancel">取消</string>
+    <string name="setting_device_name_confirm">確認</string>
     <string name="setting_resolution">最高解析度</string>
     <string name="resolution_2160p_test">2160p（實驗，限 30 影格/秒）</string>
     <string name="setting_frame_rate">最高影格率</string>
