@@ -245,7 +245,8 @@ data class BrowserPhotoTransferState(
     val bitmap: android.graphics.Bitmap? = null,
     val contentType: String = "",
     val pdfPageIndex: Int = 0,
-    val pdfPageCount: Int = 0
+    val pdfPageCount: Int = 0,
+    val localFile: File? = null
 ) {
     enum class Phase { IDLE, RECEIVING, COMPLETE }
 }

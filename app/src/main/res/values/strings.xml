@@ -170,6 +170,7 @@
     <string name="web_cast_init_failed">Could not start browser casting on this TV.</string>
     <string name="web_cast_direct_failed">The direct media connection failed. Check that both devices can reach each other on the network.</string>
     <string name="web_cast_request_title">Wants to cast to this TV</string>
+    <string name="web_cast_request_help_trust">Allowing connects and remembers this account on the TV. You can revoke access in settings.</string>
     <string name="web_cast_request_help">Allowing starts screen mirroring.</string>
     <string name="web_cast_allow">Allow</string>
     <string name="web_cast_reject">Decline</string>
@@ -410,4 +411,9 @@
     <string name="web_pdf_previous">Previous page</string>
     <string name="web_pdf_next">Next page</string>
     <string name="web_pdf_page">Page %1$d of %2$d</string>
+    <string name="file_space_enabled">File space</string>
+    <string name="file_space_usage">Space usage</string>
+    <string name="file_space_clear">Clear</string>
+    <string name="file_space_confirm">Confirm clear</string>
+    <string name="file_space_clear_all">Clear all</string>
 </resources>
