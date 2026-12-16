@@ -1,0 +1,5 @@
+• Refreshed home screen and settings with centered waiting status
+• Device name presets with a custom option
+• No first-run prompt; opt in to usage statistics and crash reports
+• About page adds log upload, network check, protocol and privacy details
+• Improved device discovery and recovery after network interruptions
