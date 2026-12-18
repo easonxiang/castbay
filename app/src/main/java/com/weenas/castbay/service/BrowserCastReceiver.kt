@@ -157,6 +157,8 @@ class BrowserCastReceiver(
     @Volatile private var peer: PeerConnection? = null
     @Volatile private var videoTrack: VideoTrack? = null
     @Volatile private var sink: VideoSink? = null
+    @Volatile private var renderer: SurfaceViewRenderer? = null
+    @Volatile private var playbackStarted = false
     @Volatile private var remoteScreenRotation = 0
     @Volatile private var lastVideoSize = 0 to 0
     private val trackSink = VideoSink { frame ->
@@ -168,6 +170,14 @@ class BrowserCastReceiver(
             lastVideoSize = width to height
             Log.i(TAG, "Browser video geometry: buffer=${frame.buffer.width}x${frame.buffer.height}, frameRotation=${frame.rotation}, screenRotation=${remoteScreenRotation}, rendered=${width}x${height}")
             mainHandler.post { onVideoSizeChanged(width, height) }
+            applyAutoScaling(width, height)
+        }
+        if (!playbackStarted) {
+            // Only enter the playback UI once real frames arrive. The sender
+            // keeps sendonly transceivers with no track while paired, and
+            // onTrack alone would show a black screen.
+            playbackStarted = true
+            videoTrack?.let { postStarted(it) }
         }
         if (rotation == frame.rotation) {
             currentSink.onFrame(frame)
@@ -407,6 +417,22 @@ class BrowserCastReceiver(
 
     private fun normalizedRotation(rotation: Int) = ((rotation % 360) + 360) % 360
 
+    private fun applyAutoScaling(width: Int, height: Int) {
+        val target = renderer ?: return
+        if (width <= 0 || height <= 0) return
+        // Automatic display mode: content close to the TV aspect fills the
+        // screen with minimal crop; anything else fits without distortion.
+        val frameAspect = width.toDouble() / height.toDouble()
+        val tvAspect = 16.0 / 9.0
+        val diff = kotlin.math.abs(frameAspect - tvAspect) / tvAspect
+        val scaling = if (diff <= 0.15) {
+            org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL
+        } else {
+            org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT
+        }
+        mainHandler.post { target.setScalingType(scaling) }
+    }
+
     fun attachRenderer(renderer: SurfaceViewRenderer) {
         val context = eglBase?.eglBaseContext ?: return
         renderer.init(context, null)
@@ -415,10 +441,12 @@ class BrowserCastReceiver(
         // Keep the Surface at its layout size and let WebRTC's renderer apply FIT scaling.
         renderer.setEnableHardwareScaler(false)
         renderer.setScalingType(org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT)
+        this.renderer = renderer
         setVideoSink(renderer)
     }
 
     fun detachRenderer(renderer: SurfaceViewRenderer) {
+        if (this.renderer === renderer) this.renderer = null
         if (sink === renderer) setVideoSink(null)
         renderer.release()
     }
@@ -622,6 +650,7 @@ class BrowserCastReceiver(
     }
 
     private fun releasePeerLocked() {
+        playbackStarted = false
         videoTrack?.let { track ->
             if (sink != null) track.removeSink(trackSink)
             track.setEnabled(false)
@@ -736,6 +765,21 @@ class BrowserCastReceiver(
                     // them while holding this lock: setRemoteDescription's callback needs it too.
                     Log.d(TAG, "Applied remote ICE candidate: ${connection?.addIceCandidate(ice)}")
                 }
+            }
+            "cast-stopped" -> {
+                // The sender stopped the current cast but keeps the pairing,
+                // peer and data channels. Leave the playback UI without
+                // ending the session or rotating the pairing code.
+                playbackStarted = false
+                lastVideoSize = 0 to 0
+                synchronized(lock) {
+                    videoTrack?.let { track ->
+                        if (sink != null) track.removeSink(trackSink)
+                        track.setEnabled(false)
+                    }
+                    videoTrack = null
+                }
+                postStopped()
             }
             "peer-left", "leave" -> {
                 callbackGenerations.invalidatePeerRequests()
@@ -1191,7 +1235,6 @@ class BrowserCastReceiver(
                         Log.i(TAG, "Received video track: id=${track.id()}, enabled=${track.enabled()}")
                         videoTrack?.let { old -> if (sink != null) old.removeSink(trackSink); old.setEnabled(false) }
                         videoTrack = track.apply { setEnabled(true); if (sink != null) addSink(trackSink) }
-                        postStarted(track)
                     }
                     is AudioTrack -> { Log.i(TAG, "Received audio track: id=${track.id()}"); track.setEnabled(true) }
                 }
