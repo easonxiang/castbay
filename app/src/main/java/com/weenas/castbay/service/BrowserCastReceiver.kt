@@ -155,14 +155,18 @@ class BrowserCastReceiver(
     @Volatile private var terminalSocket: WebSocket? = null
     @Volatile private var terminalGeneration = 0L
     @Volatile private var peer: PeerConnection? = null
+    /** Track owned by the current remote sender transceiver, retained across cast-stopped. */
+    @Volatile private var receiverVideoTrack: VideoTrack? = null
+    /** Track exposed to the playback UI; cleared when the sender stops sharing. */
     @Volatile private var videoTrack: VideoTrack? = null
     @Volatile private var sink: VideoSink? = null
     @Volatile private var renderer: SurfaceViewRenderer? = null
-    @Volatile private var playbackStarted = false
+    private val playbackGate = BrowserCastPlaybackGate()
     @Volatile private var remoteScreenRotation = 0
     @Volatile private var lastVideoSize = 0 to 0
     private val trackSink = VideoSink { frame ->
-        val currentSink = sink ?: return@VideoSink
+        val track = receiverVideoTrack ?: return@VideoSink
+        val currentSink = sink
         val rotation = normalizedRotation(frame.rotation + effectiveScreenRotation(frame))
         val width = if (rotation % 180 == 0) frame.buffer.width else frame.buffer.height
         val height = if (rotation % 180 == 0) frame.buffer.height else frame.buffer.width
@@ -172,19 +176,22 @@ class BrowserCastReceiver(
             mainHandler.post { onVideoSizeChanged(width, height) }
             applyAutoScaling(width, height)
         }
-        if (!playbackStarted) {
-            // Only enter the playback UI once real frames arrive. The sender
-            // keeps sendonly transceivers with no track while paired, and
-            // onTrack alone would show a black screen.
-            playbackStarted = true
-            videoTrack?.let { postStarted(it) }
+        // The probe is attached as soon as onTrack fires, before the playback
+        // UI creates its SurfaceViewRenderer. Otherwise waiting for the first
+        // frame to show that UI would deadlock: no renderer means no sink, and
+        // no sink means no first-frame callback.
+        playbackGate.onFrame()?.let { generation ->
+            Log.i(TAG, "First browser video frame received; starting playback")
+            postStarted(track, generation)
         }
-        if (rotation == frame.rotation) {
-            currentSink.onFrame(frame)
-        } else {
-            frame.retain()
-            val rotatedFrame = org.webrtc.VideoFrame(frame.buffer, rotation, frame.timestampNs)
-            try { currentSink.onFrame(rotatedFrame) } finally { rotatedFrame.release() }
+        if (currentSink != null) {
+            if (rotation == frame.rotation) {
+                currentSink.onFrame(frame)
+            } else {
+                frame.retain()
+                val rotatedFrame = org.webrtc.VideoFrame(frame.buffer, rotation, frame.timestampNs)
+                try { currentSink.onFrame(rotatedFrame) } finally { rotatedFrame.release() }
+            }
         }
     }
     @Volatile private var webRtcPlaybackStats: PlaybackStats? = null
@@ -396,12 +403,7 @@ class BrowserCastReceiver(
 
     fun setVideoSink(value: VideoSink?) {
         synchronized(lock) {
-            val previous = sink
             sink = value
-            videoTrack?.let { track ->
-                if (previous != null) track.removeSink(trackSink)
-                if (value != null) track.addSink(trackSink)
-            }
         }
     }
 
@@ -420,16 +422,12 @@ class BrowserCastReceiver(
     private fun applyAutoScaling(width: Int, height: Int) {
         val target = renderer ?: return
         if (width <= 0 || height <= 0) return
-        // Automatic display mode: content close to the TV aspect fills the
-        // screen with minimal crop; anything else fits without distortion.
-        val frameAspect = width.toDouble() / height.toDouble()
-        val tvAspect = 16.0 / 9.0
-        val diff = kotlin.math.abs(frameAspect - tvAspect) / tvAspect
-        val scaling = if (diff <= 0.15) {
-            org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL
-        } else {
-            org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT
+        val mode = BrowserCastScaleMode.forFrame(width, height)
+        val scaling = when (mode) {
+            BrowserCastScaleMode.FILL -> org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FILL
+            BrowserCastScaleMode.FIT -> org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT
         }
+        Log.i(TAG, "Browser auto scaling selected: $mode for ${width}x$height")
         mainHandler.post { target.setScalingType(scaling) }
     }
 
@@ -443,6 +441,11 @@ class BrowserCastReceiver(
         renderer.setScalingType(org.webrtc.RendererCommon.ScalingType.SCALE_ASPECT_FIT)
         this.renderer = renderer
         setVideoSink(renderer)
+        // The first decoded frame can arrive before this renderer exists. Apply
+        // the remembered geometry now so the initial mode is not stuck at FIT.
+        lastVideoSize.takeIf { it.first > 0 && it.second > 0 }?.let { (width, height) ->
+            applyAutoScaling(width, height)
+        }
     }
 
     fun detachRenderer(renderer: SurfaceViewRenderer) {
@@ -650,11 +653,12 @@ class BrowserCastReceiver(
     }
 
     private fun releasePeerLocked() {
-        playbackStarted = false
-        videoTrack?.let { track ->
-            if (sink != null) track.removeSink(trackSink)
+        playbackGate.stop()
+        receiverVideoTrack?.let { track ->
+            track.removeSink(trackSink)
             track.setEnabled(false)
         }
+        receiverVideoTrack = null
         videoTrack = null
         remoteDescriptionReady = false
         peer?.close()
@@ -770,13 +774,14 @@ class BrowserCastReceiver(
                 // The sender stopped the current cast but keeps the pairing,
                 // peer and data channels. Leave the playback UI without
                 // ending the session or rotating the pairing code.
-                playbackStarted = false
+                Log.i(TAG, "Browser cast stopped; keeping pairing and PeerConnection")
+                playbackGate.stop()
                 lastVideoSize = 0 to 0
                 synchronized(lock) {
-                    videoTrack?.let { track ->
-                        if (sink != null) track.removeSink(trackSink)
-                        track.setEnabled(false)
-                    }
+                    // Keep the transceiver's receiver track and probe sink:
+                    // this PeerConnection is reused for later shares, and
+                    // onTrack is not guaranteed to fire again when its sender
+                    // replaces a track. The renderer is removed with the UI.
                     videoTrack = null
                 }
                 postStopped()
@@ -1233,8 +1238,19 @@ class BrowserCastReceiver(
                 when (val track = transceiver.receiver.track()) {
                     is VideoTrack -> {
                         Log.i(TAG, "Received video track: id=${track.id()}, enabled=${track.enabled()}")
-                        videoTrack?.let { old -> if (sink != null) old.removeSink(trackSink); old.setEnabled(false) }
-                        videoTrack = track.apply { setEnabled(true); if (sink != null) addSink(trackSink) }
+                        val previous = receiverVideoTrack
+                        if (previous !== track) {
+                            previous?.let { old ->
+                                old.removeSink(trackSink)
+                                old.setEnabled(false)
+                            }
+                            receiverVideoTrack = track
+                            // Keep a lightweight probe attached independently
+                            // of the renderer so first-frame detection can
+                            // start the playback UI.
+                            track.addSink(trackSink)
+                        }
+                        videoTrack = track.apply { setEnabled(true) }
                     }
                     is AudioTrack -> { Log.i(TAG, "Received audio track: id=${track.id()}"); track.setEnabled(true) }
                 }
@@ -1387,7 +1403,9 @@ class BrowserCastReceiver(
         if (directSocket == null) mainHandler.removeCallbacks(keepalive)
     }
 
-    private fun postStarted(track: VideoTrack) = mainHandler.post { onStarted(track) }
+    private fun postStarted(track: VideoTrack, generation: Long) = mainHandler.post {
+        if (!closed && receiverVideoTrack === track && playbackGate.isCurrent(generation)) onStarted(track)
+    }
     private fun postStopped() = mainHandler.post { if (!closed) onStopped() }
     private fun postFailure(message: String) = mainHandler.post { if (!closed) onFailure(message) }
     private fun postSignalingReady() = mainHandler.post { if (!closed) onSignalingReady() }
