@@ -69,27 +69,6 @@ class BrowserCastReceiver(
     @Volatile private var requesterName = ""
     @Volatile private var pendingRequester: BrowserCastRequester? = null
     @Volatile private var photoDataChannel: DataChannel? = null
-    @Volatile private var spaceChannel: DataChannel? = null
-    @Volatile private var spaceOwner: String? = null
-    @Volatile private var spaceDisplayOwner: String? = null
-    private val fileSpace = BrowserFileSpace.get(appContext)
-    private val spaceProtocol = BrowserFileSpaceProtocol(appContext, { spaceOwner?.takeIf {
-        tvTrustStore.find(it) != null && appContext.getSharedPreferences("browser_file_space_settings", Context.MODE_PRIVATE).getBoolean("enabled", true)
-    } },
-        { bytes, binary -> spaceChannel?.takeIf { it.state() == DataChannel.State.OPEN }
-            ?.send(DataChannel.Buffer(java.nio.ByteBuffer.wrap(bytes), binary)) == true },
-        { send(JSONObject().put("type", "file.changed")) })
-    private val spaceCleanup = object : Runnable {
-        override fun run() {
-            if (closed) return
-            photoExecutor.execute {
-                runCatching { fileSpace.cleanup() }.getOrNull()?.let { owners ->
-                    if (spaceOwner?.let { it in owners } == true) send(JSONObject().put("type", "file.changed"))
-                }
-            }
-            mainHandler.postDelayed(this, 60_000)
-        }
-    }
     private val photoTransfer = BrowserPhotoTransfer(appContext.cacheDir, { requesterName }, { state ->
         if (state.phase == BrowserPhotoTransferState.Phase.RECEIVING) closePdfDisplay()
         if (state.completedFile == null) mainHandler.post { if (!closed) onPhotoTransferState(state) }
@@ -276,8 +255,6 @@ class BrowserCastReceiver(
     private var eglBase: EglBase? = null
 
     fun start() {
-        mainHandler.removeCallbacks(spaceCleanup)
-        mainHandler.post(spaceCleanup)
         val (requestGeneration, pendingState) = pairingStateMachine.beginRefresh()
         val previousCode = pendingState.displayedCode
         closed = false
@@ -301,10 +278,7 @@ class BrowserCastReceiver(
             tvSessionToken = runCatching { tvIdentity.authenticate() }.getOrNull()
             tvSessionToken?.let { token ->
                 tvIdentity.grants(token)?.let { remote ->
-                    val before = tvTrustStore.load().map { it.pairwiseId }.toSet()
                     tvTrustStore.reconcile(remote)
-                    val after = tvTrustStore.load().map { it.pairwiseId }.toSet()
-                    (before - after).forEach { fileSpace.clear(it) }
                 }
             }
             if (!isCurrent(requestGeneration)) return@execute
@@ -517,13 +491,6 @@ class BrowserCastReceiver(
     fun endSession() {
         callbackGenerations.invalidatePeerRequests()
         photoTransfer.clear()
-        spaceProtocol.close()
-        BrowserSpacePlayback.close()
-        spaceOwner = null
-        spaceDisplayOwner = null
-        spaceChannel = null
-        mainHandler.removeCallbacks(spaceCleanup)
-        if (!closed) mainHandler.post(spaceCleanup)
         closePdfDisplay()
         requesterName = ""
         pendingRequester = null
@@ -540,9 +507,7 @@ class BrowserCastReceiver(
     }
 
     fun dismissPhoto() {
-        spaceDisplayOwner = null
         photoTransfer.clear()
-        BrowserSpacePlayback.close()
         closePdfDisplay()
         onPhotoTransferState(BrowserPhotoTransferState())
     }
@@ -586,8 +551,6 @@ class BrowserCastReceiver(
 
     fun revokeTrustedBrowserAccount(pairwiseId: String) {
         tvTrustStore.remove(pairwiseId)
-        fileSpace.clear(pairwiseId)
-        if (spaceOwner == pairwiseId) endSession()
         trustExecutor.execute {
             val token = tvSessionToken ?: tvIdentity.authenticate()?.also { tvSessionToken = it }
             if (token != null && !tvIdentity.revoke(pairwiseId, token)) {
@@ -601,12 +564,6 @@ class BrowserCastReceiver(
         callbackGenerations.invalidatePeerRequests()
         callbackGenerations.invalidateDirectSockets()
         photoTransfer.clear()
-        spaceProtocol.close()
-        BrowserSpacePlayback.close()
-        spaceOwner = null
-        spaceDisplayOwner = null
-        spaceChannel = null
-        mainHandler.removeCallbacks(spaceCleanup)
         closePdfDisplay()
         requesterName = ""
         pendingRequester = null
@@ -674,19 +631,10 @@ class BrowserCastReceiver(
         }
         val message = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (message.optString("type")) {
-            "file.list", "file.quota", "file.show", "file.delete", "file.setExpiry", "file.control", "file.download" -> {
-                val owner = spaceOwner
-                if (owner != null && tvTrustStore.find(owner) != null) {
-                    photoExecutor.execute { handleSpaceCommand(owner, message) }
-                }
-            }
             "joined" -> Log.d(TAG, "Browser-cast receiver joined signaling room")
             "keepalive" -> Unit
             "direct-invite" -> handleDirectInvite(message)
             "peer-joined" -> {
-                spaceOwner = null
-                spaceDisplayOwner = null
-                spaceProtocol.close()
                 Log.i(TAG, "A browser requested to cast to this TV")
                 val requester = parseRequester(message, appContext.getString(com.weenas.castbay.R.string.avatar_origin))
                 val pairwiseId = requester.pairwiseId
@@ -701,15 +649,11 @@ class BrowserCastReceiver(
                     trustExecutor.execute {
                         val remoteGrants = tvIdentity.grants(token)
                         val trusted = remoteGrants?.let { remote ->
-                            val before = tvTrustStore.load().map { it.pairwiseId }.toSet()
                             tvTrustStore.reconcile(remote)
-                            val after = tvTrustStore.load().map { it.pairwiseId }.toSet()
-                            (before - after).forEach { fileSpace.clear(it) }
                             BrowserCastTrustPolicy.isAllowed(pairwiseId, version, tvTrustStore.load(), remote)
                         } == true
                         if (closed || !callbackGenerations.isCurrentPeerRequest(generation)) return@execute
                         if (trusted) {
-                            spaceOwner = pairwiseId
                             requesterProfileStore.refresh(requester)
                             onConnectedRequesterChanged(requesterProfileStore.load())
                             Log.i(TAG, "A previously trusted browser reconnected")
@@ -727,10 +671,8 @@ class BrowserCastReceiver(
                 val requester = pendingGrantRequester
                 if (status == "saved" && pairwiseId != null && version > 0 && requester != null) {
                     tvTrustStore.allow(pairwiseId, version, requester)
-                    spaceOwner = pairwiseId
                     Log.i(TAG, "A browser account was saved in the TV trusted list")
                 } else if (requester != null) {
-                    spaceOwner = null
                     Log.w(TAG, "The TV could not save the trust grant")
                 }
                 pendingGrantRequester = null
@@ -830,8 +772,6 @@ class BrowserCastReceiver(
                         val pairwiseId = event.optString("pairwiseId").takeIf { it.matches(PAIRWISE_ID) }
                         if (pairwiseId != null) {
                             tvTrustStore.remove(pairwiseId)
-                            fileSpace.clear(pairwiseId)
-                            if (spaceOwner == pairwiseId) endSession()
                             Log.i(TAG, "A browser account trust grant was revoked remotely")
                         }
                     }
@@ -867,114 +807,6 @@ class BrowserCastReceiver(
         }, TERMINAL_RECONNECT_DELAY_MS)
     }
 
-    private fun handleSpaceCommand(owner: String, message: JSONObject) {
-        if (spaceOwner != owner || tvTrustStore.find(owner) == null ||
-            !appContext.getSharedPreferences("browser_file_space_settings", Context.MODE_PRIVATE).getBoolean("enabled", true)) return
-        val requestId = message.optString("requestId").takeIf { BrowserFileSpace.isId(it) } ?: return
-        val type = message.optString("type")
-        val id = message.optString("fileId")
-        val result = JSONObject().put("type", "file.result").put("requestId", requestId).put("operation", type)
-        try {
-            when (type) {
-                "file.list" -> {
-                    val all = fileSpace.list(owner)
-                    val offset = message.optInt("offset", 0).coerceIn(0, all.size)
-                    val entries = all.drop(offset).take(50)
-                    result.put("nextOffset", if (offset + entries.size < all.size) offset + entries.size else JSONObject.NULL)
-                    result.put("files", org.json.JSONArray().apply { entries.forEach { put(it.json()) } })
-                    result.put("quota", fileSpace.quota(owner))
-                }
-                "file.download" -> {
-                    val transfer = message.optString("transferId")
-                    if (!BrowserFileSpace.isId(transfer)) error("invalid_action")
-                    spaceProtocol.text(JSONObject().put("type", "file.download").put("transferId", transfer).put("fileId", id).toString())
-                    return
-                }
-                "file.quota" -> result.put("quota", fileSpace.quota(owner))
-                "file.delete" -> check(fileSpace.delete(owner, id)) { "not_found" }
-                "file.setExpiry" -> check(fileSpace.setExpiry(owner, id, message.optLong("expiresAt", 0))) { "invalid_expiry" }
-                "file.show" -> {
-                    val entry = fileSpace.get(owner, id) ?: error("not_found")
-                    mainHandler.post {
-                        val reason = when {
-                            closed || spaceOwner != owner || tvTrustStore.find(owner) == null -> "not_found"
-                            !canStart() -> "receiver_busy"
-                            !runCatching { showSpaceEntry(entry) }.getOrDefault(false) -> "unsupported_codec"
-                            else -> null
-                        }
-                        result.put("ok", reason == null)
-                        if (reason != null) result.put("reason", reason)
-                        send(result)
-                    }
-                    return
-                }
-                "file.control" -> {
-                    val action = message.optString("action")
-                    require(action in setOf("pause", "resume", "stop", "next", "previous")) { "invalid_action" }
-                    require(spaceDisplayOwner == owner) { "not_found" }
-                    mainHandler.post {
-                        if (!closed && spaceOwner == owner) when (action) {
-                            "next", "previous" -> renderPdfPageForSpace(action == "next")
-                            "stop" -> dismissPhoto()
-                            else -> BrowserSpacePlayback.control(action)
-                        }
-                    }
-                }
-                else -> error("invalid_action")
-            }
-            result.put("ok", true)
-            if (type == "file.delete" || type == "file.setExpiry") send(JSONObject().put("type", "file.changed"))
-        } catch (e: Exception) {
-            result.put("ok", false).put("reason", e.message?.takeIf { it in setOf("not_found", "invalid_expiry", "invalid_action") } ?: "storage_unavailable")
-        }
-        send(result)
-    }
-
-    private fun showSpaceEntry(entry: BrowserFileSpace.Entry): Boolean {
-        if (!canStart() || !entry.file.isFile) return false
-        closePdfDisplay()
-        val state = BrowserPhotoTransferState(phase = BrowserPhotoTransferState.Phase.COMPLETE,
-            fileName = entry.name, senderName = requesterName, receivedBytes = entry.size, totalBytes = entry.size,
-            contentType = entry.mime, localFile = entry.file)
-        when {
-            entry.mime == "application/pdf" -> {
-                val page = runCatching { openPdfAndRenderFirstPage(entry.file) }.getOrNull() ?: return false
-                val display = state.copy(bitmap = page.bitmap, pdfPageCount = page.pageCount)
-                pdfDisplayState = display
-                onPhotoTransferState(display)
-            }
-            entry.mime.startsWith("image/") -> {
-                val bitmap = runCatching { decodePhoto(entry.file) }.getOrNull() ?: return false
-                onPhotoTransferState(state.copy(bitmap = bitmap))
-            }
-            else -> onPhotoTransferState(state)
-        }
-        spaceDisplayOwner = spaceOwner
-        return true
-    }
-
-    private fun renderPdfPageForSpace(next: Boolean) {
-        val current = pdfDisplayState ?: return
-        renderPdfPage(current.pdfPageIndex + if (next) 1 else -1)?.let(onPhotoTransferState)
-    }
-
-    fun setFileSpaceEnabled(enabled: Boolean) {
-        appContext.getSharedPreferences("browser_file_space_settings", Context.MODE_PRIVATE)
-            .edit().putBoolean("enabled", enabled).apply()
-        if (!enabled) {
-            fileSpace.clear()
-            if (spaceOwner != null) endSession()
-        }
-    }
-
-    fun clearFileSpace(owner: String?) {
-        fileSpace.clear(owner)
-        val activeOwner = spaceOwner
-        if (activeOwner != null && (owner == null || owner == activeOwner)) {
-            send(JSONObject().put("type", "file.changed"))
-        }
-    }
-
     private fun handleDirectInvite(message: JSONObject) {
         val inviteId = message.optString("inviteId").takeIf { it.matches(INVITE_ID) } ?: return
         val roomId = message.optString("roomId").takeIf { it.matches(ROOM_ID) } ?: return rejectInvite(inviteId)
@@ -985,7 +817,6 @@ class BrowserCastReceiver(
         if (expiresAt <= System.currentTimeMillis() || !canStart()) return rejectInvite(inviteId)
         val token = tvSessionToken ?: return rejectInvite(inviteId)
         if (tvTrustStore.find(pairwiseId)?.version != version) return rejectInvite(inviteId)
-        spaceOwner = pairwiseId
         val requester = message.optJSONObject("requester")?.let { parseRequester(JSONObject().put("requester", it), appContext.getString(com.weenas.castbay.R.string.avatar_origin)) }
         val directGeneration = callbackGenerations.nextDirectSocket()
         val request = Request.Builder()
@@ -1143,8 +974,8 @@ class BrowserCastReceiver(
             override fun onAddStream(stream: MediaStream) = Unit
             override fun onRemoveStream(stream: MediaStream) = Unit
             override fun onDataChannel(channel: DataChannel) {
-                when (channel.label()) {
-                    SCREEN_METADATA_CHANNEL -> {
+                when (BrowserCastDataChannelPolicy.classify(channel.label())) {
+                    BrowserCastDataChannelPolicy.Kind.SCREEN_METADATA -> {
                         Log.i(TAG, "Screen orientation data channel opened")
                         channel.registerObserver(object : DataChannel.Observer {
                             override fun onBufferedAmountChange(previousAmount: Long) = Unit
@@ -1162,32 +993,7 @@ class BrowserCastReceiver(
                             }
                         })
                     }
-                    SPACE_CHANNEL -> {
-                        spaceChannel = channel
-                        channel.registerObserver(object : DataChannel.Observer {
-                            override fun onBufferedAmountChange(previousAmount: Long) = Unit
-                            override fun onStateChange() {
-                                if (channel.state() == DataChannel.State.CLOSED && spaceChannel === channel) {
-                                    spaceChannel = null
-                                    photoExecutor.execute { spaceProtocol.close() }
-                                }
-                            }
-                            override fun onMessage(buffer: DataChannel.Buffer) {
-                                if (closed || buffer.data.remaining() > 16 * 1024 + 4) return
-                                val bytes = ByteArray(buffer.data.remaining())
-                                buffer.data.duplicate().get(bytes)
-                                val binary = buffer.binary
-                                photoExecutor.execute {
-                                    if (closed) return@execute
-                                    if (binary) spaceProtocol.binary(bytes)
-                                    else runCatching { Charsets.UTF_8.newDecoder()
-                                        .onMalformedInput(java.nio.charset.CodingErrorAction.REPORT)
-                                        .decode(java.nio.ByteBuffer.wrap(bytes)).toString() }.getOrNull()?.let(spaceProtocol::text)
-                                }
-                            }
-                        })
-                    }
-                    PHOTO_CHANNEL -> {
+                    BrowserCastDataChannelPolicy.Kind.PHOTO -> {
                         photoDataChannel = channel
                         Log.i(TAG, "Browser photo DataChannel opened")
                         channel.registerObserver(object : DataChannel.Observer {
@@ -1227,7 +1033,7 @@ class BrowserCastReceiver(
                             }
                         })
                     }
-                    else -> Log.w(TAG, "Ignoring unknown browser DataChannel label")
+                    BrowserCastDataChannelPolicy.Kind.IGNORE -> Unit
                 }
             }
             override fun onRenegotiationNeeded() = Unit
@@ -1374,7 +1180,7 @@ class BrowserCastReceiver(
         pdfDisplayState = null
         runCatching { pdfDescriptor?.close() }
         pdfDescriptor = null
-        runCatching { pdfFile?.takeUnless { it.absolutePath.startsWith(java.io.File(appContext.filesDir, "browser-file-space").absolutePath + java.io.File.separator) }?.delete() }
+        runCatching { pdfFile?.delete() }
         pdfFile = null
     }
 
@@ -1414,7 +1220,6 @@ class BrowserCastReceiver(
         private const val TAG = "BrowserCast"
         const val SCREEN_METADATA_CHANNEL = "castbay-screen-metadata"
         const val PHOTO_CHANNEL = "castbay-photo-v1"
-        const val SPACE_CHANNEL = "castbay-file-space-v1"
         private const val MAX_PHOTO_FRAME_BYTES = 16 * 1024 + 4
         private const val MAX_PHOTO_PIXELS = 10_000_000L
         private const val KEEPALIVE_INTERVAL_MS = 25_000L
