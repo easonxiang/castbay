@@ -56,10 +56,6 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
     /** Approved browser sender for the active session; cleared when that session ends. */
     val browserCastConnectedRequester get() = manager.browserCastConnectedRequester
     fun answerBrowserCastRequest(allow: Boolean, alwaysAllow: Boolean = false) = manager.answerBrowserCastRequest(allow, alwaysAllow)
-    fun fileSpaceEnabled() = manager.fileSpaceEnabled()
-    fun setFileSpaceEnabled(enabled: Boolean) = manager.setFileSpaceEnabled(enabled)
-    fun fileSpaceUsage() = manager.fileSpaceUsage()
-    fun clearFileSpace(owner: String?) = manager.clearFileSpace(owner)
     fun trustedBrowserAccounts() = manager.trustedBrowserAccounts()
     fun revokeTrustedBrowserAccount(pairwiseId: String) = manager.revokeTrustedBrowserAccount(pairwiseId)
     val browserPhotoTransferState get() = manager.browserPhotoTransferState

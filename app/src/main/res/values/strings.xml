@@ -411,9 +411,4 @@
     <string name="web_pdf_previous">Previous page</string>
     <string name="web_pdf_next">Next page</string>
     <string name="web_pdf_page">Page %1$d of %2$d</string>
-    <string name="file_space_enabled">File space</string>
-    <string name="file_space_usage">Space usage</string>
-    <string name="file_space_clear">Clear</string>
-    <string name="file_space_confirm">Confirm clear</string>
-    <string name="file_space_clear_all">Clear all</string>
 </resources>

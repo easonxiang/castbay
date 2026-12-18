@@ -402,9 +402,4 @@
     <string name="web_pdf_previous">上一頁</string>
     <string name="web_pdf_next">下一頁</string>
     <string name="web_pdf_page">第 %1$d 頁，共 %2$d 頁</string>
-    <string name="file_space_enabled">檔案空間</string>
-    <string name="file_space_usage">空間用量</string>
-    <string name="file_space_clear">清理</string>
-    <string name="file_space_confirm">確認清理</string>
-    <string name="file_space_clear_all">清理全部</string>
 </resources>
