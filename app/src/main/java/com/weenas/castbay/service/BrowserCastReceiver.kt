@@ -121,6 +121,11 @@ class BrowserCastReceiver(
         .build()
     private val tvIdentity = BrowserCastTvIdentity(appContext, remoteCastBase, client)
     private val tvTrustStore = BrowserCastTvTrustStore(appContext)
+    private val iceServerProvider = BrowserCastIceServerProvider(
+        remoteCastBase = remoteCastBase,
+        client = client,
+        tokenProvider = { runCatching { tvIdentity.authenticate() }.getOrNull() },
+    )
     private val trustExecutor = java.util.concurrent.Executors.newSingleThreadExecutor { runnable ->
         Thread(runnable, "Browser-cast-trust").apply { isDaemon = true }
     }
@@ -865,7 +870,12 @@ class BrowserCastReceiver(
     }
 
     private fun acceptOffer(sdp: String) {
-        val connection = synchronized(lock) { peer ?: createPeerLocked() ?: return }
+        val iceServers = if (synchronized(lock) { peer == null }) {
+            iceServerProvider.getIceServers()
+        } else {
+            emptyList()
+        }
+        val connection = synchronized(lock) { peer ?: createPeerLocked(iceServers) ?: return }
         synchronized(lock) { remoteDescriptionReady = false }
         Log.i(TAG, "Applying offer: audio=${Regex("(?m)^m=audio ").findAll(sdp).count()}, video=${Regex("(?m)^m=video ").findAll(sdp).count()}, candidates=${Regex("(?m)^a=candidate:").findAll(sdp).count()}")
         Log.i(TAG, "Calling setRemoteDescription; signaling=${connection.signalingState()}, ice=${connection.iceConnectionState()}")
@@ -921,7 +931,7 @@ class BrowserCastReceiver(
         }, SessionDescription(SessionDescription.Type.OFFER, sdp))
     }
 
-    private fun createPeerLocked(): PeerConnection? {
+    private fun createPeerLocked(iceServers: List<PeerConnection.IceServer>): PeerConnection? {
         val peerFactory = factory ?: runCatching {
             if (!factoryInitialized) synchronized(FACTORY_LOCK) {
                 if (!factoryInitialized) {
@@ -943,12 +953,8 @@ class BrowserCastReceiver(
             postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_init_failed))
         }.getOrNull()?.also { factory = it } ?: return null
 
-        // STUN provides server-reflexive candidates so a browser outside the TV's LAN can try
-        // a direct WebRTC path. Signaling is relayed by cast.weenas.com; media is not.
-        val iceServers = listOf(
-            PeerConnection.IceServer.builder("stun:stun.cloudflare.com:3478").createIceServer()
-        )
-        val config = PeerConnection.RTCConfiguration(iceServers)
+        val resolvedIceServers = iceServers.ifEmpty { BrowserCastIceServerProvider.fallbackIceServers() }
+        val config = PeerConnection.RTCConfiguration(resolvedIceServers)
             .apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
         return peerFactory.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) {
@@ -1066,6 +1072,7 @@ class BrowserCastReceiver(
                 if (state == PeerConnection.PeerConnectionState.CONNECTED) {
                     peer?.setAudioPlayout(true)
                     peer?.setAudioRecording(false)
+                    logSelectedCandidatePair(peer)
                     send(JSONObject().put("type", "connected"))
                 }
                 if (state == PeerConnection.PeerConnectionState.FAILED) {
@@ -1081,6 +1088,31 @@ class BrowserCastReceiver(
         } ?: run {
             postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_init_failed))
             null
+        }
+    }
+
+    private fun logSelectedCandidatePair(connection: PeerConnection?) {
+        connection?.getStats { report ->
+            val stats = report.statsMap
+            val selectedPairId = stats.values
+                .firstOrNull { it.type == "transport" }
+                ?.members?.get("selectedCandidatePairId") as? String
+                ?: stats.values.firstOrNull {
+                    it.type == "candidate-pair" &&
+                        it.members["selected"] == true &&
+                        it.members["state"] == "succeeded"
+                }?.id
+                ?: return@getStats
+            val pair = stats[selectedPairId] ?: return@getStats
+            val localId = pair.members["localCandidateId"] as? String
+            val remoteId = pair.members["remoteCandidateId"] as? String
+            val localType = localId?.let { stats[it]?.members?.get("candidateType") as? String }
+            val remoteType = remoteId?.let { stats[it]?.members?.get("candidateType") as? String }
+            if (localType == "relay" || remoteType == "relay") {
+                Log.i(TAG, "WebRTC selected candidate pair uses TURN relay: local=$localType, remote=$remoteType")
+            } else {
+                Log.d(TAG, "WebRTC selected candidate pair: local=$localType, remote=$remoteType")
+            }
         }
     }
 
