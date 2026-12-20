@@ -147,7 +147,12 @@ class HlsPlayer(
         override fun onIsPlayingChanged(isPlaying: Boolean) = updateSnapshot()
 
         override fun onPlayerError(error: PlaybackException) {
-            Log.e(TAG, "Playback failed (${error.errorCodeName})", error)
+            val httpCause = error.cause as? androidx.media3.datasource.HttpDataSource.InvalidResponseCodeException
+            if (httpCause != null) {
+                Log.e(TAG, "Playback failed (${error.errorCodeName}, HTTP ${httpCause.responseCode}, host=${httpCause.dataSpec.uri.host})", error)
+            } else {
+                Log.e(TAG, "Playback failed (${error.errorCodeName})", error)
+            }
             com.weenas.castbay.util.UsageStats.failure("video")
             finish(describe(error))
         }
