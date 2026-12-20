@@ -97,8 +97,15 @@ class VideoRenderer(
                 }
             }
             releaseCodecLocked()
-            startCodecIfReadyLocked()
             releasePlaceholderLocked()
+            if (value != null && value.isValid) {
+                // Create/configure MediaCodec on the video handler thread so surfaceCreated() never blocks the main thread.
+                handler.post {
+                    synchronized(lock) {
+                        startCodecIfReadyLocked()
+                    }
+                }
+            }
         }
     }
 
