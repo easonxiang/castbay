@@ -94,9 +94,16 @@ class SsdpServer(private val uuid: String, private val httpPort: () -> Int) {
 
     private fun announceLoop() {
         var sent = 0
+        var lastWarnAt = 0L
         while (running) {
             runCatching { announce { target, location -> Ssdp.alive(target, location) } }
-                .onFailure { Log.w(TAG, "SSDP announcement failed", it) }
+                .onFailure {
+                    val now = android.os.SystemClock.elapsedRealtime()
+                    if (lastWarnAt == 0L || now - lastWarnAt >= ANNOUNCE_WARN_INTERVAL_MS) {
+                        lastWarnAt = now
+                        Log.w(TAG, "SSDP announcement failed", it)
+                    }
+                }
             sent++
             // A quick burst so control points already searching see us, then a steady pace.
             Thread.sleep(if (sent < 3) 1000L else ANNOUNCE_INTERVAL_MS)
@@ -137,5 +144,6 @@ class SsdpServer(private val uuid: String, private val httpPort: () -> Int) {
     private companion object {
         const val TAG = "CastBayDlna"
         const val ANNOUNCE_INTERVAL_MS = 60_000L
+        private const val ANNOUNCE_WARN_INTERVAL_MS = 600_000L
     }
 }
