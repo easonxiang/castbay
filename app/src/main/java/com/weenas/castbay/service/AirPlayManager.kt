@@ -537,7 +537,7 @@ class AirPlayManager private constructor(private val context: Context) {
                 protocolPort.takeIf { it > 0 },
                 records = discoveryRecords,
                 onReady = {
-                    Log.i(TAG, "AirPlay discovery records are visible on the local network")
+                    Log.i(TAG, "AirPlay/RAOP registration callbacks completed; asynchronous mDNS verification is running")
                     mainHandler.removeCallbacks(startupWatchdog)
                     autoRetries = 0
                     if (currentState == AirPlayConnectionState.Registering) {

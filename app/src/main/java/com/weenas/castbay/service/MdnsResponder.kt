@@ -11,9 +11,10 @@ import java.net.MulticastSocket
 import java.net.NetworkInterface
 
 /**
- * Announces the receiver's DNS-SD services by itself, for the TV boxes whose NsdManager answers
- * "internal error" or never answers (#214, #239). The advertiser starts it only after Android's
- * own registration failed, so the two never announce the same names together.
+ * Announces the receiver's DNS-SD services by itself when NsdManager fails to register a service
+ * or when its registration callback cannot be confirmed by self-discovery. The advertiser
+ * withdraws Android's registrations before starting this responder, so the two never announce the
+ * same names together.
  */
 class MdnsResponder(context: Context) {
     private val appContext = context.applicationContext
