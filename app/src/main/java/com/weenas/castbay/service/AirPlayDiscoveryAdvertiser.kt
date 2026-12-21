@@ -325,7 +325,17 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
             }
         }
         registrations.add(listener)
-        nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+        if (com.weenas.castbay.BuildConfig.DEBUG &&
+            preferences.getBoolean("simulate_nsd_false_success", false)
+        ) {
+            // Diagnostic mode: mimic Android calling onServiceRegistered while deliberately
+            // skipping registerService(). This reproduces an NSD false-success condition so
+            // the asynchronous self-check can prove that the built-in responder is visible.
+            record("TEST: simulating false NSD success for $type; no system record is registered")
+            listener.onServiceRegistered(info)
+        } else {
+            nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+        }
     }
 
     /** Verifies both DNS-SD records after registration without blocking receiver startup. */
