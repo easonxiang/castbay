@@ -86,6 +86,13 @@ internal class BrowserCastApprovalGate(
         onPendingChanged(null)
     }
 
+    /** A deliberate trust revocation starts a fresh pairing flow, not the prior rejection cooldown. */
+    fun onTrustRevoked() {
+        synchronized(lock) {
+            lastRejectedAtMs = 0L
+        }
+    }
+
     fun reset() {
         val (wasPending, cancel) = synchronized(lock) {
             val hadPending = pending

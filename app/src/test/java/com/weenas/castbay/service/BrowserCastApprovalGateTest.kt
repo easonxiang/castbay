@@ -122,6 +122,21 @@ class BrowserCastApprovalGateTest {
     }
 
     @Test
+    fun trustRevocationClearsRejectionCooldownForFreshPairing() {
+        val h = Harness()
+        h.gate.onPeerJoined(canStart = true)
+        h.gate.answer(allow = false)
+        assertFalse(h.gate.isPending())
+
+        h.gate.onTrustRevoked()
+        h.gate.onPeerJoined(canStart = true, requester = BrowserCastRequester(displayName = "Alice"))
+
+        assertTrue(h.gate.isPending())
+        assertEquals(listOf(true, false, true), h.pendingEvents)
+        assertEquals(listOf("reject"), h.signals)
+    }
+
+    @Test
     fun busyReceiverAutoRejectsWithoutPrompting() {
         val h = Harness()
         h.gate.onPeerJoined(canStart = false)
