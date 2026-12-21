@@ -66,11 +66,15 @@ class BrowserCastReceiver(
     private var pdfRenderer: PdfRenderer? = null
     private var pdfFile: java.io.File? = null
     private var pdfDisplayState: BrowserPhotoTransferState? = null
+    private val browserDisplayState = BrowserCastDisplayState()
     @Volatile private var requesterName = ""
     @Volatile private var pendingRequester: BrowserCastRequester? = null
     @Volatile private var photoDataChannel: DataChannel? = null
     private val photoTransfer = BrowserPhotoTransfer(appContext.cacheDir, { requesterName }, { state ->
-        if (state.phase == BrowserPhotoTransferState.Phase.RECEIVING) closePdfDisplay()
+        if (state.phase == BrowserPhotoTransferState.Phase.RECEIVING) {
+            browserDisplayState.clear()
+            closePdfDisplay()
+        }
         if (state.completedFile == null) mainHandler.post { if (!closed) onPhotoTransferState(state) }
         state.completedFile?.let { file ->
             photoExecutor.execute {
@@ -88,6 +92,7 @@ class BrowserCastReceiver(
                             }
                         }
                         if (canDisplay) {
+                            browserDisplayState.onFileDisplayCompleted()
                             mainHandler.post {
                                 if (!closed) onPhotoTransferState(displayState)
                             }
@@ -104,7 +109,10 @@ class BrowserCastReceiver(
                     file.delete()
                     if (bitmap != null && !closed) {
                         mainHandler.post {
-                            if (!closed) onPhotoTransferState(state.copy(completedFile = null, bitmap = bitmap))
+                            if (!closed) {
+                                browserDisplayState.onFileDisplayCompleted()
+                                onPhotoTransferState(state.copy(completedFile = null, bitmap = bitmap))
+                            }
                         }
                     } else if (!closed) {
                         mainHandler.post { if (!closed) onPhotoTransferState(BrowserPhotoTransferState()) }
@@ -165,6 +173,11 @@ class BrowserCastReceiver(
         // frame to show that UI would deadlock: no renderer means no sink, and
         // no sink means no first-frame callback.
         playbackGate.onFrame()?.let { generation ->
+            if (browserDisplayState.clearCompletedFileForVideo()) {
+                photoTransfer.clear()
+                closePdfDisplay()
+                Log.i(TAG, "Cleared previous browser file display before starting video playback")
+            }
             Log.i(TAG, "First browser video frame received; starting playback")
             postStarted(track, generation)
         }
@@ -495,6 +508,7 @@ class BrowserCastReceiver(
 
     fun endSession() {
         callbackGenerations.invalidatePeerRequests()
+        browserDisplayState.clear()
         photoTransfer.clear()
         closePdfDisplay()
         requesterName = ""
@@ -512,6 +526,7 @@ class BrowserCastReceiver(
     }
 
     fun dismissPhoto() {
+        browserDisplayState.clear()
         photoTransfer.clear()
         closePdfDisplay()
         onPhotoTransferState(BrowserPhotoTransferState())

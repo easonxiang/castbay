@@ -6,7 +6,7 @@ internal object CastScreenPolicy {
         screen == "mirror" && state == AirPlayConnectionState.Streaming &&
             stream.isMirroring && !stream.isAudioOnly && !stream.isVideoPlayback
 
-    fun isPicture(stream: StreamInfo): Boolean = stream.isMirroring || stream.isVideoPlayback
+    fun isPicture(stream: StreamInfo): Boolean = stream.isMirroring || stream.isVideoPlayback || stream.isWebCast
 
     fun isCast(stream: StreamInfo): Boolean = isPicture(stream) || stream.isAudioOnly
 
