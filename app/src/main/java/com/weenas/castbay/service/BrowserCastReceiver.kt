@@ -556,6 +556,7 @@ class BrowserCastReceiver(
 
     fun revokeTrustedBrowserAccount(pairwiseId: String) {
         tvTrustStore.remove(pairwiseId)
+        approvalGate.onTrustRevoked()
         trustExecutor.execute {
             val token = tvSessionToken ?: tvIdentity.authenticate()?.also { tvSessionToken = it }
             if (token != null && !tvIdentity.revoke(pairwiseId, token)) {
@@ -777,6 +778,7 @@ class BrowserCastReceiver(
                         val pairwiseId = event.optString("pairwiseId").takeIf { it.matches(PAIRWISE_ID) }
                         if (pairwiseId != null) {
                             tvTrustStore.remove(pairwiseId)
+                            approvalGate.onTrustRevoked()
                             Log.i(TAG, "A browser account trust grant was revoked remotely")
                         }
                     }
