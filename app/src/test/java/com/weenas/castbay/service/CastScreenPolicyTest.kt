@@ -49,8 +49,9 @@ class CastScreenPolicyTest {
         val airPlayVideo = StreamInfo(isVideoPlayback = true)
         val dlnaVideo = StreamInfo(isVideoPlayback = true, isDlna = true)
         val mirroring = StreamInfo(isMirroring = true)
+        val webCast = StreamInfo(isWebCast = true)
 
-        for (picture in listOf(airPlayVideo, dlnaVideo, mirroring)) {
+        for (picture in listOf(airPlayVideo, dlnaVideo, mirroring, webCast)) {
             assertTrue(CastScreenPolicy.shouldOpen(picture, screenInteractive = false, openOnCast = false))
             assertTrue(CastScreenPolicy.shouldOpen(picture, screenInteractive = true, openOnCast = true))
             assertFalse(CastScreenPolicy.shouldOpen(picture, screenInteractive = true, openOnCast = false))
@@ -74,9 +75,11 @@ class CastScreenPolicyTest {
     @Test
     fun displayCastTrackingIncludesPicturesAndMusic() {
         val video = StreamInfo(isVideoPlayback = true)
+        val webCast = StreamInfo(isWebCast = true)
         val music = StreamInfo(isAudioOnly = true)
 
         assertTrue(CastScreenPolicy.isDisplayCast(video, screenInteractive = true))
+        assertTrue(CastScreenPolicy.isDisplayCast(webCast, screenInteractive = true))
         assertTrue(CastScreenPolicy.isDisplayCast(music, screenInteractive = false))
         assertTrue(CastScreenPolicy.isDisplayCast(music, screenInteractive = true))
     }
