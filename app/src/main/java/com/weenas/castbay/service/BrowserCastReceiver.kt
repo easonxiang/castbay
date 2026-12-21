@@ -698,6 +698,19 @@ class BrowserCastReceiver(
                 }
                 pendingGrantRequester = null
             }
+            "diag-ping" -> {
+                val hasInput = peer != null
+                send(
+                    JSONObject()
+                        .put("type", "diag-pong")
+                        .put("ts", message.optLong("ts", System.currentTimeMillis()))
+                        .put("hasInput", hasInput)
+                        .put("decodedFrames", 0)
+                        .put("droppedFrames", 0)
+                        .put("lastInputAt", System.currentTimeMillis())
+                        .put("fileAck", false)
+                )
+            }
             "offer" -> {
                 if (approvalGate.isPending()) {
                     Log.w(TAG, "Ignoring browser-cast offer before user approval")
