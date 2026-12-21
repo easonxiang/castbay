@@ -64,6 +64,8 @@ sealed interface Registration {
     /** Not asked for since the app started, or withdrawn when the receiver stopped. */
     data object Off : Registration
     data object Pending : Registration
+    /** NsdManager accepted registration; the record is still being checked on the network. */
+    data class Verifying(val port: Int) : Registration
     data class Registered(val port: Int) : Registration
     /** [errorCode] is NsdManager's; null when registering threw instead of calling back. */
     data class Failed(val errorCode: Int?) : Registration
@@ -89,11 +91,17 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     private var socket: ServerSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private val registrations = mutableListOf<NsdManager.RegistrationListener>()
+    private val discoveryListeners = mutableMapOf<String, NsdManager.DiscoveryListener>()
     private val registeredTypes = mutableSetOf<String>()
+    private val registeredNames = mutableMapOf<String, String>()
+    private val verifiedTypes = mutableSetOf<String>()
+    private val resolvingTypes = mutableSetOf<String>()
     private val registrationGeneration = CallbackGeneration()
     private var running = false
     private var retries = 0
-    /** NsdManager did not register the services, so [responder] announces them (see [MdnsResponder]). */
+    private var readyNotified = false
+    private var verificationStartedAtMs = 0L
+    /** NsdManager did not register or expose the services, so [responder] announces them. */
     private var ownActive = false
     private val responder = MdnsResponder(appContext)
     private var announced: Triple<String, Int, DiscoveryRecords>? = null
@@ -103,7 +111,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         if (!running || registeredTypes.size == 2) return@Runnable
         if (DiscoveryRecovery.after(null, retries) == DiscoveryRecovery.Step.ANNOUNCE_BY_ITSELF) {
             Diagnostics.record("discovery", "Registering did not finish after $retries retries")
-            if (!startOwnResponder("NsdManager did not answer")) noteFailure(AIRPLAY, null)
+            if (!startOwnResponder("NsdManager did not answer")) failDiscovery(AIRPLAY, null, "NsdManager did not answer")
             return@Runnable
         }
         retries++
@@ -111,6 +119,15 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         unregisterAll()
         registerAll?.invoke()
         mainHandler.postDelayed(watchdog, REGISTER_TIMEOUT_MS)
+    }
+    private val verificationWatchdog = Runnable {
+        if (!running || ownActive || verifiedTypes.size == 2) return@Runnable
+        val missing = listOf(AIRPLAY, RAOP).filterNot(verifiedTypes::contains)
+        val elapsed = (System.currentTimeMillis() - verificationStartedAtMs).coerceAtLeast(0)
+        record("mDNS self-check timed out after ${elapsed}ms; not verified: ${missing.joinToString()}")
+        if (!startOwnResponder("mDNS self-check timed out for ${missing.joinToString()}")) {
+            failDiscovery(missing.firstOrNull() ?: AIRPLAY, null, "self-check timed out and built-in responder could not start")
+        }
     }
     private var onReady: (() -> Unit)? = null
     private var onError: ((String) -> Unit)? = null
@@ -156,6 +173,11 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
             val advertisedPort = protocolPort ?: requireNotNull(listenerSocket).localPort
             announced = Triple(displayName, advertisedPort, records)
             ownActive = false
+            readyNotified = false
+            verifiedTypes.clear()
+            resolvingTypes.clear()
+            registeredNames.clear()
+            discoveryListeners.clear()
             // Same layout as RPiPlay's dnssd_register_airplay / dnssd_register_raop.
             registerAll = {
                 val generation = registrationGeneration.next()
@@ -190,12 +212,16 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     private fun startOwnResponder(reason: String): Boolean {
         if (ownActive) return true
         val (name, port, records) = announced ?: return false
-        mainHandler.removeCallbacks(watchdog)
-        unregisterAll()
         val id = deviceId()
+        val airplayName = registeredNames[AIRPLAY] ?: name
+        val raopName = registeredNames[RAOP] ?: "${id.replace(":", "")}@$airplayName"
+        mainHandler.removeCallbacks(watchdog)
+        mainHandler.removeCallbacks(verificationWatchdog)
+        stopSelfDiscovery()
+        unregisterAll()
         val services = listOf(
-            MdnsService(AIRPLAY, name, port, linkedMapOf("deviceid" to id) + records.airplay),
-            MdnsService(RAOP, "${id.replace(":", "")}@$name", port, records.raop)
+            MdnsService(AIRPLAY, airplayName, port, linkedMapOf("deviceid" to id) + records.airplay),
+            MdnsService(RAOP, raopName, port, records.raop)
         )
         val host = "castbay-" + id.replace(":", "").takeLast(6).lowercase()
         if (!responder.start(host, services)) return false
@@ -205,7 +231,10 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         update(AIRPLAY, Registration.Registered(port))
         update(RAOP, Registration.Registered(port))
         registeredTypes.addAll(listOf(AIRPLAY, RAOP))
-        onReady?.invoke()
+        if (!readyNotified) {
+            readyNotified = true
+            onReady?.invoke()
+        }
         return true
     }
 
@@ -221,11 +250,14 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         }
         registrations.clear()
         registeredTypes.clear()
+        registeredNames.clear()
     }
 
     fun stop() {
         running = false
         mainHandler.removeCallbacks(watchdog)
+        mainHandler.removeCallbacks(verificationWatchdog)
+        stopSelfDiscovery()
         responder.stop()
         ownActive = false
         registerAll = null
@@ -238,6 +270,9 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         socket = null
         onReady = null
         onError = null
+        verifiedTypes.clear()
+        resolvingTypes.clear()
+        readyNotified = false
     }
 
     private fun register(generation: Long, type: String, name: String, port: Int, attributes: Map<String, String>) {
@@ -251,10 +286,18 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
             override fun onServiceRegistered(serviceInfo: NsdServiceInfo) {
                 mainHandler.post {
                     if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return@post
-                    Log.i(TAG, "Registered $type as ${serviceInfo.serviceName} on port $port")
+                    record("NsdManager registration callback succeeded for $type as ${serviceInfo.serviceName} on port $port")
                     registeredTypes.add(type)
-                    update(type, Registration.Registered(port))
-                    if (registeredTypes.size == 2) onReady?.invoke()
+                    registeredNames[type] = serviceInfo.serviceName
+                    update(type, Registration.Verifying(port))
+                    if (registeredTypes.size == 2 && !readyNotified) {
+                        readyNotified = true
+                        mainHandler.removeCallbacks(watchdog)
+                        record("Both NSD registration callbacks succeeded; starting asynchronous mDNS self-check")
+                        // Receiver startup must not wait for multicast discovery callbacks.
+                        onReady?.invoke()
+                        startSelfDiscovery(generation)
+                    }
                 }
             }
 
@@ -271,10 +314,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
                     }
                     // The system will not do it: announce by ourselves, and only if that fails too give up.
                     if (startOwnResponder("NsdManager failed ($type, code $errorCode)")) return@post
-                    val callback = onError
-                    stop()
-                    noteFailure(type, errorCode)
-                    callback?.invoke("Local network discovery failed ($type, code $errorCode)")
+                    failDiscovery(type, errorCode, "NsdManager registration failed")
                 }
             }
 
@@ -286,6 +326,147 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         }
         registrations.add(listener)
         nsdManager.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener)
+    }
+
+    /** Verifies both DNS-SD records after registration without blocking receiver startup. */
+    private fun startSelfDiscovery(generation: Long) {
+        if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return
+        verifiedTypes.clear()
+        resolvingTypes.clear()
+        verificationStartedAtMs = System.currentTimeMillis()
+        mainHandler.removeCallbacks(verificationWatchdog)
+        mainHandler.postDelayed(verificationWatchdog, SELF_DISCOVERY_TIMEOUT_MS)
+
+        listOf(AIRPLAY, RAOP).forEach { type ->
+            if (ownActive || !running || !registrationGeneration.isCurrent(generation)) return
+            val expectedName = registeredNames[type] ?: run {
+                record("mDNS self-check cannot start for $type: registration name is missing")
+                if (!startOwnResponder("registration name missing for $type")) {
+                    failDiscovery(type, null, "registration name missing")
+                }
+                return
+            }
+            val listener = object : NsdManager.DiscoveryListener {
+                override fun onDiscoveryStarted(serviceType: String) {
+                    onMain(generation) { record("mDNS self-check started for $type") }
+                }
+
+                override fun onServiceFound(serviceInfo: NsdServiceInfo) {
+                    onMain(generation) {
+                        if (ownActive || type in verifiedTypes || type in resolvingTypes) return@onMain
+                        if (!AirPlayDiscoveryVerification.matchesCandidate(
+                                expectedName, type, serviceInfo.serviceName, serviceInfo.serviceType
+                            )
+                        ) return@onMain
+                        resolvingTypes.add(type)
+                        record("mDNS self-check found $type candidate; resolving")
+                        try {
+                            nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
+                                override fun onServiceResolved(resolved: NsdServiceInfo) {
+                                    onMain(generation) {
+                                        resolvingTypes.remove(type)
+                                        if (ownActive || type in verifiedTypes) return@onMain
+                                        val expectedPort = announced?.second ?: return@onMain
+                                        if (AirPlayDiscoveryVerification.matchesResolved(
+                                                expectedName,
+                                                type,
+                                                expectedPort,
+                                                resolved.serviceName,
+                                                resolved.serviceType,
+                                                resolved.port
+                                            )
+                                        ) {
+                                            verifiedTypes.add(type)
+                                            record("mDNS self-check passed for $type on port ${resolved.port}")
+                                            if (verifiedTypes.size == 2) finishSelfCheck(generation)
+                                        } else {
+                                            record("mDNS self-check resolved a non-matching $type service")
+                                        }
+                                    }
+                                }
+
+                                override fun onResolveFailed(failed: NsdServiceInfo, errorCode: Int) {
+                                    onMain(generation) {
+                                        resolvingTypes.remove(type)
+                                        record("mDNS self-check resolve failed for $type (code $errorCode)")
+                                    }
+                                }
+                            })
+                        } catch (error: Exception) {
+                            resolvingTypes.remove(type)
+                            record("mDNS self-check resolve threw for $type (${error.javaClass.simpleName})")
+                        }
+                    }
+                }
+
+                override fun onServiceLost(serviceInfo: NsdServiceInfo) = Unit
+                override fun onDiscoveryStopped(serviceType: String) {
+                    onMain(generation) { record("mDNS self-check stopped for $type") }
+                }
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    onMain(generation) {
+                        record("mDNS self-check could not start for $type (code $errorCode)")
+                        if (!startOwnResponder("self-check could not start for $type (code $errorCode)")) {
+                            failDiscovery(type, errorCode, "self-check could not start")
+                        }
+                    }
+                }
+                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {
+                    onMain(generation) { record("mDNS self-check could not stop for $type (code $errorCode)") }
+                }
+            }
+            discoveryListeners[type] = listener
+            try {
+                nsdManager.discoverServices(type, NsdManager.PROTOCOL_DNS_SD, listener)
+                record("Requested mDNS self-check for $type")
+            } catch (error: Exception) {
+                record("mDNS self-check threw for $type (${error.javaClass.simpleName})")
+                if (!startOwnResponder("self-check threw for $type (${error.javaClass.simpleName})")) {
+                    failDiscovery(type, null, "self-check threw ${error.javaClass.simpleName}")
+                }
+            }
+        }
+    }
+
+    private fun finishSelfCheck(generation: Long) {
+        if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return
+        mainHandler.removeCallbacks(verificationWatchdog)
+        val port = announced?.second ?: return
+        update(AIRPLAY, Registration.Registered(port))
+        update(RAOP, Registration.Registered(port))
+        val elapsed = (System.currentTimeMillis() - verificationStartedAtMs).coerceAtLeast(0)
+        record("AirPlay and RAOP mDNS self-check passed in ${elapsed}ms")
+        stopSelfDiscovery()
+    }
+
+    private fun stopSelfDiscovery() {
+        discoveryListeners.values.forEach { listener ->
+            try {
+                nsdManager.stopServiceDiscovery(listener)
+            } catch (error: Exception) {
+                Log.d(TAG, "mDNS self-check was not active", error)
+            }
+        }
+        discoveryListeners.clear()
+        resolvingTypes.clear()
+    }
+
+    private fun failDiscovery(type: String, errorCode: Int?, detail: String) {
+        val callback = onError
+        stop()
+        noteFailure(type, errorCode)
+        callback?.invoke("Local network discovery failed ($type): $detail")
+    }
+
+    private fun onMain(generation: Long, action: () -> Unit) {
+        mainHandler.post {
+            if (running && registrationGeneration.isCurrent(generation)) action()
+        }
+    }
+
+    private fun record(message: String) {
+        Log.i(TAG, message)
+        Diagnostics.record("discovery", message)
     }
 
     private fun update(type: String, registration: Registration) {
@@ -329,6 +510,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         const val AIRPLAY = "_airplay._tcp"
         const val RAOP = "_raop._tcp"
         private const val REGISTER_TIMEOUT_MS = 8_000L
+        private const val SELF_DISCOVERY_TIMEOUT_MS = 5_000L
         private const val RETRY_DELAY_MS = 1_500L
     }
 }

@@ -98,6 +98,7 @@ object NetworkCheck {
 
     private fun serviceResult(item: Item, type: String, registration: Registration) = when (registration) {
         is Registration.Registered -> Result(item, Outcome.PASS, Reason.SERVICE_REGISTERED, serviceType = type, port = registration.port)
+        is Registration.Verifying -> Result(item, Outcome.CANT_VERIFY, Reason.SERVICE_PENDING, serviceType = type, port = registration.port)
         Registration.Pending -> Result(item, Outcome.CANT_VERIFY, Reason.SERVICE_PENDING, serviceType = type)
         is Registration.Failed -> Result(item, Outcome.PROBLEM, Reason.SERVICE_FAILED, serviceType = type, errorCode = registration.errorCode)
         Registration.Off -> Result(item, Outcome.PROBLEM, Reason.SERVICE_OFF, serviceType = type)

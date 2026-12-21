@@ -77,6 +77,17 @@ class NetworkCheckTest {
     }
 
     @Test
+    fun nsdRegistrationIsNotPassingUntilNetworkSelfCheckCompletes() {
+        val results = check(
+            AirPlayConnectionState.Discovering,
+            DiscoveryStatus(Registration.Verifying(7000), Registration.Verifying(7000))
+        )
+        assertEquals(Outcome.CANT_VERIFY, results.getValue(Item.AIRPLAY_SERVICE).outcome)
+        assertEquals(Outcome.CANT_VERIFY, results.getValue(Item.RAOP_SERVICE).outcome)
+        assertEquals(7000, results.getValue(Item.AIRPLAY_SERVICE).port)
+    }
+
+    @Test
     fun missingNetworkInformationIsNotAVerdict() {
         assertEquals(Outcome.CANT_VERIFY, check(network = null).getValue(Item.NETWORK).outcome)
         val noAddress = check(network = NetworkStatus(NetworkStatus.Type.WIFI)).getValue(Item.NETWORK)
