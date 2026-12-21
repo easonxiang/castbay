@@ -147,6 +147,8 @@ class BrowserCastReceiver(
     @Volatile private var terminalSocket: WebSocket? = null
     @Volatile private var terminalGeneration = 0L
     @Volatile private var peer: PeerConnection? = null
+    private var peerIceServers: List<PeerConnection.IceServer> = emptyList()
+    private var peerIceTransportsType = PeerConnection.IceTransportsType.ALL
     /** Track owned by the current remote sender transceiver, retained across cast-stopped. */
     @Volatile private var receiverVideoTrack: VideoTrack? = null
     /** Track exposed to the playback UI; cleared when the sender stops sharing. */
@@ -642,6 +644,8 @@ class BrowserCastReceiver(
         peer?.close()
         peer?.dispose()
         peer = null
+        peerIceServers = emptyList()
+        peerIceTransportsType = PeerConnection.IceTransportsType.ALL
         pendingCandidates.clear()
     }
 
@@ -710,7 +714,9 @@ class BrowserCastReceiver(
                     postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_busy))
                     return
                 }
-                acceptOffer(sdp)
+                val iceRelay = BrowserCastIcePolicy.requiresRelay(message)
+                Log.i(TAG, "Browser-cast offer requests relay-only ICE: $iceRelay")
+                acceptOffer(sdp, iceRelay)
             }
             "candidate" -> {
                 val candidate = message.optString("candidate").takeIf(String::isNotBlank) ?: return
@@ -718,6 +724,7 @@ class BrowserCastReceiver(
                     message.optString("sdpMid").takeIf { it != "null" },
                     message.optInt("sdpMLineIndex", 0), candidate
                 )
+                Log.d(TAG, "Received remote ICE candidate type=${iceCandidateType(candidate)}")
                 val (connection, queued) = synchronized(lock) {
                     val current = peer
                     if (current == null || !remoteDescriptionReady) {
@@ -886,13 +893,26 @@ class BrowserCastReceiver(
         terminalSocket?.send(JSONObject().put("type", "invite-rejected").put("inviteId", inviteId).toString())
     }
 
-    private fun acceptOffer(sdp: String) {
+    private fun acceptOffer(sdp: String, iceRelay: Boolean) {
         val iceServers = if (synchronized(lock) { peer == null }) {
             iceServerProvider.getIceServers()
         } else {
             emptyList()
         }
-        val connection = synchronized(lock) { peer ?: createPeerLocked(iceServers) ?: return }
+        val connection = synchronized(lock) {
+            val existing = peer
+            if (existing == null) {
+                createPeerLocked(iceServers, iceRelay)
+            } else if (updateIceTransportPolicyLocked(existing, iceRelay)) {
+                existing
+            } else {
+                null
+            }
+        } ?: run {
+            Log.e(TAG, "Could not apply browser-cast ICE transport policy")
+            postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_init_failed))
+            return
+        }
         synchronized(lock) { remoteDescriptionReady = false }
         Log.i(TAG, "Applying offer: audio=${Regex("(?m)^m=audio ").findAll(sdp).count()}, video=${Regex("(?m)^m=video ").findAll(sdp).count()}, candidates=${Regex("(?m)^a=candidate:").findAll(sdp).count()}")
         Log.i(TAG, "Calling setRemoteDescription; signaling=${connection.signalingState()}, ice=${connection.iceConnectionState()}")
@@ -948,7 +968,7 @@ class BrowserCastReceiver(
         }, SessionDescription(SessionDescription.Type.OFFER, sdp))
     }
 
-    private fun createPeerLocked(iceServers: List<PeerConnection.IceServer>): PeerConnection? {
+    private fun createPeerLocked(iceServers: List<PeerConnection.IceServer>, iceRelay: Boolean): PeerConnection? {
         val peerFactory = factory ?: runCatching {
             if (!factoryInitialized) synchronized(FACTORY_LOCK) {
                 if (!factoryInitialized) {
@@ -972,7 +992,11 @@ class BrowserCastReceiver(
 
         val resolvedIceServers = iceServers.ifEmpty { BrowserCastIceServerProvider.fallbackIceServers() }
         val config = PeerConnection.RTCConfiguration(resolvedIceServers)
-            .apply { sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN }
+            .apply {
+                sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+                iceTransportsType = BrowserCastIcePolicy.transportType(iceRelay)
+            }
+        Log.i(TAG, "Creating browser-cast PeerConnection with ICE policy=${config.iceTransportsType}")
         return peerFactory.createPeerConnection(config, object : PeerConnection.Observer {
             override fun onSignalingChange(state: PeerConnection.SignalingState) {
                 Log.i(TAG, "Signaling state: $state")
@@ -985,13 +1009,25 @@ class BrowserCastReceiver(
                 }
             }
             override fun onIceConnectionReceivingChange(receiving: Boolean) = Unit
+            override fun onIceCandidateError(event: org.webrtc.IceCandidateErrorEvent) {
+                Log.w(TAG, "ICE candidate gathering error: code=${event.errorCode}")
+            }
             override fun onIceGatheringChange(state: PeerConnection.IceGatheringState) {
                 Log.i(TAG, "ICE gathering state: $state")
+                if (state == PeerConnection.IceGatheringState.COMPLETE) {
+                    val localSdp = peer?.localDescription?.description.orEmpty()
+                    val candidateTypes = Regex("(?m)^a=candidate:[^\\r\\n]*?\\btyp\\s+(\\S+)")
+                        .findAll(localSdp)
+                        .map { it.groupValues[1] }
+                        .distinct()
+                        .joinToString(",")
+                    Log.i(TAG, "Local ICE gathering complete: candidates=${Regex("(?m)^a=candidate:").findAll(localSdp).count()}, types=${candidateTypes.ifEmpty { "none" }}")
+                }
             }
             override fun onIceCandidate(candidate: IceCandidate) {
                 val sent = send(JSONObject().put("type", "candidate").put("candidate", candidate.sdp)
                     .put("sdpMid", candidate.sdpMid).put("sdpMLineIndex", candidate.sdpMLineIndex))
-                Log.d(TAG, "Sent local ICE candidate; signalingSend=$sent")
+                Log.d(TAG, "Sent local ICE candidate type=${iceCandidateType(candidate.sdp)}; signalingSend=$sent")
             }
             override fun onIceCandidatesRemoved(candidates: Array<IceCandidate>) = Unit
             override fun onAddStream(stream: MediaStream) = Unit
@@ -1101,11 +1137,35 @@ class BrowserCastReceiver(
             }
         })?.also {
             peer = it
+            peerIceServers = resolvedIceServers
+            peerIceTransportsType = config.iceTransportsType
             remoteDescriptionReady = false
         } ?: run {
             postFailure(appContext.getString(com.weenas.castbay.R.string.web_cast_init_failed))
             null
         }
+    }
+
+    /** Update policy before applying an ICE-restart offer so new candidates follow its request. */
+    private fun updateIceTransportPolicyLocked(
+        connection: PeerConnection,
+        iceRelay: Boolean,
+    ): Boolean {
+        val nextType = BrowserCastIcePolicy.transportType(iceRelay)
+        if (nextType == peerIceTransportsType) return true
+        val config = PeerConnection.RTCConfiguration(peerIceServers)
+            .apply {
+                sdpSemantics = PeerConnection.SdpSemantics.UNIFIED_PLAN
+                iceTransportsType = nextType
+            }
+        val applied = connection.setConfiguration(config)
+        if (applied) {
+            peerIceTransportsType = nextType
+            Log.i(TAG, "Updated browser-cast ICE transport policy to $nextType before offer")
+        } else {
+            Log.e(TAG, "WebRTC rejected browser-cast ICE transport policy $nextType")
+        }
+        return applied
     }
 
     private fun logSelectedCandidatePair(connection: PeerConnection?) {
@@ -1132,6 +1192,9 @@ class BrowserCastReceiver(
             }
         }
     }
+
+    private fun iceCandidateType(candidate: String): String =
+        Regex("\\btyp\\s+(\\S+)").find(candidate)?.groupValues?.getOrNull(1) ?: "unknown"
 
     private fun send(message: JSONObject): Boolean {
         return (directSocket ?: socket)?.send(message.toString()) == true
