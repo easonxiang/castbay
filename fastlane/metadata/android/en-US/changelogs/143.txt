@@ -1,0 +1,4 @@
+• Hide system bars while mirroring for a fuller picture
+• Create the video decoder off the main thread to reduce startup freezes
+• Verify AirPlay and RAOP announcements and fall back automatically
+• Improve SSDP and HLS diagnostics; update Japanese translation
