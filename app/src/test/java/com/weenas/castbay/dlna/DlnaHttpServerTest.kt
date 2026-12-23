@@ -19,7 +19,7 @@ class DlnaHttpServerTest {
     }
 
     @Test
-    fun oversizedChunkedBodyDoesNotExceedServerBound() {
+    fun oversizedChunkedBodyGetsPayloadTooLargeResponse() {
         val renderer = DlnaRenderer(NoopTarget())
         val server = DlnaHttpServer(renderer, DlnaEvents(renderer)) { "<root/>" }
         val port = server.start(0)
@@ -35,15 +35,47 @@ class DlnaHttpServerTest {
                 val chunk = "A".repeat(32 * 1024)
                 val chunkHeader = "${Integer.toHexString(chunk.length)}\r\n".toByteArray(Charsets.ISO_8859_1)
                 val chunkBody = "$chunk\r\n".toByteArray(Charsets.ISO_8859_1)
-                // Send 10 x 32 KB = 320 KB (> 256 KB MAX_BODY_BYTES)
-                repeat(10) {
+                // Fill the 256 KB limit, then declare one more chunk without sending
+                // its body. This lets the server reject the request before either side
+                // has unread payload queued when the connection closes.
+                repeat(8) {
                     out.write(chunkHeader)
                     out.write(chunkBody)
                 }
-                out.write("0\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                out.write(chunkHeader)
                 out.flush()
                 val response = socket.getInputStream().bufferedReader().readText()
-                assertTrue("Expected HTTP 400 Bad Request, got: $response", response.startsWith("HTTP/1.1 400"))
+                assertTrue("Expected HTTP 413 Payload Too Large, got: $response", response.startsWith("HTTP/1.1 413"))
+            }
+        } finally {
+            server.stop()
+        }
+    }
+
+    @Test
+    fun normalSoapControlRequestStillGetsAResponse() {
+        val renderer = DlnaRenderer(NoopTarget())
+        val server = DlnaHttpServer(renderer, DlnaEvents(renderer)) { "<root/>" }
+        val port = server.start(0)
+        try {
+            Socket("127.0.0.1", port).use { socket ->
+                socket.soTimeout = 5_000
+                val body = """<s:Envelope xmlns:s="http://schemas.xmlsoap.org/soap/envelope/">
+                    <s:Body><u:GetTransportInfo xmlns:u="urn:schemas-upnp-org:service:AVTransport:1">
+                    <InstanceID>0</InstanceID></u:GetTransportInfo></s:Body></s:Envelope>""".trimIndent()
+                val bodyBytes = body.toByteArray(Charsets.UTF_8)
+                socket.getOutputStream().apply {
+                    write(
+                        ("POST /AVTransport/control HTTP/1.1\r\n" +
+                            "Host: 127.0.0.1:$port\r\n" +
+                            "Content-Length: ${bodyBytes.size}\r\n\r\n").toByteArray(Charsets.ISO_8859_1)
+                    )
+                    write(bodyBytes)
+                    flush()
+                }
+                val response = socket.getInputStream().bufferedReader(Charsets.ISO_8859_1).readText()
+                assertTrue("Expected HTTP 200 OK, got: $response", response.startsWith("HTTP/1.1 200"))
+                assertTrue("Expected a GetTransportInfo response body, got: $response", response.contains("GetTransportInfoResponse"))
             }
         } finally {
             server.stop()

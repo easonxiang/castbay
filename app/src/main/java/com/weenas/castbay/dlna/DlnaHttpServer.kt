@@ -3,6 +3,7 @@ package com.weenas.castbay.dlna
 import com.weenas.castbay.util.Log
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
+import java.io.IOException
 import java.io.InputStream
 import java.net.ServerSocket
 import java.net.Socket
@@ -95,26 +96,35 @@ class DlnaHttpServer(
     private fun serve(client: Socket) {
         client.use { socket ->
             socket.soTimeout = READ_TIMEOUT_MS
-            val request = runCatching { readRequest(BufferedInputStream(socket.getInputStream())) }.getOrNull() ?: return
+            val request = try {
+                readRequest(BufferedInputStream(socket.getInputStream()))
+            } catch (error: BodyTooLargeException) {
+                writeResponse(socket, error.method, Response(413, "Payload Too Large"))
+                return
+            } ?: return
             val response = runCatching { respond(request, socket.inetAddress.hostAddress.orEmpty()) }.getOrElse { error ->
                 Log.w(TAG, "DLNA request ${request.method} ${request.path} failed", error)
                 Response(500, "Internal Server Error")
             }
-            runCatching {
-                val body = response.body.toByteArray(Charsets.UTF_8)
-                val head = buildString {
-                    append("HTTP/1.1 ${response.status} ${response.reason}\r\n")
-                    append("Server: ${Ssdp.SERVER}\r\n")
-                    append("Content-Length: ${body.size}\r\n")
-                    if (body.isNotEmpty()) append("Content-Type: ${response.contentType}\r\n")
-                    response.headers.forEach { (name, value) -> append("$name: $value\r\n") }
-                    append("Connection: close\r\n\r\n")
-                }
-                socket.getOutputStream().apply {
-                    write(head.toByteArray(Charsets.ISO_8859_1))
-                    if (request.method != "HEAD") write(body)
-                    flush()
-                }
+            writeResponse(socket, request.method, response)
+        }
+    }
+
+    private fun writeResponse(socket: Socket, method: String, response: Response) {
+        runCatching {
+            val body = response.body.toByteArray(Charsets.UTF_8)
+            val head = buildString {
+                append("HTTP/1.1 ${response.status} ${response.reason}\r\n")
+                append("Server: ${Ssdp.SERVER}\r\n")
+                append("Content-Length: ${body.size}\r\n")
+                if (body.isNotEmpty()) append("Content-Type: ${response.contentType}\r\n")
+                response.headers.forEach { (name, value) -> append("$name: $value\r\n") }
+                append("Connection: close\r\n\r\n")
+            }
+            socket.getOutputStream().apply {
+                write(head.toByteArray(Charsets.ISO_8859_1))
+                if (method != "HEAD") write(body)
+                flush()
             }
         }
     }
@@ -174,6 +184,8 @@ class DlnaHttpServer(
         val contentType: String = "text/xml; charset=\"utf-8\""
     )
 
+    private class BodyTooLargeException(val method: String) : IOException()
+
     private fun readRequest(input: InputStream): Request? {
         val requestLine = readLine(input) ?: return null
         val parts = requestLine.split(' ')
@@ -182,22 +194,24 @@ class DlnaHttpServer(
             .take(MAX_HEADER_LINES)
             .toList()
         val headers = Ssdp.headers(headerLines)
+        val method = parts[0].uppercase()
         val body = when {
-            headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true -> readChunked(input)
+            headers["transfer-encoding"]?.contains("chunked", ignoreCase = true) == true -> readChunked(input, method)
             else -> readBytes(input, headers["content-length"]?.trim()?.toIntOrNull() ?: 0)
         }
-        return Request(parts[0].uppercase(), parts[1], headers, String(body, Charsets.UTF_8))
+        return Request(method, parts[1], headers, String(body, Charsets.UTF_8))
     }
 
-    private fun readChunked(input: InputStream): ByteArray {
+    private fun readChunked(input: InputStream, method: String): ByteArray {
         val out = ByteArrayOutputStream()
-        while (out.size() < MAX_BODY_BYTES) {
+        while (true) {
             val size = readLine(input)?.substringBefore(';')?.trim()?.toIntOrNull(16) ?: break
             if (size <= 0) break
             val remaining = MAX_BODY_BYTES - out.size()
-            val chunk = readBytes(input, minOf(size, remaining))
+            if (size > remaining) throw BodyTooLargeException(method)
+            val chunk = readBytes(input, size)
             out.write(chunk)
-            if (chunk.size < size || out.size() >= MAX_BODY_BYTES) break
+            if (chunk.size < size) break
             readLine(input)
         }
         return out.toByteArray()
