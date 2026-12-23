@@ -19,6 +19,7 @@ android {
     namespace = "com.weenas.castbay"
     compileSdk = 37
     buildToolsVersion = "36.1.0"
+    ndkVersion = "27.0.12077973"
 
     defaultConfig {
         applicationId = "com.weenas.castbay"
