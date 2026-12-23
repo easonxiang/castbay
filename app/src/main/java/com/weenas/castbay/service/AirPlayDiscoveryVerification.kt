@@ -4,6 +4,9 @@ import java.util.Locale
 
 /** Pure matching rules for verifying that NSD exposed the exact AirPlay service we registered. */
 internal object AirPlayDiscoveryVerification {
+    fun hasMatchingCandidates(expectedTypes: Set<String>, matchingTypes: Set<String>): Boolean =
+        expectedTypes.isNotEmpty() && expectedTypes.all(matchingTypes::contains)
+
     fun matchesCandidate(
         expectedName: String,
         expectedType: String,

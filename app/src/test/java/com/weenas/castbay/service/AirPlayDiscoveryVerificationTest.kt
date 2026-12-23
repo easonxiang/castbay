@@ -6,6 +6,20 @@ import org.junit.Test
 
 class AirPlayDiscoveryVerificationTest {
     @Test
+    fun matchingBrowseCandidatesKeepNsdWhenServiceResolutionFails() {
+        val expected = setOf(AirPlayDiscoveryAdvertiser.AIRPLAY, AirPlayDiscoveryAdvertiser.RAOP)
+
+        assertTrue(AirPlayDiscoveryVerification.hasMatchingCandidates(expected, expected))
+        assertFalse(
+            AirPlayDiscoveryVerification.hasMatchingCandidates(
+                expected,
+                setOf(AirPlayDiscoveryAdvertiser.AIRPLAY)
+            )
+        )
+        assertFalse(AirPlayDiscoveryVerification.hasMatchingCandidates(expected, emptySet()))
+    }
+
+    @Test
     fun candidateMustMatchServiceNameAndType() {
         assertTrue(
             AirPlayDiscoveryVerification.matchesCandidate(
