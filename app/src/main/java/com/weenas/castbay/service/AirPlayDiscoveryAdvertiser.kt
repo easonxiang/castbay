@@ -95,12 +95,14 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     private val registeredTypes = mutableSetOf<String>()
     private val registeredNames = mutableMapOf<String, String>()
     private val verifiedTypes = mutableSetOf<String>()
+    private val candidateTypes = mutableSetOf<String>()
     private val resolvingTypes = mutableSetOf<String>()
     private val registrationGeneration = CallbackGeneration()
     private var running = false
     private var retries = 0
     private var readyNotified = false
     private var verificationStartedAtMs = 0L
+    private var verificationGeneration = 0L
     /** NsdManager did not register or expose the services, so [responder] announces them. */
     private var ownActive = false
     private val responder = MdnsResponder(appContext)
@@ -124,6 +126,10 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         if (!running || ownActive || verifiedTypes.size == 2) return@Runnable
         val missing = listOf(AIRPLAY, RAOP).filterNot(verifiedTypes::contains)
         val elapsed = (System.currentTimeMillis() - verificationStartedAtMs).coerceAtLeast(0)
+        if (AirPlayDiscoveryVerification.hasMatchingCandidates(setOf(AIRPLAY, RAOP), candidateTypes)) {
+            finishSelfCheck(verificationGeneration, resolved = false)
+            return@Runnable
+        }
         record("mDNS self-check timed out after ${elapsed}ms; not verified: ${missing.joinToString()}")
         if (!startOwnResponder("mDNS self-check timed out for ${missing.joinToString()}")) {
             failDiscovery(missing.firstOrNull() ?: AIRPLAY, null, "self-check timed out and built-in responder could not start")
@@ -271,6 +277,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         onReady = null
         onError = null
         verifiedTypes.clear()
+        candidateTypes.clear()
         resolvingTypes.clear()
         readyNotified = false
     }
@@ -342,8 +349,10 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     private fun startSelfDiscovery(generation: Long) {
         if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return
         verifiedTypes.clear()
+        candidateTypes.clear()
         resolvingTypes.clear()
         verificationStartedAtMs = System.currentTimeMillis()
+        verificationGeneration = generation
         mainHandler.removeCallbacks(verificationWatchdog)
         mainHandler.postDelayed(verificationWatchdog, SELF_DISCOVERY_TIMEOUT_MS)
 
@@ -368,8 +377,9 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
                                 expectedName, type, serviceInfo.serviceName, serviceInfo.serviceType
                             )
                         ) return@onMain
+                        candidateTypes.add(type)
                         resolvingTypes.add(type)
-                        record("mDNS self-check found $type candidate; resolving")
+                        record("mDNS self-check found matching $type browse candidate; resolving")
                         try {
                             nsdManager.resolveService(serviceInfo, object : NsdManager.ResolveListener {
                                 override fun onServiceResolved(resolved: NsdServiceInfo) {
@@ -438,14 +448,18 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         }
     }
 
-    private fun finishSelfCheck(generation: Long) {
+    private fun finishSelfCheck(generation: Long, resolved: Boolean = true) {
         if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return
         mainHandler.removeCallbacks(verificationWatchdog)
         val port = announced?.second ?: return
         update(AIRPLAY, Registration.Registered(port))
         update(RAOP, Registration.Registered(port))
         val elapsed = (System.currentTimeMillis() - verificationStartedAtMs).coerceAtLeast(0)
-        record("AirPlay and RAOP mDNS self-check passed in ${elapsed}ms")
+        if (resolved) {
+            record("AirPlay and RAOP mDNS self-check passed in ${elapsed}ms")
+        } else {
+            record("Matching AirPlay and RAOP browse candidates were visible; keeping NSD registrations after resolve did not complete in ${elapsed}ms")
+        }
         stopSelfDiscovery()
     }
 
