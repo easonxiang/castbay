@@ -44,6 +44,24 @@ internal object MiPlayBridge {
             positionSec = (positionMs / 1000.0).coerceAtLeast(0.0),
             positionAtMs = nowElapsedMs
         )
+
+    /**
+     * Returns true when incoming AirPlay PCM audio should switch the UI into audio-only
+     * streaming (e.g. from Connecting, from Discovering after a takeover, or over DLNA),
+     * without clobbering active AirPlay mirroring or other reserved sources.
+     */
+    fun shouldEnterAirPlayAudioStreaming(
+        currentState: AirPlayConnectionState,
+        videoSourceIsDlna: Boolean,
+        miPlayReserved: Boolean,
+        desktopCasting: Boolean,
+        browserCasting: Boolean
+    ): Boolean {
+        if (miPlayReserved || desktopCasting || browserCasting) return false
+        return currentState == AirPlayConnectionState.Connecting ||
+            currentState == AirPlayConnectionState.Discovering ||
+            videoSourceIsDlna
+    }
 }
 
 /** Infers playback state transitions when a sender keeps the PCM stream open with silence. */
