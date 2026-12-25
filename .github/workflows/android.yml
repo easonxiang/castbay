@@ -56,7 +56,7 @@ jobs:
           submodules: false
       # Top level only: OpenSSL's own submodules (test data, other libraries) aren't needed.
       - name: Fetch the app's submodules
-        run: git submodule update --init -- third_party/UxPlay third_party/alac third_party/libplist third_party/openssl third_party/miconnect
+        run: git submodule update --init -- third_party/UxPlay third_party/alac third_party/libplist third_party/openssl
 
       # AGP 8.7's prefab step fails on the newest JDKs; 21 is what Android Studio bundles.
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1

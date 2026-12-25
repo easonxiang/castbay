@@ -27,6 +27,3 @@
 	path = desktop/third_party/FFmpeg
 	url = https://github.com/FFmpeg/FFmpeg.git
 	shallow = true
-[submodule "third_party/miconnect"]
-	path = third_party/miconnect
-	url = https://github.com/weenas/miconnect.git
