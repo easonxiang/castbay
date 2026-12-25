@@ -14,4 +14,3 @@ dependencyResolutionManagement {
 }
 rootProject.name = "CastBay"
 include(":app", ":airplay")
-includeBuild("third_party/miconnect")
