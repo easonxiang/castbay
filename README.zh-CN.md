@@ -47,6 +47,7 @@ F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本�
 - **音乐播放**：显示模糊专辑封面背景，可选同步歌词（来自 lrclib.net）和圆形播放控制。AirPlay 音乐以 ALAC 无损格式接收；实际格式和音质还取决于发送端及音频输出路径。
 - **视频投放**：兼容的 AirPlay 视频（例如 YouTube、爱奇艺）由电视直接从来源播放，并可选择音轨和字幕。
 - **DLNA**：接收哔哩哔哩、爱奇艺、网易云音乐、QQ 音乐等 App 内置的投屏按钮，支持 iPhone 和 Android 手机；可投放视频（MP4、MKV、WebM、FLV、HLS、DASH 等）和音乐（MP3、AAC、FLAC 等），不支持图片。详见[兼容性说明](https://castbay.weenas.com/zh/compatibility)。
+- **兼容 MiPlay 音频接收（基于 miconnect）**：通过独立 clean-room 音频接收库接收兼容小米妙播协议的音乐投放，接入共享音乐播放器（支持封面、进度、同步歌词与遥控器控制），并遵循统一的单一投屏源仲裁策略。
 - **遥控器或触摸屏操作**：播放时按遥控器下键或触摸屏幕打开快捷菜单，可调整画面比例、查看播放统计、选择音轨和字幕、暂停或快进视频。媒体按键（例如方向盘上的按键）可暂停和切换曲目；连按两次返回键可结束投放，按 Home 可让播放继续。
 - **注重隐私**：可选择允许任何设备、仅允许电视上已授权的设备、首次输入电视显示的 PIN 码或输入密码；也可单独允许或屏蔽设备，以及决定是否接受另一台设备接管。无需账号；只有用户主动选择时才会发送问题报告（发送前会移除个人信息）或匿名使用统计。
 - **多语言**：应用支持英语、简体中文和繁体中文；映湾电脑端支持英语和简体中文。欢迎在 [Hosted Weblate](https://hosted.weblate.org/engage/castbay/) 参与翻译。新语言达到较完整的翻译进度后会加入应用的语言列表；尚未翻译的文本会显示为英语。
@@ -182,11 +183,12 @@ npm test           # 运行 CI 中对 Worker /api/stats 的检查
 
 ## 许可证
 
-本项目采用 GNU 通用公共许可证第 3 版（GPL-3.0），详见 [LICENSE](LICENSE)。
+本项目采用 GNU 通用公共许可证第 3 版（GPL-3.0），详见 [LICENSE](LICENSE)。第三方库许可声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
 
 ## 致谢
 
 - [UxPlay](https://github.com/FDH2/UxPlay)：AirPlay 协议库（镜像、音频和 HLS 视频）
+- [miconnect](https://github.com/weenas/miconnect)：兼容小米妙播音乐投放的 clean-room 音频接收库（MIT 协议）
 - [RPiPlay](https://github.com/FD-/RPiPlay)：UxPlay 库最初发展所基于的项目
 - [libplist](https://github.com/libimobiledevice/libplist)：二进制 plist 支持
 - [Apple ALAC](https://github.com/macosforge/alac)：AirPlay 音乐的 ALAC 解码器

@@ -36,6 +36,8 @@ data class ReceiverSettings(
     val desktopEnabled: Boolean = true,
     /** Accept screen sharing from a desktop browser over WebRTC (off until explicitly enabled). */
     val webCastingEnabled: Boolean = false,
+    /** Audio receiver compatible with Xiaomi MiPlay (Mi Broadcast) casting. */
+    val miPlayEnabled: Boolean = true,
     /**
      * Start the receiver when the device boots, so it is ready like an Apple TV without
      * opening the app. Off: it only starts when opened (#399 — e.g. another DLNA receiver
@@ -203,6 +205,7 @@ class ReceiverSettingsStore(context: Context) {
         dlnaEnabled = preferences.getBoolean("dlna_enabled", true),
         desktopEnabled = preferences.getBoolean("desktop_enabled", true),
         webCastingEnabled = preferences.getBoolean("web_casting_enabled", false),
+        miPlayEnabled = preferences.getBoolean("miplay_enabled", true),
         startOnBoot = preferences.getBoolean("start_on_boot", true),
         showStats = preferences.getBoolean("show_stats", false),
         pictureMode = preferences.getString("picture_mode", null)
@@ -265,6 +268,7 @@ class ReceiverSettingsStore(context: Context) {
             .putBoolean("dlna_enabled", settings.dlnaEnabled)
             .putBoolean("desktop_enabled", settings.desktopEnabled)
             .putBoolean("web_casting_enabled", settings.webCastingEnabled)
+            .putBoolean("miplay_enabled", settings.miPlayEnabled)
             .putBoolean("start_on_boot", settings.startOnBoot)
             .putBoolean("show_stats", settings.showStats)
             .putString("picture_mode", settings.pictureMode)

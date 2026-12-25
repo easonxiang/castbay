@@ -209,6 +209,7 @@
     <string name="web_cast_request_help">İzin verildiğinde ekran yansıtma başlar.</string>
     <string name="web_cast_allow">İzin ver</string>
     <string name="setting_dlna">DLNA ile yayın (uygulamalardaki yayın düğmesi)</string>
+    <string name="setting_miplay">MiPlay ses alıcısı (Xiaomi MiPlay müzik yayını ile uyumlu)</string>
     <string name="setting_password_too_short">En az %1$d rakam kullanın.</string>
     <string name="setting_password_help">Cihazların AirPlay ile TV’ye yayın yapabilmesi için bunu girmesi gerekir.</string>
     <string name="setting_takeover">Başka bir cihaz yayın yaptığında</string>
@@ -232,6 +233,7 @@
     <string name="licenses_intro">CastBay, aşağıdaki açık kaynak projeleri temel alan, GPL-3.0 lisansı altında sunulan özgür bir yazılımdır. Lisansını okumak için birini seçin.</string>
     <string name="licenses_castbay">Bu uygulama</string>
     <string name="licenses_uxplay">AirPlay alıcısı</string>
+    <string name="licenses_miconnect">Xiaomi MiPlay müzik yayını ile uyumlu ses alıcı kütüphanesi</string>
     <string name="licenses_raop">AirPlay bağlantıları ve ses (UxPlay dâhilinde)</string>
     <string name="licenses_playfair">AirPlay anahtar değişimi (UxPlay dâhilinde)</string>
     <string name="licenses_llhttp">HTTP ayrıştırma (UxPlay dâhilinde)</string>

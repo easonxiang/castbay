@@ -174,6 +174,7 @@
     <string name="web_cast_allow">Allow</string>
     <string name="web_cast_reject">Decline</string>
     <string name="setting_dlna">DLNA casting (apps\' cast button)</string>
+    <string name="setting_miplay">MiPlay audio receiver (compatible with Xiaomi MiPlay)</string>
     <string name="setting_password_field">Password</string>
     <string name="setting_password_too_short">Use at least %1$d digits.</string>
     <string name="setting_password_help">Devices must enter this to AirPlay to the TV.</string>
@@ -209,6 +210,7 @@
     <string name="licenses_intro">CastBay is free software under the GPL-3.0, built on the open-source projects below. Choose one to read its license.</string>
     <string name="licenses_castbay">This app</string>
     <string name="licenses_uxplay">AirPlay receiver</string>
+    <string name="licenses_miconnect">Audio receiver compatible with Xiaomi MiPlay music casting</string>
     <string name="licenses_raop">AirPlay connections and audio (in UxPlay)</string>
     <string name="licenses_playfair">AirPlay key exchange (in UxPlay)</string>
     <string name="licenses_llhttp">HTTP parsing (in UxPlay)</string>

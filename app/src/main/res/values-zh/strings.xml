@@ -171,6 +171,7 @@
     <string name="web_cast_allow">允许</string>
     <string name="web_cast_reject">拒绝</string>
     <string name="setting_dlna">DLNA 投屏（App 自带投屏按钮）</string>
+    <string name="setting_miplay">MiPlay 音乐接收（兼容小米妙播音频投放）</string>
     <string name="setting_password_field">密码</string>
     <string name="setting_password_too_short">至少 %1$d 位数字。</string>
     <string name="setting_password_help">设备用 AirPlay 投屏到电视时需要输入这个密码。</string>
@@ -205,6 +206,7 @@
     <string name="licenses_intro">映湾投屏是以 GPL-3.0 协议发布的自由软件，基于下列开源项目构建。选择一项可以查看它的许可证全文。</string>
     <string name="licenses_castbay">本应用</string>
     <string name="licenses_uxplay">AirPlay 接收器</string>
+    <string name="licenses_miconnect">兼容小米妙播音乐投放的音频接收库</string>
     <string name="licenses_raop">AirPlay 连接和音频（UxPlay 内）</string>
     <string name="licenses_playfair">AirPlay 密钥交换（UxPlay 内）</string>
     <string name="licenses_llhttp">HTTP 解析（UxPlay 内）</string>

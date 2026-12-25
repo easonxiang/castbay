@@ -160,6 +160,7 @@
     <string name="web_cast_allow">允許</string>
     <string name="web_cast_reject">拒絕</string>
     <string name="setting_dlna">DLNA 投放（App 內建投放按鈕）</string>
+    <string name="setting_miplay">MiPlay 音樂接收（相容小米妙播音訊投放）</string>
     <string name="setting_password_field">密碼</string>
     <string name="setting_password_too_short">至少 %1$d 位數字。</string>
     <string name="setting_password_help">裝置透過 AirPlay 投放至電視時，必須輸入這組密碼。</string>
@@ -190,6 +191,7 @@
     <string name="licenses_intro">映灣投屏是以 GPL-3.0 授權釋出的自由軟體，使用下列開放原始碼專案建置。選擇項目即可查看完整授權條款。</string>
     <string name="licenses_castbay">本應用程式</string>
     <string name="licenses_uxplay">AirPlay 接收器</string>
+    <string name="licenses_miconnect">相容小米妙播音樂投放的音訊接收程式庫</string>
     <string name="licenses_raop">AirPlay 連線和音訊（UxPlay 內）</string>
     <string name="licenses_playfair">AirPlay 金鑰交換（UxPlay 內）</string>
     <string name="licenses_llhttp">HTTP 解析（UxPlay 內）</string>

@@ -147,6 +147,7 @@ kotlin {
 
 dependencies {
     implementation(project(":airplay"))
+    implementation("miconnect:miconnect")
     implementation("androidx.core:core-ktx:1.19.1")
 
     val composeBom = platform("androidx.compose:compose-bom:2026.09.00")

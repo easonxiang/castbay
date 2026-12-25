@@ -150,6 +150,7 @@
     <string name="web_cast_allow">許可</string>
     <string name="web_cast_reject">拒否</string>
     <string name="setting_dlna">DLNAキャスト（アプリのキャストボタン）</string>
+    <string name="setting_miplay">MiPlayオーディオ受信（Xiaomi MiPlay音楽キャスト互換）</string>
     <string name="setting_password_field">パスワード</string>
     <string name="setting_password_too_short">%1$d桁以上で入力してください。</string>
     <string name="setting_password_help">このテレビへAirPlayでキャストする際、デバイス側で入力が必要です。</string>
@@ -183,6 +184,7 @@
     <string name="licenses_intro">CastBayはGPL-3.0ライセンスのフリーソフトウェアであり、以下のオープンソースプロジェクトをもとに開発されています。項目を選ぶとライセンス全文を表示します。</string>
     <string name="licenses_castbay">このアプリ</string>
     <string name="licenses_uxplay">AirPlayレシーバー</string>
+    <string name="licenses_miconnect">Xiaomi MiPlay音楽キャスト互換のオーディオ受信ライブラリ</string>
     <string name="licenses_raop">AirPlay接続およびオーディオ処理（UxPlay内）</string>
     <string name="licenses_playfair">AirPlay鍵交換（UxPlay内）</string>
     <string name="licenses_llhttp">HTTP解析（UxPlay内）</string>
