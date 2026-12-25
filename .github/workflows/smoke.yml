@@ -27,7 +27,7 @@ jobs:
         with:
           submodules: false
       - name: Fetch the app's submodules
-        run: git submodule update --init -- third_party/UxPlay third_party/alac third_party/libplist third_party/openssl
+        run: git submodule update --init -- third_party/UxPlay third_party/alac third_party/libplist third_party/openssl third_party/miconnect
       - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
         with:
           distribution: temurin
@@ -45,11 +45,11 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
             "ndk;27.0.12077973" "cmake;3.22.1" > /dev/null
       - name: Build the debug APK
-        run: ./gradlew assembleDebug --stacktrace
+        run: ./gradlew assembleStandardDebug --stacktrace
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
           name: smoke-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/standard/debug/app-standard-debug.apk
           if-no-files-found: error
           retention-days: 3
 
@@ -83,4 +83,4 @@ jobs:
           target: google_apis
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: sh tools/ci/smoke.sh apk/app-debug.apk
+          script: sh tools/ci/smoke.sh apk/app-standard-debug.apk
