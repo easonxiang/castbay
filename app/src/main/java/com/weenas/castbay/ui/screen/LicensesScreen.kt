@@ -34,6 +34,7 @@ private enum class Licence(val title: String, val asset: String) {
     LGPL21("GNU Lesser General Public License v2.1", "lgpl-2.1.txt"),
     APACHE2("Apache License 2.0", "apache-2.0.txt"),
     MIT_LLHTTP("MIT License (llhttp)", "mit-llhttp.txt"),
+    MIT_MICONNECT("MIT License (miconnect)", "mit-miconnect.txt"),
 }
 
 /** Code CastBay is built from and ships, with what it does here and its licence. */
@@ -42,6 +43,7 @@ private class Component(val name: String, val purpose: Int, val licence: Licence
 private val COMPONENTS = listOf(
     Component("CastBay", R.string.licenses_castbay, Licence.GPL3, "github.com/weenas/castbay"),
     Component("UxPlay", R.string.licenses_uxplay, Licence.GPL3, "github.com/FDH2/UxPlay"),
+    Component("miconnect", R.string.licenses_miconnect, Licence.MIT_MICONNECT, "github.com/weenas/miconnect"),
     Component("UxPlay RAOP library (from shairplay / RPiPlay)", R.string.licenses_raop, Licence.LGPL21, "github.com/FDH2/UxPlay"),
     Component("playfair", R.string.licenses_playfair, Licence.GPL3, "github.com/FDH2/UxPlay"),
     Component("llhttp", R.string.licenses_llhttp, Licence.MIT_LLHTTP, "github.com/nodejs/llhttp"),

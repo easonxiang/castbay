@@ -38,6 +38,7 @@ import com.weenas.castbay.service.StreamInfo
 @Composable
 fun CastingBadge(stream: StreamInfo, maxWidth: Dp, modifier: Modifier = Modifier) {
     val protocol = when {
+        stream.isMiPlay -> "MiPlay"
         stream.isDlna -> "DLNA"
         stream.isDesktop -> "CastBay Desktop"
         else -> "AirPlay"
@@ -53,7 +54,7 @@ fun CastingBadge(stream: StreamInfo, maxWidth: Dp, modifier: Modifier = Modifier
         }
         Row(modifier = Modifier.widthIn(max = maxWidth), verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                if (stream.isDlna || stream.isDesktop) MediaIcons.Tv else MediaIcons.AirPlay,
+                if (stream.isDlna || stream.isDesktop || stream.isMiPlay) MediaIcons.Tv else MediaIcons.AirPlay,
                 contentDescription = null,
                 tint = SECONDARY,
                 modifier = Modifier.size(24.dp)

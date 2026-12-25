@@ -48,6 +48,7 @@ CastBay turns an Android TV, TV box, car display or tablet into a receiver for i
 - **Music**: a blurred-cover backdrop, optional synced lyrics (via lrclib.net) and round playback controls; AirPlay music is lossless ALAC, played when the phone means it heard (as on an Apple TV), so lyrics stay in sync and pausing and resuming pick up where they left off.
 - **Video casting**: apps' AirPlay video (e.g. YouTube, iQiyi) plays straight from the source, with audio track and subtitle choices.
 - **DLNA**: the cast button in apps such as Bilibili, iQiyi, NetEase Cloud Music and QQ Music, from iPhone and Android phones: video (MP4, MKV, WebM, FLV, HLS, DASH, …) and music (MP3, AAC, FLAC, …); not pictures. See [the formats](https://castbay.app/compatibility).
+- **Audio casting via miconnect**: clean-room audio receiver compatible with Xiaomi MiPlay music casting, integrated into the shared music player (cover art, progress, synced lyrics, and remote playback controls) under the same single-source admission policy.
 - **Remote or touch screen**: a quick menu while playing (picture fit, playback stats, audio/subtitles, pause and skip for videos), opened with Down on a remote or a tap on a touch screen; media keys (a steering wheel's too) pause and change tracks; Back twice to stop, Home keeps playing. For mirroring, the stats include the phone's own report: frames sent and dropped, round trip, packet loss and bandwidth.
 - **Private**: choose who can cast (anyone, devices allowed on the TV, a PIN shown on the TV the first time as on an Apple TV, or a password), allow or block each device, refuse or allow a second device; no account, and nothing is collected unless you choose to: problem reports (personal details taken out first) and anonymous usage statistics are both opt-in.
 - **Languages**: English, 简体中文 and 繁體中文 (CastBay for PC: English and 简体中文). Missing a language? Translate it on [Hosted Weblate](https://hosted.weblate.org/engage/castbay/): a language joins the app's language list once it is mostly done. A string not translated yet shows in English.
@@ -190,11 +191,12 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To translate 
 ## License
 
 This project is licensed under the GNU General Public License v3.0.
-See the LICENSE file for details.
+See the LICENSE file for details. Third-party library notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 ## Credits
 
 - [UxPlay](https://github.com/FDH2/UxPlay) - AirPlay protocol library (mirroring, audio, HLS video)
+- [miconnect](https://github.com/weenas/miconnect) - Clean-room audio receiver library compatible with Xiaomi MiPlay music casting (MIT License)
 - [RPiPlay](https://github.com/FD-/RPiPlay) - the original core UxPlay's library grew from
 - [libplist](https://github.com/libimobiledevice/libplist) - binary plist support
 - [Apple ALAC](https://github.com/macosforge/alac) - the ALAC decoder for AirPlay music

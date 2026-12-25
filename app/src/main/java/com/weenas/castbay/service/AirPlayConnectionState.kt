@@ -31,6 +31,10 @@ data class StreamInfo(
     val isAudioOnly: Boolean = false,
     /** Cast over DLNA (video, or music with [isAudioOnly]) rather than AirPlay. */
     val isDlna: Boolean = false,
+    /** Audio stream received via miconnect (compatible with Xiaomi MiPlay), decoded from AAC-LC. */
+    val isMiPlay: Boolean = false,
+    /** Reverse media controls are enabled after the sender's mediaInfoEx handshake. */
+    val miPlayRemoteControlsReady: Boolean = false,
     /** A computer casting with CastBay Desktop (CastBay Link), as mirroring. */
     val isDesktop: Boolean = false,
     /** A desktop browser sharing its screen over WebRTC. */
