@@ -17,7 +17,7 @@ while [ "$round" -le "$ROUNDS" ]; do
   ok=0
   i=0
   while [ "$i" -lt 60 ]; do
-    if adb logcat -d | grep -q "AirPlay discovery records are visible"; then ok=1; break; fi
+    if adb logcat -d | grep -q "AirPlay/RAOP registration callbacks completed"; then ok=1; break; fi
     sleep 1
     i=$((i + 1))
   done
