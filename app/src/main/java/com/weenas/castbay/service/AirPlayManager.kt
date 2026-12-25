@@ -734,7 +734,7 @@ class AirPlayManager private constructor(private val context: Context) {
     fun onNativeStreamStopped() {
         invalidateAudioStartup()
         lastHeartbeatAtMs = 0L
-        if (currentStreamInfo.isMiPlay) return
+        if (miPlayReserved || currentStreamInfo.isMiPlay) return
         audioRenderer.stop()
         // An AirPlay session that ended while a computer casts must stop its old music, but
         // must not clear the desktop's picture or media state.
@@ -959,9 +959,13 @@ class AirPlayManager private constructor(private val context: Context) {
         // An AirPlay video can stop while its sender keeps the same RTSP session open and resumes
         // music. The video-stop callback returns the UI to Discovering, so recognize the resumed
         // PCM as a new audio stream while that AirPlay source is still active.
-        if (currentState == AirPlayConnectionState.Connecting ||
-            videoSource == VideoSource.DLNA ||
-            (currentState == AirPlayConnectionState.Discovering && videoSource == VideoSource.AIRPLAY)
+        if (MiPlayBridge.shouldEnterAirPlayAudioStreaming(
+                currentState = currentState,
+                videoSourceIsDlna = videoSource == VideoSource.DLNA,
+                miPlayReserved = miPlayReserved,
+                desktopCasting = desktopCasting(),
+                browserCasting = browserCasting()
+            )
         ) {
             displayCastOn = false
             stopDlnaVideo()
@@ -1280,14 +1284,31 @@ class AirPlayManager private constructor(private val context: Context) {
         // Admitted: a PIN it was entering, or a request it made, is done with.
         hidePairingPin()
         if (_deviceRequest.value?.deviceId == deviceId) _deviceRequest.value = null
-        if (miPlayReserved) miPlayReceiver.stopActiveSession("AirPlay took over the audio output")
+        val tookOverMiPlay = miPlayReserved || currentStreamInfo.isMiPlay
+        if (miPlayReserved) {
+            miPlayReserved = false
+            miPlaySenderId = ""
+            miPlaySenderPaused = false
+            miPlayPcmActivityDetector.reset()
+            miPlayReceiver.stopActiveSession("AirPlay took over the audio output")
+        }
         endDesktopSession()
         endBrowserCastSession()
         val previous = airPlaySenderId
         airPlaySender = label
         airPlaySenderId = deviceId
+        if (tookOverMiPlay && !dlnaOnScreen()) {
+            endedFromTv = false
+            currentError = null
+            currentIssue = null
+            hlsPlayer.forgetFinished()
+            audioRenderer.stop()
+            beginAudioStartup()
+            currentStreamInfo = StreamInfo(sender = label)
+            currentState = AirPlayConnectionState.Connecting
+        }
         // Connecting is on screen: say who is connecting.
-        if (currentState == AirPlayConnectionState.Connecting) {
+        else if (currentState == AirPlayConnectionState.Connecting) {
             currentStreamInfo = currentStreamInfo.copy(sender = label)
             notifyStateChange(currentState)
         }

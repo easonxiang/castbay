@@ -3,7 +3,9 @@ package com.weenas.castbay.service
 import com.weenas.miconnect.MiPlayReceiver
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class MiPlayBridgeTest {
@@ -125,6 +127,55 @@ class MiPlayBridgeTest {
         assertEquals(
             AccessPolicy.Decision.BLOCKED,
             AccessPolicy.decide(allowTakeover, "miplay:10.1.1.10", blocked, onScreen = null, needsApproval = false)
+        )
+    }
+
+    @Test
+    fun `enters AirPlay audio streaming from Connecting, Discovering, or DLNA unless another source owns output`() {
+        assertTrue(
+            MiPlayBridge.shouldEnterAirPlayAudioStreaming(
+                currentState = AirPlayConnectionState.Connecting,
+                videoSourceIsDlna = false,
+                miPlayReserved = false,
+                desktopCasting = false,
+                browserCasting = false
+            )
+        )
+        assertTrue(
+            MiPlayBridge.shouldEnterAirPlayAudioStreaming(
+                currentState = AirPlayConnectionState.Discovering,
+                videoSourceIsDlna = false,
+                miPlayReserved = false,
+                desktopCasting = false,
+                browserCasting = false
+            )
+        )
+        assertTrue(
+            MiPlayBridge.shouldEnterAirPlayAudioStreaming(
+                currentState = AirPlayConnectionState.Streaming,
+                videoSourceIsDlna = true,
+                miPlayReserved = false,
+                desktopCasting = false,
+                browserCasting = false
+            )
+        )
+        assertFalse(
+            MiPlayBridge.shouldEnterAirPlayAudioStreaming(
+                currentState = AirPlayConnectionState.Streaming,
+                videoSourceIsDlna = false,
+                miPlayReserved = false,
+                desktopCasting = false,
+                browserCasting = false
+            )
+        )
+        assertFalse(
+            MiPlayBridge.shouldEnterAirPlayAudioStreaming(
+                currentState = AirPlayConnectionState.Connecting,
+                videoSourceIsDlna = false,
+                miPlayReserved = true,
+                desktopCasting = false,
+                browserCasting = false
+            )
         )
     }
 }
