@@ -104,47 +104,40 @@ async function latestRelease() {
   }
 }
 
-export default function latestApk() {
-  return {
-    name: 'latest-apk',
-    hooks: {
-      'astro:build:done': async ({ dir, logger }) => {
-        let target = GITHUB_APK;
-        let latest = null;
-        try {
-          const release = await latestRelease();
-          const asset = release.assets?.find((a) => a.name === 'CastBay.apk');
-          if (!asset) throw new Error(`no CastBay.apk in ${release.tag_name}`);
-          const apk = await retry(async () => {
-            const download = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(120000) });
-            if (!download.ok) throw new Error(`APK: HTTP ${download.status}`);
-            return Buffer.from(await download.arrayBuffer());
-          });
-          // The same file GitHub has, byte for byte, so the changelog's checksum holds.
-          const sha256 = createHash('sha256').update(apk).digest('hex');
-          if (asset.digest && asset.digest !== `sha256:${sha256}`) throw new Error('APK checksum mismatch');
-          await writeFile(new URL('CastBay.apk', dir), apk);
-          target = '/CastBay.apk';
-          latest = {
-            version: String(release.tag_name).replace(/^v/, ''),
-            sha256,
-            // The app tries these in order; GitHub's copy is the same file.
-            urls: ['https://castbay.weenas.com/CastBay.apk', asset.browser_download_url],
-            page: release.html_url,
-          };
-          try {
-            latest.notes = await releaseNotes();
-          } catch (error) {
-            logger.warn(`release notes left out of latest.json: ${error}`);
-          }
-          logger.info(`CastBay.apk from ${release.tag_name} (${apk.length} bytes, SHA-256 ${sha256})`);
-        } catch (error) {
-          logger.warn(`latest APK unavailable, /apk points to GitHub: ${error}`);
-        }
-        await writeFile(new URL('_redirects', dir), `/apk ${target} 302\n`);
-        // Without it, the app asks GitHub instead.
-        if (latest) await writeFile(new URL('latest.json', dir), JSON.stringify(latest, null, 2) + '\n');
-      },
-    },
-  };
+export default async function buildLatestApk({ dir, logger = console }) {
+  let target = GITHUB_APK;
+  let latest = null;
+  try {
+    const release = await latestRelease();
+    const asset = release.assets?.find((a) => a.name === 'CastBay.apk');
+    if (!asset) throw new Error(`no CastBay.apk in ${release.tag_name}`);
+    const apk = await retry(async () => {
+      const download = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(120000) });
+      if (!download.ok) throw new Error(`APK: HTTP ${download.status}`);
+      return Buffer.from(await download.arrayBuffer());
+    });
+    // The same file GitHub has, byte for byte, so the changelog's checksum holds.
+    const sha256 = createHash('sha256').update(apk).digest('hex');
+    if (asset.digest && asset.digest !== `sha256:${sha256}`) throw new Error('APK checksum mismatch');
+    await writeFile(new URL('CastBay.apk', dir), apk);
+    target = '/CastBay.apk';
+    latest = {
+      version: String(release.tag_name).replace(/^v/, ''),
+      sha256,
+      // The app tries these in order; GitHub's copy is the same file.
+      urls: ['https://castbay.weenas.com/CastBay.apk', asset.browser_download_url],
+      page: release.html_url,
+    };
+    try {
+      latest.notes = await releaseNotes();
+    } catch (error) {
+      logger.warn(`release notes left out of latest.json: ${error}`);
+    }
+    logger.info(`[latest-apk] CastBay.apk from ${release.tag_name} (${apk.length} bytes, SHA-256 ${sha256})`);
+  } catch (error) {
+    logger.warn(`[latest-apk] latest APK unavailable, /apk points to GitHub: ${error}`);
+  }
+  await writeFile(new URL('_redirects', dir), `/apk ${target} 302\n`);
+  // Without it, the app asks GitHub instead.
+  if (latest) await writeFile(new URL('latest.json', dir), JSON.stringify(latest, null, 2) + '\n');
 }

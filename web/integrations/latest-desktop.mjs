@@ -43,61 +43,54 @@ async function retry(action, attempts = 3) {
   }
 }
 
-export default function latestDesktop() {
-  return {
-    name: 'latest-desktop',
-    hooks: {
-      'astro:build:done': async ({ dir, logger }) => {
-        try {
-          const headers = { Accept: 'application/vnd.github+json' };
-          if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
-          const releases = await retry(async () => {
-            const response = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers, signal: AbortSignal.timeout(15000) });
-            if (!response.ok) throw new Error(`releases: HTTP ${response.status}`);
-            return response.json();
-          });
-          const newest = releases
-            .filter((r) => !r.draft && /^desktop-v\d+(\.\d+)*$/.test(r.tag_name))
-            .sort((a, b) => compareVersions(b.tag_name.slice(9), a.tag_name.slice(9)))[0];
-          if (!newest) throw new Error('no desktop release');
-          const version = newest.tag_name.slice('desktop-v'.length);
-          const files = {};
-          for (const asset of newest.assets.filter((a) => WANTED.test(a.name))) {
-            if (asset.size > MAX_BYTES) {
-              logger.warn(`${asset.name} (${asset.size} bytes) is too big for the site, left to GitHub`);
-              continue;
-            }
-            const bytes = await retry(async () => {
-              const download = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(180000) });
-              if (!download.ok) throw new Error(`${asset.name}: HTTP ${download.status}`);
-              return Buffer.from(await download.arrayBuffer());
-            });
-            const sha256 = createHash('sha256').update(bytes).digest('hex');
-            if (asset.digest && asset.digest !== `sha256:${sha256}`) throw new Error(`${asset.name}: checksum mismatch`);
-            await mkdir(new URL(`desktop/${version}/`, dir), { recursive: true });
-            await writeFile(new URL(`desktop/${version}/${asset.name}`, dir), bytes);
-            files[asset.name] = sha256;
-          }
-          if (Object.keys(files).length === 0) throw new Error(`no installers in ${newest.tag_name}`);
-          // Where each alias goes: the copy on the site, or GitHub's when the file was too big to keep.
-          const redirects = ALIASES.map(([alias, pattern]) => {
-            const asset = newest.assets.find((a) => pattern.test(a.name));
-            if (!asset) return `/desktop/${alias} ${newest.html_url} 302\n`;
-            return `/desktop/${alias} ${files[asset.name] ? `/desktop/${version}/${asset.name}` : asset.browser_download_url} 302\n`;
-          });
-          await appendFile(new URL('_redirects', dir), redirects.join(''));
-          await writeFile(
-            new URL('desktop/latest.json', dir),
-            JSON.stringify({ version, page: newest.html_url, files }, null, 2) + '\n'
-          );
-          logger.info(`CastBay Desktop ${version}: ${Object.keys(files).length} installers`);
-        } catch (error) {
-          logger.warn(`CastBay Desktop installers left out of the site: ${error}`);
-          // The download page's addresses then lead to the releases.
-          const page = `https://github.com/${REPO}/releases`;
-          await appendFile(new URL('_redirects', dir), ALIASES.map(([alias]) => `/desktop/${alias} ${page} 302\n`).join('')).catch(() => {});
-        }
-      },
-    },
-  };
+export default async function buildLatestDesktop({ dir, logger = console }) {
+  try {
+    const headers = { Accept: 'application/vnd.github+json' };
+    if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITHUB_TOKEN}`;
+    const releases = await retry(async () => {
+      const response = await fetch(`https://api.github.com/repos/${REPO}/releases?per_page=30`, { headers, signal: AbortSignal.timeout(15000) });
+      if (!response.ok) throw new Error(`releases: HTTP ${response.status}`);
+      return response.json();
+    });
+    const newest = releases
+      .filter((r) => !r.draft && /^desktop-v\d+(\.\d+)*$/.test(r.tag_name))
+      .sort((a, b) => compareVersions(b.tag_name.slice(9), a.tag_name.slice(9)))[0];
+    if (!newest) throw new Error('no desktop release');
+    const version = newest.tag_name.slice('desktop-v'.length);
+    const files = {};
+    for (const asset of newest.assets.filter((a) => WANTED.test(a.name))) {
+      if (asset.size > MAX_BYTES) {
+        logger.warn(`[latest-desktop] ${asset.name} (${asset.size} bytes) is too big for the site, left to GitHub`);
+        continue;
+      }
+      const bytes = await retry(async () => {
+        const download = await fetch(asset.browser_download_url, { signal: AbortSignal.timeout(180000) });
+        if (!download.ok) throw new Error(`${asset.name}: HTTP ${download.status}`);
+        return Buffer.from(await download.arrayBuffer());
+      });
+      const sha256 = createHash('sha256').update(bytes).digest('hex');
+      if (asset.digest && asset.digest !== `sha256:${sha256}`) throw new Error(`${asset.name}: checksum mismatch`);
+      await mkdir(new URL(`desktop/${version}/`, dir), { recursive: true });
+      await writeFile(new URL(`desktop/${version}/${asset.name}`, dir), bytes);
+      files[asset.name] = sha256;
+    }
+    if (Object.keys(files).length === 0) throw new Error(`no installers in ${newest.tag_name}`);
+    // Where each alias goes: the copy on the site, or GitHub's when the file was too big to keep.
+    const redirects = ALIASES.map(([alias, pattern]) => {
+      const asset = newest.assets.find((a) => pattern.test(a.name));
+      if (!asset) return `/desktop/${alias} ${newest.html_url} 302\n`;
+      return `/desktop/${alias} ${files[asset.name] ? `/desktop/${version}/${asset.name}` : asset.browser_download_url} 302\n`;
+    });
+    await appendFile(new URL('_redirects', dir), redirects.join(''));
+    await writeFile(
+      new URL('desktop/latest.json', dir),
+      JSON.stringify({ version, page: newest.html_url, files }, null, 2) + '\n'
+    );
+    logger.info(`[latest-desktop] CastBay Desktop ${version}: ${Object.keys(files).length} installers`);
+  } catch (error) {
+    logger.warn(`[latest-desktop] CastBay Desktop installers left out of the site: ${error}`);
+    // The download page's addresses then lead to the releases.
+    const page = `https://github.com/${REPO}/releases`;
+    await appendFile(new URL('_redirects', dir), ALIASES.map(([alias]) => `/desktop/${alias} ${page} 302\n`).join('')).catch(() => {});
+  }
 }
