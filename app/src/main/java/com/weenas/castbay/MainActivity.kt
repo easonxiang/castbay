@@ -129,10 +129,12 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         com.weenas.castbay.service.ScreenLauncher.visible = true
+        Diagnostics.record("app", "Activity entered foreground")
     }
 
     override fun onStop() {
         com.weenas.castbay.service.ScreenLauncher.visible = false
+        Diagnostics.record("app", "Activity entered background")
         // Only the start for a cast turns the screen on, not every later return to the app.
         allowWakeUp(false)
         super.onStop()

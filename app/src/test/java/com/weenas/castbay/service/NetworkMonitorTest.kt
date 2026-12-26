@@ -9,6 +9,29 @@ import java.net.InetAddress
 
 class NetworkMonitorTest {
     @Test
+    fun networkTransitionSummaryReportsChangesWithoutSensitiveValues() {
+        val summary = networkTransitionSummary(
+            NetworkStatus(NetworkStatus.Type.WIFI, "Private SSID", listOf("192.168.1.20")),
+            NetworkStatus(NetworkStatus.Type.ETHERNET, null, listOf("10.0.0.12"))
+        )
+
+        val text = requireNotNull(summary)
+        assertEquals(
+            "Network changed: WIFI -> ETHERNET, addressesChanged=true, ssidAvailabilityChanged=true",
+            text
+        )
+        assertFalse(text.contains("Private SSID"))
+        assertFalse(text.contains("192.168.1.20"))
+        assertFalse(text.contains("10.0.0.12"))
+    }
+
+    @Test
+    fun networkTransitionSummaryOmitsUnchangedState() {
+        val status = NetworkStatus(NetworkStatus.Type.WIFI, "Private SSID", listOf("192.168.1.20"))
+        assertNull(networkTransitionSummary(status, status.copy()))
+    }
+
+    @Test
     fun ssidIsUnquotedAndWithheldValuesAreNull() {
         assertEquals("Home WiFi", NetworkMonitor.cleanSsid("\"Home WiFi\""))
         assertEquals("家里的网络", NetworkMonitor.cleanSsid("\"家里的网络\""))

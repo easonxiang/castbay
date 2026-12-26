@@ -197,7 +197,13 @@ class NetworkMonitor(context: Context) {
             ssid = if (type == NetworkStatus.Type.WIFI) readSsid(caps) else null,
             ipv4 = ipv4Addresses(links?.linkAddresses.orEmpty().map { it.address })
         )
-        statusRevision.publishIfCurrent(ticket) { _status.value = nextStatus }
+        statusRevision.publishIfCurrent(ticket) {
+            val previous = _status.value
+            _status.value = nextStatus
+            networkTransitionSummary(previous, nextStatus)?.let {
+                com.weenas.castbay.util.Diagnostics.record("network", it)
+            }
+        }
     }
 
     @Suppress("DEPRECATION")
@@ -224,6 +230,14 @@ class NetworkMonitor(context: Context) {
                 .mapNotNull { it.hostAddress }
                 .distinct()
     }
+}
+
+/** Safe diagnostic summary: describes network changes without including addresses or SSIDs. */
+internal fun networkTransitionSummary(previous: NetworkStatus, next: NetworkStatus): String? {
+    if (previous == next) return null
+    return "Network changed: ${previous.type} -> ${next.type}, " +
+        "addressesChanged=${previous.ipv4 != next.ipv4}, " +
+        "ssidAvailabilityChanged=${(previous.ssid != null) != (next.ssid != null)}"
 }
 
 /** Fences a slow status read from overwriting a newer network callback or monitor lifecycle. */

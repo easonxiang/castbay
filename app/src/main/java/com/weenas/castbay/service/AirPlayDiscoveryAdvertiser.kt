@@ -174,6 +174,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
                 setReferenceCounted(false)
                 acquire()
             }
+            record("AirPlay discovery multicast lock acquired (held=${multicastLock?.isHeld == true})")
 
             val deviceId = deviceId()
             val advertisedPort = protocolPort ?: requireNotNull(listenerSocket).localPort
@@ -270,7 +271,11 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         unregisterAll()
         // A failure stays visible; anything else is no longer advertised.
         _status = _status.copy(airplay = withdrawn(_status.airplay), raop = withdrawn(_status.raop))
-        multicastLock?.let { if (it.isHeld) it.release() }
+        multicastLock?.let {
+            val wasHeld = it.isHeld
+            if (wasHeld) it.release()
+            record("AirPlay discovery multicast lock released (wasHeld=$wasHeld, held=${it.isHeld})")
+        }
         multicastLock = null
         socket?.close()
         socket = null
@@ -310,13 +315,15 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
 
             override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
                 mainHandler.post {
-                    if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return@post
+                    val current = registrationGeneration.isCurrent(generation)
+                    record("NsdManager registration callback failed for $type (code=$errorCode, running=$running, current=$current)")
+                    if (!running || ownActive || !current) return@post
                     // An internal error or an old registration still active is often gone a moment
                     // later (seen on a TV box with an old Android, code 0): try again first.
                     if (DiscoveryRecovery.after(errorCode, retries) == DiscoveryRecovery.Step.RETRY) {
                         mainHandler.removeCallbacks(watchdog)
                         mainHandler.postDelayed(watchdog, RETRY_DELAY_MS)
-                        Diagnostics.record("discovery", "Registering $type failed (NsdManager code $errorCode), will try again")
+                        record("Registering $type failed (NsdManager code $errorCode), will try again")
                         return@post
                     }
                     // The system will not do it: announce by ourselves, and only if that fails too give up.
@@ -325,10 +332,19 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
                 }
             }
 
-            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
+            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) {
+                mainHandler.post {
+                    val current = registrationGeneration.isCurrent(generation)
+                    record("NsdManager unregistration callback for $type (running=$running, current=$current)")
+                }
+            }
             override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                if (!registrationGeneration.isCurrent(generation)) return
-                Log.w(TAG, "Could not unregister $type: $errorCode")
+                mainHandler.post {
+                    val current = registrationGeneration.isCurrent(generation)
+                    val message = "NsdManager unregistration callback failed for $type (code=$errorCode, running=$running, current=$current)"
+                    Log.w(TAG, message)
+                    Diagnostics.record("discovery", message)
+                }
             }
         }
         registrations.add(listener)

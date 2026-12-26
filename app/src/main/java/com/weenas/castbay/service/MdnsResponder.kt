@@ -32,6 +32,7 @@ class MdnsResponder(context: Context) {
         return try {
             val wifi = appContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
             lock = wifi.createMulticastLock("CastBay-mDNS-own").apply { setReferenceCounted(false); acquire() }
+            Diagnostics.record("discovery", "Built-in mDNS multicast lock acquired (held=${lock?.isHeld == true})")
             val s = MulticastSocket(null).apply {
                 reuseAddress = true
                 bind(java.net.InetSocketAddress(PORT))
@@ -71,7 +72,11 @@ class MdnsResponder(context: Context) {
         zone = null
         runCatching { s?.close() }
         thread = null
-        lock?.let { if (it.isHeld) it.release() }
+        lock?.let {
+            val wasHeld = it.isHeld
+            if (wasHeld) it.release()
+            Diagnostics.record("discovery", "Built-in mDNS multicast lock released (wasHeld=$wasHeld, held=${it.isHeld})")
+        }
         lock = null
     }
 
