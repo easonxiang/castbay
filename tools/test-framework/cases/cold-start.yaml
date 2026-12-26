@@ -1,0 +1,25 @@
+name: Cold-start discovery
+steps:
+  - action: force_stop
+  - action: launch
+  - assert: process_alive
+    timeout_seconds: 10
+    within_seconds_after_launch: 10
+  - assert: mdns
+    service: _airplay._tcp.local.
+    port: listening
+    timeout_seconds: 10
+    within_seconds_after_launch: 10
+  - assert: mdns
+    service: _raop._tcp.local.
+    port: listening
+    timeout_seconds: 10
+    within_seconds_after_launch: 10
+  - assert: mdns
+    service: _castbay._tcp.local.
+    timeout_seconds: 10
+    within_seconds_after_launch: 10
+  - assert: ssdp
+    target: urn:schemas-upnp-org:device:MediaRenderer:1
+    timeout_seconds: 10
+    within_seconds_after_launch: 10

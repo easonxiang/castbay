@@ -40,6 +40,9 @@ debug.keystore
 # Test
 /test-outputs/
 /profils/
+/tools/test-framework/.venv/
+/tools/test-framework/devices.local.yaml
+/tools/test-framework/reports/
 
 # Signing keys never go in the repository (release builds read them from the environment).
 *.jks

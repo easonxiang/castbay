@@ -1,0 +1,23 @@
+name: Background discovery for 3 minutes
+steps:
+  - action: force_stop
+  - action: launch
+  - action: wait
+    seconds: 8
+  - assert: mdns
+    service: _airplay._tcp.local.
+    port: listening
+  - action: home
+  - action: wait
+    seconds: 180
+  - assert: process_alive
+  - assert: mdns
+    service: _airplay._tcp.local.
+    port: listening
+  - assert: mdns
+    service: _raop._tcp.local.
+    port: listening
+  - assert: mdns
+    service: _castbay._tcp.local.
+  - assert: ssdp
+    target: urn:schemas-upnp-org:device:MediaRenderer:1
