@@ -1,0 +1,30 @@
+name: Receiver test framework
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'tools/test-framework/**'
+      - '.github/workflows/test-framework.yml'
+  pull_request:
+    paths:
+      - 'tools/test-framework/**'
+      - '.github/workflows/test-framework.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python environment
+        run: |
+          python3 -m venv .venv
+          .venv/bin/python -m pip install -r tools/test-framework/requirements.txt
+      - name: Check syntax and run framework tests
+        run: |
+          .venv/bin/python -m py_compile tools/test-framework/runner.py
+          .venv/bin/python -m unittest discover -s tools/test-framework/tests -v
