@@ -18,7 +18,7 @@ class AppLanguageTest {
     fun existingSimplifiedPreferenceKeepsItsMeaning() {
         assertEquals("zh", ReceiverSettings.LANGUAGE_ZH)
         assertEquals(Locale.SIMPLIFIED_CHINESE, AppLanguage.localeFor("zh"))
-        assertTrue(ReceiverSettings.LANGUAGES.containsAll(listOf("system", "zh", "zh-TW", "en", "ja")))
+        assertTrue(ReceiverSettings.LANGUAGES.containsAll(listOf("system", "zh", "zh-TW", "en", "ja", "tr")))
     }
 
     @Test
@@ -35,6 +35,12 @@ class AppLanguageTest {
         // Languages that come later from Weblate, once added to ReceiverSettings.LANGUAGES.
         assertEquals("日本語", AppLanguage.nativeName("ja"))
         assertEquals("Deutsch", AppLanguage.nativeName("de"))
+    }
+
+    @Test
+    fun turkishSelectionUsesTurkishResources() {
+        assertEquals(Locale.forLanguageTag("tr"), AppLanguage.localeFor(ReceiverSettings.LANGUAGE_TR))
+        assertEquals("Türkçe", AppLanguage.nativeName(ReceiverSettings.LANGUAGE_TR))
     }
 
     @Test

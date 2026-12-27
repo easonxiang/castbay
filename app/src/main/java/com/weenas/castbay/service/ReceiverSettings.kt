@@ -125,12 +125,13 @@ data class ReceiverSettings(
         const val LANGUAGE_ZH_TW = "zh-TW"
         const val LANGUAGE_EN = "en"
         const val LANGUAGE_JA = "ja"
+        const val LANGUAGE_TR = "tr"
         /**
          * The languages offered in Settings, as BCP 47 tags, each with its values-* folder
          * (values-pt-rBR for "pt-BR"). A translation from Weblate is added here once it is
          * mostly done; until then the system language still picks it up.
          */
-        val LANGUAGES = listOf(LANGUAGE_SYSTEM, LANGUAGE_ZH, LANGUAGE_ZH_TW, LANGUAGE_EN, LANGUAGE_JA)
+        val LANGUAGES = listOf(LANGUAGE_SYSTEM, LANGUAGE_ZH, LANGUAGE_ZH_TW, LANGUAGE_EN, LANGUAGE_JA, LANGUAGE_TR)
         const val RESOLUTION_AUTO = "Auto"
         const val RESOLUTION_UHD_TEST = "2160p-test"
         const val FRAME_RATE_AUTO = "Auto"
