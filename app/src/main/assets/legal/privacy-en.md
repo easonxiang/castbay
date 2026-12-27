@@ -3,41 +3,40 @@ layout: ../layouts/Doc.astro
 lang: en
 page: privacy
 title: 'Privacy Policy – CastBay'
-description: 'CastBay''s privacy policy: no account, no ads, no third-party analytics; nothing is sent unless you choose to. Lyrics lookups, the update check, problem reports and anonymous usage statistics are optional.'
+description: 'CastBay is free and requires no account or payment. It has no ads or third-party analytics SDK. Optional usage statistics and automatic error reports are off by default; automatic update checks are on by default.'
 heading: 'Privacy Policy'
-intro: 'Effective: December 15, 2026'
+intro: 'Effective: December 27, 2026'
 ---
 
 CastBay is an open-source casting receiver app for Android TVs, car displays and tablets. It needs no account and contains no ads or third-party analytics or tracking code.
 
 ## What we collect
 
-Nothing, unless you choose to. CastBay does not collect personal information, and does not send your usage to us or anyone else on its own. Only two things can reach us from the app, both off until you choose them: a [problem report](#problem-reports-only-when-you-send-one), with personal details taken out first, and [anonymous usage statistics](#usage-statistics-only-if-you-turn-them-on). The first time you open the app, a card on the home screen asks once whether to send anonymous statistics and error reports; both stay off unless you turn them on there. On Android, Settings → About has one switch for both features: it is off by default, and turning it off disables both and deletes the statistics already sent. CastBay for PC keeps the two choices separate in Settings.
+CastBay has no account, payment, or subscription features and contains no ads or third-party analytics or crash-reporting SDKs. Some features contact external services described below. Anonymous usage statistics and automatic error reports are off by default. Automatic update checks are on by default and send a request containing the CastBay app version; the update service can see the request's network address. No usage statistics are counted or sent unless you turn them on.
 
+On Android, Settings → General has one control for anonymous usage statistics and automatic error reports. Turning it off stops future automatic error reports, clears the local statistics and installation ID, and requests deletion of that ID's statistics from the service. It does not delete reports that were already uploaded. CastBay for PC keeps statistics and error-report settings separate.
 ## What you cast
 
-- AirPlay mirroring and music travel only between your phone and TV, on your local network.
-- When an app casts a video or song (AirPlay video or DLNA), the TV fetches it directly from the address that app provides, just as if you watched it on the TV. The service providing the content is responsible for its data handling.
-- CastBay announces its device name on your local network so your phone can find it.
-
+- AirPlay, DLNA and MiPlay receive media over your local network; DLNA and AirPlay video can be fetched by the TV from the address supplied by the casting app. The service providing that content handles its own data.
+- AirPlay mirroring and music are sent from your phone to the TV on your local network.
+- CastBay announces its device name on the local network so senders can find it. The TV keeps a local list of devices that have connected or requested access.
 ## Lyrics (optional)
 
-"Show lyrics" is off by default. When you turn it on, CastBay sends the song's title, artist, album and length to [lrclib.net](https://lrclib.net) to look up its lyrics. Nothing that identifies you is included, and that site's own policy applies to it. You can turn this off at any time in Settings or the quick menu while playing.
-
+“Show lyrics” is off by default. When enabled for AirPlay music, CastBay first tries an exact lookup at lrclib.net using the song title, artist, album and duration when those fields are available. Fallback searches send the title and artist when available. Requests also identify the CastBay app version in the User-Agent. LRCLIB receives the network address as part of the request; its own privacy policy applies. You can turn lyrics off in Settings or the playback quick menu.
 ## Update check
 
-Once a day, CastBay asks cast.weenas.com (or castbay.app/latest.json), else GitHub (api.github.com), for the number of the latest CastBay version, so it can tell you when a newer one is out. The request contains nothing about you or your TV; the server sees your network's address, as for any web page (hosted by Cloudflare; GitHub's own policy applies to GitHub). The website only adds one to a counter for the day and the version number the request names (for example "1.10.0: 120 checks on that day"); the address is not kept, and this counts every app that asks, whether or not statistics are on. You can turn this off in Settings, under General.
+On Android builds that support self-updating, automatic update checks are on by default. After a successful check, the result is cached for 24 hours; a manual check can run immediately, and a failed check is retried at the next app start. The first automatic check runs shortly after the receiver starts. F-Droid builds do not check for updates themselves.
 
-If you turn on **Receive Test Versions** in Settings, under General (off by default), CastBay also asks GitHub (api.github.com) for the list of CastBay's releases, test versions included, so it can offer a test version in About. That request, too, contains nothing about you or your TV; GitHub sees your network's address and GitHub's own policy applies.
+The request identifies the CastBay app version in its User-Agent, but does not include the TV name or a statistics installation ID. The update service can see the request's network address. Its counter stores the date and app version, not the address, and counts checks whether usage statistics are on or off. If the website cannot be reached, the app can try its relay and then GitHub; Cloudflare and GitHub handle those requests under their own policies. You can turn automatic checks off in Settings → General.
 
-Only when you choose **Download and install** on the About screen does CastBay download the new version, from this website or GitHub, check that it is exactly the released file (its SHA-256), and open Android's installer, where you confirm the update. Nothing is downloaded or installed on its own.
+If you turn on **Receive Test Versions** in Settings → General (off by default), CastBay also asks GitHub for the release list including test versions. GitHub can see the request's network address and app version.
 
-## Problem reports (only when you send one)
+Only when you choose **Download and install** on the About screen does CastBay download an update and open Android's installer, where you confirm it. CastBay does not install updates on its own.
+## Problem reports
 
-A problem report is sent in two cases, both your choice:
-
-- **You upload one**: Settings → About → **Upload logs**, useful on a device you can't connect to a computer (a car display, for example). Nothing is sent until you press Upload on the screen that says what will be sent.
-- **After CastBay stopped unexpectedly** (a crash, or Android closing it as not responding): when it next starts, the home screen asks whether to send a report about it, and sends one only if you press Send. On Android, turning on the combined **Anonymous statistics and crash reports** switch in Settings → About (off by default) sends these reports without asking; turning it off stops that. CastBay for PC has a separate **Send error reports** switch in Settings, off by default.
+- **Manual upload on Android:** Settings → About → Upload logs builds a report and shows its contents. Nothing is sent until you confirm the upload.
+- **After an Android crash:** if automatic error reports are enabled in Settings → General, CastBay sends the pending report at the next start without asking. If the setting is off, the pending crash record is cleared and no report is sent.
+- **CastBay for PC:** a manual upload requires confirmation. After an unexpected exit, it asks whether to send a report when automatic reports are off. When enabled, reports are sent automatically; encoder or screen-capture failures can also be reported at most once an hour.
 
 **What a report contains**
 
@@ -53,13 +52,13 @@ A problem report is sent in two cases, both your choice:
 - Links (the addresses of what was played), PINs and passwords, email addresses and hardware (MAC) addresses.
 - Internet addresses. Local network addresses (such as 192.168.1.5) are kept, as they help find network problems; they say nothing about where you are.
 
-**Where it goes and for how long**
+**Where it goes and how deletion works**
 
-The report is sent over HTTPS to this website (castbay.app, hosted by Cloudflare) and kept in its storage for 90 days, then deleted automatically. Only the developer can read it: there is no public link to it. You get a short report ID (such as CB-7K3F9Q) to give in your problem report; nothing else ties the report to you. Your network's address is used only to limit how many reports can be sent in a row and is not stored with the report. To have a report deleted sooner, open an issue on [GitHub](https://github.com/weenas/castbay/issues) with its ID.
+Reports are sent over HTTPS to CastBay's Cloudflare-hosted service (cast.weenas.com, with castbay.weenas.com as a fallback) and stored in private Cloudflare R2. The report record includes the app version, report type and receipt time. The source IP is used for upload rate limiting and is not included in the stored report object. Automated report expiry is controlled by the R2 lifecycle configuration; the app repository does not control that setting. To request earlier deletion, open a GitHub issue with the report ID. The ID is not otherwise linked to an account.
 
 ## CastBay for PC (the computer program)
 
-CastBay for PC, the Windows and Linux program that casts a computer's screen to a CastBay receiver, has no account and no tracking code either. Beyond what the TV app does for casting, it asks the network for two things on its own, both to find a newer version: GitHub's list of releases (and, where GitHub can't be reached, this website's note on the newest one) when it starts, and, when you press **Update**, the installer, from this website or GitHub. Nothing about you or your computer is sent with them (the servers see a network address, as for any web page).
+CastBay for PC has no account, payment or subscription feature and no third-party analytics SDK. It checks for updates at startup and, while running, at most once an hour when its window regains focus. The update service or GitHub receives the request and can see the network address and app version; those services' own policies apply. The program downloads an installer only when you choose Update.
 
 The one thing it can send of its own kind is a **problem report**, in these cases only:
 
@@ -75,11 +74,11 @@ The report holds:
 
 Taken out on the computer before sending: every network address, the names of receivers, and your user folder in file paths. Window titles are not written to the log at all.
 
-It is kept and read as the TV app's reports are (see above): over HTTPS to cast.weenas.com (hosted by Cloudflare), kept 90 days, readable only by the developer, identified by a short report ID that you give in your problem report.
+CastBay for PC reports use the same private Cloudflare service and lifecycle configuration described above.
 
 ## Usage statistics (only if you turn them on)
 
-On Android, **Anonymous statistics and crash reports** (Settings → About) is off by default; nothing is counted while it is off. The home screen asks about it once, in a card with both choices off; it only turns on if you turn it on there. CastBay for PC keeps its statistics choice separate in Settings. When you turn it on, CastBay makes a random installation ID (it says nothing about the device or you) and counts, on the device, what happens each day. Once a day it sends the previous day's summary to this website:
+On Android, the combined statistics and automatic error-report control is in Settings → General and is off by default. CastBay counts usage locally only while statistics are enabled. It sends finished daily summaries when the receiver service runs; the previous day's summary is sent once it is available. CastBay for PC has a separate statistics setting, also off by default.
 
 | Sent | Example |
 | --- | --- |
@@ -94,9 +93,9 @@ On Android, **Anonymous statistics and crash reports** (Settings → About) is o
 | Failures, by kind | receiver 0, video decoder 1, video playback 0 |
 | Settings in use | casting verification: PIN; DLNA on; lyrics off; resolution: Auto; start on boot: on |
 
-Never sent: device names (the TV's or a phone's), song or video titles, links, network or hardware addresses, the Wi-Fi name, your location, exact times of casts, passwords or PINs. The website keeps one row per installation and day in its database (Cloudflare D1) and does not store your network's address; rows are deleted after a year. Only the developer can read them, to see which devices and Android versions to support and where CastBay fails. **Turning the switch off** stops counting, forgets the ID and asks the website to delete everything sent under it.
+Never sent in the statistics request body: device or sender names, song or video titles, links, network or hardware addresses, Wi-Fi names, location, exact casting times, passwords or PINs. The request reaches Cloudflare, which can see its network address and uses it for rate limiting; the app's statistics row does not store that address. The service stores one row per installation and day in Cloudflare D1 and deletes rows older than 365 days. Turning statistics off clears the local ID and counts and requests deletion of the matching server rows.
 
-**CastBay for PC** has its own switch, **Send anonymous usage statistics** (Settings, off by default, nothing is counted while it is off), with its own random installation ID, made when you turn it on and forgotten, with its counts, when you turn it off (the website is then asked to delete its rows). Once a day it sends:
+**CastBay for PC** has a separate **Send anonymous usage statistics** setting (off by default). When enabled, it sends a daily summary with a random installation ID, app version, operating system, screen class, available encoders, aggregate casting counts, failures, and settings. Turning it off clears the local ID and counts and requests deletion of the matching server rows. The server retains statistics for up to 365 days.
 
 | Sent | Example |
 | --- | --- |
@@ -114,22 +113,19 @@ Never sent: the computer's or receivers' names, window titles or screen contents
 
 ## Settings and data on the TV
 
-Your settings (such as the device name and casting password) stay on the TV and are never uploaded, as does the list of devices that have cast to it (their names and AirPlay device IDs, whether each is allowed, and the pairing keys of devices paired with a PIN). You can remove the devices in Settings; uninstalling CastBay deletes all of it.
+Settings such as the device name and casting password stay on the TV. Android removes on-device app data when CastBay is uninstalled. If Android device backup is enabled, the backup service may keep a separate copy; backup and restore are controlled by Android and the device provider. The locally stored device list can include device IDs, names, models and allow/block status for AirPlay, DLNA, MiPlay and other supported senders; PIN-paired device keys are also kept locally when applicable. You can remove known devices in Settings.
 
-The record on Settings → About → Diagnostics (recent starts, keys, taps and audio-focus events, and the device's model, Android version and screen size) also stays on the device, at most the latest 120 events: it is only shown when you open that screen, can be cleared there, and leaves the device only in a problem report you upload.
-
-CastBay also keeps its recent log in its own storage on the device, the current run's and the previous one's, a few hundred KB at most, so that a problem report can show what happened before a crash. No other app can read it; it leaves the device only in a problem report you send, with personal details taken out as above, and uninstalling CastBay deletes it.
-
+The Diagnostics screen keeps up to 120 recent events and device details locally. CastBay also keeps recent app and receiver logs locally so a report can include context before a failure. These leave the TV only in a report that is uploaded, and the report is scrubbed on the device first.
 ## Permissions
 
-- Network: to receive casts and play what apps cast.
-- Location, requested only when you choose "Show Wi-Fi name": Android only lets apps with this permission read the Wi-Fi name. CastBay uses it to show the network's name on the home screen and never reads or uses your location.
-- Start at boot and foreground service: so CastBay is ready when the TV turns on and keeps playing in the background.
-- Notification listener access (optional): on some TVs, Android rebinds CastBay after stopping it during standby. CastBay uses that rebind only to restore the receiver and never reads notification content.
-
+- Network, Wi-Fi state and multicast access: receive AirPlay, DLNA and MiPlay traffic, discover senders and play content on the local network.
+- Location: requested only if you ask CastBay to show the Wi-Fi name. Android requires this permission to read that name; CastBay does not read or use your location.
+- Boot and foreground-service permissions: start the receiver when configured and keep playback available in the background.
+- Display over other apps: optional and used only if you enable Open When Casting.
+- Notification listener access: optional. On some TVs it lets Android rebind the receiver after standby; CastBay uses it to restore the service and does not read notification content.
 ## Children's privacy
 
-CastBay collects no personal information from anyone, including children. Problem reports have personal details taken out before they are sent.
+CastBay does not ask for children's personal information. A diagnostic report can contain device and log details; before upload, the app removes recognized titles, names, links, credentials, email addresses, hardware addresses and public IP addresses. Local network addresses may remain.
 
 ## Changes and contact
 

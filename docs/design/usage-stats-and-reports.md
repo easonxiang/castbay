@@ -6,31 +6,33 @@ released app does; each part's section is added to it when that part ships.
 
 ## Principles
 
-- Nothing is sent unless the person chooses to. Both switches below are off by default. The
-  home screen asks once, in a card with both switches off (answering with both off is a "no", and
-  the card is not shown again, nor when either is already on); outside that card and Settings
-  CastBay never asks to turn them on.
+- Anonymous usage statistics and automatic error reports are off by default; automatic update
+  checks are on by default and are described separately in the privacy policy. The current app
+  has no first-run consent card. On Android, Settings → General controls statistics and automatic
+  error reports together; CastBay for PC keeps them separate.
 - Nothing that identifies the person or what they watched: no account, no device name, no
   sender names, no titles or links, no Wi-Fi name, no location, no hardware addresses.
 - What is sent is described on the privacy page, field by field, and visible in this
   repository (the app's code and `web/worker/index.js`, which receives it).
 - Our own Cloudflare Worker on castbay.weenas.com receives it; no third-party analytics SDK.
 
-## Settings → General → Help improve CastBay
+## Settings → General → Anonymous statistics and automatic error reports
 
-| Switch | Default | What it does |
+| Control | Default | What it does |
 | --- | --- | --- |
-| Send anonymous usage statistics | Off | Once a day, a summary of the day (below) |
-| Send error reports automatically | Off | After a crash or "not responding", a problem report at the next start |
+| Anonymous usage statistics and automatic error reports | Off | A single Android control enables both. Statistics are sent as daily summaries; pending crash reports are sent at the next start while automatic reports are enabled. |
 
-Turning a switch off stops sending at once. "Delete my data" asks the website to delete what it
-holds for this installation's ID.
+Turning this control off stops future automatic reports, clears local statistics and the
+installation ID, and requests deletion of the matching server statistics. It does not delete
+reports that were already uploaded. CastBay for PC keeps the two controls separate.
 
 ## 1. Problem reports (built)
 
-About → Diagnostics → Upload log, confirmed on a screen that says what is sent. Contents,
-scrubbing, storage (R2, 90 days, no public access) and the report ID are as in the privacy
-policy's "Problem reports" section and `app/.../util/LogReport.kt`.
+About → Diagnostics → Upload log, confirmed on a screen that says what is sent. Contents and
+scrubbing are implemented in `app/.../util/LogReport.kt`. Reports are stored in private R2. The
+Worker source comments describe a 90-day lifecycle, but the active R2 lifecycle rule is configured
+outside this repository and its live setting is not verified here; the privacy policy therefore
+points to the configured lifecycle without promising a specific expiry period.
 
 ## 2. Error reports after a crash (built)
 
@@ -38,9 +40,8 @@ policy's "Problem reports" section and `app/.../util/LogReport.kt`.
   Android 11+: crash, native crash, not responding), or from CastBay's own record of an
   uncaught exception (all versions).
 - With the switch on: uploaded as a problem report marked "crash", including the stack trace.
-- With it off: the home screen shows a note in the status's place, "CastBay stopped
-  unexpectedly last time. Send a problem report?", with Send and Dismiss; nothing is sent
-  without Send. Dismiss forgets the crash; a failed send is offered again at the next start.
+- With it off: the pending crash record is cleared at the next app start; Android does not show
+  an ask-to-send prompt and does not upload a report.
 - Started at boot without the app being opened (a car), the service sends it if the switch
   is on. `tools/sim crash` makes the debug build crash, to test this.
 

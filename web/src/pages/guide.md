@@ -66,7 +66,7 @@ Open it from the TV's apps. It starts receiving right away, and is ready wheneve
 
 ### Updates
 
-CastBay looks for a newer version once a day; to look now, press **Check for updates** on About. When a newer version is out, a red dot appears on the home screen's About button. Open About and press **Download and install**: CastBay downloads the new version, checks it, and opens Android's installer, where you confirm. The first time, the TV asks you to allow CastBay to install apps; allow it. Your settings are kept. (Or scan the QR code on About with your phone to download it yourself.)
+Automatic update checks are on by default. After a successful check, the result is cached for 24 hours; a failed check is tried again at the next app start. To check now, press **Check for updates** on About. When a newer version is out, a red dot appears on the home screen's About button. Open About and press **Download and install**: CastBay downloads the new version, checks it, and opens Android's installer, where you confirm. The first time, the TV asks you to allow CastBay to install apps; allow it. Your settings are kept. (Or scan the QR code on About with your phone to download it yourself.)
 
 ## The home screen
 
@@ -179,9 +179,8 @@ These apply at once, and can also be changed from the quick menu while casting.
 ### General
 
 - **Language**: System (the TV's), 中文 or English.
-- **Check for Updates**: looks for a newer version once a day (on this website, or GitHub).
-- **Send Error Reports** (off by default): after CastBay stops unexpectedly, sends a problem report when it next starts, without asking. Off, the home screen asks you each time. What a report contains is in the [privacy policy](/privacy#problem-reports-only-when-you-send-one).
-- **Send Anonymous Usage Statistics** (off by default): once a day, counts of casts, failures and the settings in use, with this device's model and Android version; never names, titles or links. Turning it off deletes what was sent. Every field is listed in the [privacy policy](/privacy#usage-statistics-only-if-you-turn-them-on).
+- **Check for Updates** (on by default): after a successful check, the result is cached for 24 hours. Manual checks run immediately; a failed check is tried again at the next app start. F-Droid builds do not self-check.
+- **Anonymous statistics and automatic error reports** (off by default): Android combines these controls in Settings → General; CastBay for PC keeps them separate. Android sends a pending crash report at next start only when automatic reports are on; otherwise it clears the pending record. Usage statistics are sent in daily summaries. Turning statistics off clears local counts and asks the service to delete the matching rows. See the [privacy policy](/privacy#problem-reports) and [statistics details](/privacy#usage-statistics-only-if-you-turn-them-on).
 - **Restore Defaults**: press twice to put every setting back as it was when CastBay was installed.
 
 ## Help and About
@@ -196,4 +195,4 @@ About → **Diagnostics** shows this device (model, Android version, screen) and
 2. Press **Upload**. Nothing is sent before this.
 3. CastBay shows a report ID, such as **CB-7K3F9Q**, and a QR code. Scan it with your phone: it opens the [feedback page](/feedback) with the ID filled in. Give the ID in your problem report.
 
-Reports are kept for 90 days and only the developer can read them; see the [privacy policy](/privacy#problem-reports-only-when-you-send-one). Without a network, photograph the Diagnostics screen instead.
+Reports are stored in private Cloudflare R2. Automatic expiry is controlled by the R2 lifecycle configuration; see the [privacy policy](/privacy#problem-reports). Without a network, photograph the Diagnostics screen instead.

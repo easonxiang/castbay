@@ -119,7 +119,7 @@ On **Windows**, casting a window sends only that window's sound. On **Linux** th
 
 The connection is encrypted (TLS) and both sides prove who they are with their own keys. A receiver's key is remembered after the first pairing, and a changed key is refused until you forget the receiver. There is no account.
 
-Nothing about your screen leaves your network except to the receiver you chose. The program also asks this website, GitHub and a relay for the newest version. Two things are **off unless you turn them on**: an anonymous summary once a day (**usage statistics**), and a report when the program ended badly or a cast failed (**error reports**). The <a href="/privacy">privacy policy</a> lists every field.
+Nothing about your screen leaves your network except to the receiver you chose. The program also checks for updates at startup and at most once an hour when its window regains focus; update services can see the request's network address and app version. Two things are **off unless you turn them on**: an anonymous daily summary (**usage statistics**) and reports after a crash or cast failure (**error reports**). The <a href="/privacy">privacy policy</a> lists the fields and destinations.
 
 ## Uninstall
 

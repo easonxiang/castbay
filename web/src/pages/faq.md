@@ -14,7 +14,7 @@ intro: 'Not answered here? See the <a href="/guide">user guide</a>, or <a href="
 
 ### Is CastBay free? Are there ads or a time limit?
 
-Yes, it is free, with no ads, no time limit and no account. CastBay is open source (GPL-3.0-or-later). There is no paid version and no subscription. The only things that leave your TV are the ones you choose: lyrics lookups (song title and artist to lrclib.net) and problem reports you upload yourself. See the [privacy policy](/privacy).
+Yes, it is free, with no ads, no time limit, no CastBay account, no paid version and no subscription. CastBay is open source (GPL-3.0-or-later). Optional lyrics lookups, reports and usage statistics are described in the [privacy policy](/privacy). Automatic update checks are on by default and send the app version to the update service.
 
 ### Which devices are supported?
 
@@ -116,4 +116,4 @@ Yes. In Settings → Connection → Casting verification, choose Confirm (the TV
 
 ### Does CastBay collect my data?
 
-Not unless you choose to. There's no account, no ads and no third-party analytics. What leaves the TV only does when you ask for it: with lyrics turned on, the song's title and artist go to lrclib.net to look them up; and when you upload a problem report from About → Diagnostics, or agree to send one after CastBay stopped unexpectedly (or turned on Send Error Reports), the app's recent log goes to this website, with titles, device names, links and internet addresses taken out first. Anonymous usage statistics (counts of casts and failures, never names or titles) are sent only if you turn them on in Settings → General. The daily update check sends nothing about you. See the [privacy policy](/privacy).
+CastBay has no account, ads, payment or subscription feature and no third-party analytics SDK. Automatic update checks are on by default and send the app version; the update service can see the request's network address. Lyrics lookups contact LRCLIB only when enabled. Usage statistics and automatic error reports are off by default. Android sends a pending crash report automatically only when automatic reports are enabled; otherwise it clears the pending record. See the [privacy policy](/privacy).
