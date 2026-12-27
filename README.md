@@ -33,14 +33,14 @@ The F-Droid build is reviewed before publication and may lag behind the GitHub r
 
 CastBay turns an Android TV, TV box, car display or tablet into a receiver for iPhone, iPad and Mac: AirPlay screen mirroring, music and video, plus the cast button in video and music apps (DLNA). **CastBay for PC** casts a Windows or Linux computer's screen or a window to it too ([download](https://castbay.app/download) · [guide](https://castbay.app/desktop-guide) · [source](desktop/)). Free, open source, no ads.
 
-<p align="center"><img src="https://raw.githubusercontent.com/weenas/castbay/main/web/src/assets/screens/home.webp" alt="CastBay on a TV: receiver home screen" width="100%"></p>
-<p align="center"><em>The home screen: ready for a cast, with the name phones see and the network.</em></p>
+<p align="center"><img src="fastlane/metadata/android/en-US/images/tvScreenshots/1.png" alt="CastBay home screen" width="100%"></p>
+<p align="center"><em>The home screen shows the receiver name and network.</em></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/weenas/castbay/main/web/src/assets/screens/music.webp" alt="CastBay playing AirPlay music" width="100%"></p>
-<p align="center"><em>Music, with the blurred cover behind and lyrics in sync. (“Code Monkey” by Jonathan Coulton, CC BY-NC.)</em></p>
+<p align="center"><img src="fastlane/metadata/android/en-US/images/tvScreenshots/2.png" alt="CastBay playing a DLNA video" width="100%"></p>
+<p align="center"><em>DLNA video playback with the quick controls open.</em></p>
 
-<p align="center"><img src="https://raw.githubusercontent.com/weenas/castbay/main/web/src/assets/screens/mirror.webp" alt="CastBay displaying iPhone screen mirroring" width="100%"></p>
-<p align="center"><em>Screen mirroring in H.265, with the playback stats: the TV’s and the phone’s.</em></p>
+<p align="center"><img src="fastlane/metadata/android/en-US/images/tvScreenshots/3.png" alt="CastBay connection settings" width="100%"></p>
+<p align="center"><em>Connection settings for the receiver and casting verification.</em></p>
 
 ## Features
 
