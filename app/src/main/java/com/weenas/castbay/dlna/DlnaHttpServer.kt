@@ -93,21 +93,27 @@ class DlnaHttpServer(
         }
     }
 
-    private fun serve(client: Socket) {
-        client.use { socket ->
-            socket.soTimeout = READ_TIMEOUT_MS
-            val request = try {
-                readRequest(BufferedInputStream(socket.getInputStream()))
-            } catch (error: BodyTooLargeException) {
-                writeResponse(socket, error.method, Response(413, "Payload Too Large"))
-                return
-            } ?: return
-            val response = runCatching { respond(request, socket.inetAddress.hostAddress.orEmpty()) }.getOrElse { error ->
-                Log.w(TAG, "DLNA request ${request.method} ${request.path} failed", error)
-                Response(500, "Internal Server Error")
-            }
-            writeResponse(socket, request.method, response)
+    internal fun serve(client: Socket) {
+        try {
+            client.use(::serveRequest)
+        } catch (_: IOException) {
+            // The peer may time out or disconnect while we read its request.
         }
+    }
+
+    private fun serveRequest(socket: Socket) {
+        socket.soTimeout = READ_TIMEOUT_MS
+        val request = try {
+            readRequest(BufferedInputStream(socket.getInputStream()))
+        } catch (error: BodyTooLargeException) {
+            writeResponse(socket, error.method, Response(413, "Payload Too Large"))
+            return
+        } ?: return
+        val response = runCatching { respond(request, socket.inetAddress.hostAddress.orEmpty()) }.getOrElse { error ->
+            Log.w(TAG, "DLNA request ${request.method} ${request.path} failed", error)
+            Response(500, "Internal Server Error")
+        }
+        writeResponse(socket, request.method, response)
     }
 
     private fun writeResponse(socket: Socket, method: String, response: Response) {

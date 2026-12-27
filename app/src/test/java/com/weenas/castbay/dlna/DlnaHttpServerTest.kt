@@ -2,7 +2,9 @@ package com.weenas.castbay.dlna
 
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.InputStream
 import java.net.Socket
+import java.net.SocketTimeoutException
 
 class DlnaHttpServerTest {
 
@@ -16,6 +18,32 @@ class DlnaHttpServerTest {
         override fun setVolume(percent: Int) {}
         override fun setMuted(muted: Boolean) {}
         override fun status() = DlnaRenderer.Status(DlnaState.STOPPED)
+    }
+
+    @Test
+    fun readTimeoutClosesConnectionAndNextRequestReturnsDescription() {
+        val renderer = DlnaRenderer(NoopTarget())
+        val server = DlnaHttpServer(renderer, DlnaEvents(renderer)) { "<root>test renderer</root>" }
+        val port = server.start(0)
+        try {
+            val timedOut = object : Socket() {
+                override fun getInputStream() = object : InputStream() {
+                    override fun read(): Int = throw SocketTimeoutException()
+                }
+            }
+            server.serve(timedOut)
+            assertTrue(timedOut.isClosed)
+
+            Socket("127.0.0.1", port).use { client ->
+                client.soTimeout = 5_000
+                client.getOutputStream().write("GET /description.xml HTTP/1.0\r\n\r\n".toByteArray())
+                val response = client.getInputStream().bufferedReader().readText()
+                assertTrue(response.startsWith("HTTP/1.1 200 OK"))
+                assertTrue(response.endsWith("<root>test renderer</root>"))
+            }
+        } finally {
+            server.stop()
+        }
     }
 
     @Test
