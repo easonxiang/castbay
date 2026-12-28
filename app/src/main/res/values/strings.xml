@@ -51,7 +51,7 @@
     <string name="info_desktop">PC casting</string>
     <string name="info_dlna">DLNA casting</string>
     <string name="info_web_cast">Browser cast</string>
-    <string name="info_second_device">Second device</string>
+    <string name="info_second_device">Multi-device</string>
     <string name="info_takes_over">Takes over</string>
     <string name="info_refused">Refused</string>
     <string name="info_version">Version</string>
@@ -60,7 +60,7 @@
     <string name="no_network">The TV is not connected to a network.</string>
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_wifi_named">Wi-Fi · %1$s</string>
-    <string name="network_ethernet">Wired (Ethernet)</string>
+    <string name="network_ethernet">Ethernet</string>
     <string name="network_other">Connected</string>
     <string name="network_none">Not connected</string>
 
@@ -178,9 +178,9 @@
     <string name="setting_password_field">Password</string>
     <string name="setting_password_too_short">Use at least %1$d digits.</string>
     <string name="setting_password_help">Devices must enter this to AirPlay to the TV.</string>
-    <string name="setting_takeover">When another device casts</string>
-    <string name="setting_takeover_refuse">Refuse it</string>
-    <string name="setting_takeover_allow">Let it take over</string>
+    <string name="setting_takeover">Takeover</string>
+    <string name="setting_takeover_refuse">Refuse</string>
+    <string name="setting_takeover_allow">Allow</string>
     <string name="setting_stats">Show playback stats</string>
     <string name="setting_picture">Picture</string>
     <string name="setting_lyrics">Show lyrics for music</string>

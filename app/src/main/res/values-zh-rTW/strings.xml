@@ -42,20 +42,20 @@
     <string name="info_name">名稱</string>
     <string name="info_network">網路</string>
     <string name="info_ip">IP 位址</string>
-    <string name="info_mirroring">螢幕鏡像輸出</string>
+    <string name="info_mirroring">螢幕鏡像</string>
     <string name="info_desktop">電腦投放</string>
     <string name="info_dlna">DLNA 投放</string>
     <string name="info_web_cast">遠程投放</string>
-    <string name="info_second_device">另一台裝置</string>
+    <string name="info_second_device">多裝置</string>
     <string name="info_takes_over">接管</string>
-    <string name="info_refused">拒絕連線</string>
+    <string name="info_refused">拒絕</string>
     <string name="info_version">版本</string>
     <string name="show_wifi_name">顯示 Wi-Fi 名稱</string>
     <string name="wifi_name_needs_location">請在電視設定中開啟「位置資訊」，才能顯示 Wi-Fi 名稱。</string>
     <string name="no_network">電視尚未連上網路。</string>
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_wifi_named">Wi-Fi · %1$s</string>
-    <string name="network_ethernet">有線網路（乙太網路）</string>
+    <string name="network_ethernet">有線網路</string>
     <string name="network_other">已連線</string>
     <string name="network_none">未連線</string>
     <!-- Mirroring profile -->
@@ -164,9 +164,9 @@
     <string name="setting_password_field">密碼</string>
     <string name="setting_password_too_short">至少 %1$d 位數字。</string>
     <string name="setting_password_help">裝置透過 AirPlay 投放至電視時，必須輸入這組密碼。</string>
-    <string name="setting_takeover">其他裝置投放時</string>
+    <string name="setting_takeover">搶占投放</string>
     <string name="setting_takeover_refuse">拒絕</string>
-    <string name="setting_takeover_allow">讓它接管</string>
+    <string name="setting_takeover_allow">允許</string>
     <string name="setting_stats">顯示播放統計資訊</string>
     <string name="setting_picture">畫面</string>
     <string name="setting_lyrics">播放音樂時顯示歌詞</string>

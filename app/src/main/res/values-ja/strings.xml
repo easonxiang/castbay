@@ -43,8 +43,8 @@
     <string name="info_mirroring">ミラーリング</string>
     <string name="info_desktop">PCキャスト</string>
     <string name="info_dlna">DLNAキャスト</string>
-    <string name="info_web_cast">ブラウザキャスト</string>
-    <string name="info_second_device">2台目のデバイス</string>
+    <string name="info_web_cast">Webキャスト</string>
+    <string name="info_second_device">複数機器</string>
     <string name="info_takes_over">切り替え</string>
     <string name="info_refused">拒否</string>
     <string name="info_version">バージョン</string>
@@ -53,7 +53,7 @@
     <string name="no_network">テレビがネットワークに接続されていません。</string>
     <string name="network_wifi">Wi-Fi</string>
     <string name="network_wifi_named">Wi-Fi · %1$s</string>
-    <string name="network_ethernet">有線（イーサネット）</string>
+    <string name="network_ethernet">有線LAN</string>
     <string name="network_other">接続済み</string>
     <string name="network_none">未接続</string>
     <string name="press_back_again">もう一度「戻る」を押すとキャストを停止します</string>
@@ -154,9 +154,9 @@
     <string name="setting_password_field">パスワード</string>
     <string name="setting_password_too_short">%1$d桁以上で入力してください。</string>
     <string name="setting_password_help">このテレビへAirPlayでキャストする際、デバイス側で入力が必要です。</string>
-    <string name="setting_takeover">別のデバイスがキャストしたとき</string>
-    <string name="setting_takeover_refuse">拒否する</string>
-    <string name="setting_takeover_allow">切り替える</string>
+    <string name="setting_takeover">割り込み</string>
+    <string name="setting_takeover_refuse">拒否</string>
+    <string name="setting_takeover_allow">許可</string>
     <string name="setting_stats">再生統計を表示</string>
     <string name="setting_picture">画面</string>
     <string name="setting_lyrics">音楽の歌詞を表示</string>

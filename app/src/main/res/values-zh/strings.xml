@@ -49,7 +49,7 @@
     <string name="info_desktop">电脑投屏</string>
     <string name="info_dlna">DLNA 投屏</string>
     <string name="info_web_cast">远程投屏</string>
-    <string name="info_second_device">其他设备投屏</string>
+    <string name="info_second_device">多设备</string>
     <string name="info_takes_over">接管</string>
     <string name="info_refused">拒绝</string>
     <string name="info_version">版本</string>
@@ -175,9 +175,9 @@
     <string name="setting_password_field">密码</string>
     <string name="setting_password_too_short">至少 %1$d 位数字。</string>
     <string name="setting_password_help">设备用 AirPlay 投屏到电视时需要输入这个密码。</string>
-    <string name="setting_takeover">其他设备投屏时</string>
+    <string name="setting_takeover">抢占投屏</string>
     <string name="setting_takeover_refuse">拒绝</string>
-    <string name="setting_takeover_allow">让它接管</string>
+    <string name="setting_takeover_allow">允许</string>
     <string name="setting_stats">显示播放统计信息</string>
     <string name="setting_picture">画面</string>
     <string name="setting_lyrics">播放音乐时显示歌词</string>
