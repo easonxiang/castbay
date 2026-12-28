@@ -30,5 +30,8 @@ internal class CallbackGeneration {
     fun next(): Long = ++current
 
     @Synchronized
+    fun current(): Long = current
+
+    @Synchronized
     fun isCurrent(candidate: Long): Boolean = candidate == current
 }

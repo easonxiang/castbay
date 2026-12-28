@@ -27,7 +27,8 @@ object ReceiverStarter {
             return
         }
         if (AirPlayService.isReceiving) {
-            Diagnostics.record("start", "$why: already receiving")
+            Diagnostics.record("start", "$why: already receiving, checking discovery health")
+            com.weenas.castbay.service.AirPlayManager.getInstance(context).checkDiscoveryHealth()
             return
         }
         // The user turned auto-start off: only opening the app starts the receiver.

@@ -90,6 +90,7 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
 
     private var socket: ServerSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
     private val registrations = mutableListOf<NsdManager.RegistrationListener>()
     private val discoveryListeners = mutableMapOf<String, NsdManager.DiscoveryListener>()
     private val registeredTypes = mutableSetOf<String>()
@@ -98,11 +99,13 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     private val candidateTypes = mutableSetOf<String>()
     private val resolvingTypes = mutableSetOf<String>()
     private val registrationGeneration = CallbackGeneration()
+    private val healthPolicy = AirPlayDiscoveryHealthPolicy()
     private var running = false
     private var retries = 0
     private var readyNotified = false
     private var verificationStartedAtMs = 0L
     private var verificationGeneration = 0L
+    private var backgroundHealthCheck = false
     /** NsdManager did not register or expose the services, so [responder] announces them. */
     private var ownActive = false
     private val responder = MdnsResponder(appContext)
@@ -126,6 +129,10 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         if (!running || ownActive || verifiedTypes.size == 2) return@Runnable
         val missing = listOf(AIRPLAY, RAOP).filterNot(verifiedTypes::contains)
         val elapsed = (System.currentTimeMillis() - verificationStartedAtMs).coerceAtLeast(0)
+        if (backgroundHealthCheck) {
+            handleBackgroundHealthFailure(verificationGeneration, "mDNS health check timed out after ${elapsed}ms; missing ${missing.joinToString()}")
+            return@Runnable
+        }
         if (AirPlayDiscoveryVerification.hasMatchingCandidates(setOf(AIRPLAY, RAOP), candidateTypes)) {
             finishSelfCheck(verificationGeneration, resolved = false)
             return@Runnable
@@ -175,12 +182,27 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
                 acquire()
             }
             record("AirPlay discovery multicast lock acquired (held=${multicastLock?.isHeld == true})")
+            runCatching {
+                val mode = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
+                    WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                } else {
+                    @Suppress("DEPRECATION")
+                    WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                }
+                wifiLock = wifiManager.createWifiLock(mode, "CastBay-WiFi").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                }
+                record("AirPlay discovery Wi-Fi lock acquired (held=${wifiLock?.isHeld == true})")
+            }.onFailure { Log.w(TAG, "Could not acquire Wi-Fi lock", it) }
 
             val deviceId = deviceId()
             val advertisedPort = protocolPort ?: requireNotNull(listenerSocket).localPort
             announced = Triple(displayName, advertisedPort, records)
             ownActive = false
             readyNotified = false
+            backgroundHealthCheck = false
+            healthPolicy.reset()
             verifiedTypes.clear()
             resolvingTypes.clear()
             registeredNames.clear()
@@ -277,6 +299,14 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
             record("AirPlay discovery multicast lock released (wasHeld=$wasHeld, held=${it.isHeld})")
         }
         multicastLock = null
+        wifiLock?.let {
+            val wasHeld = it.isHeld
+            if (wasHeld) it.release()
+            record("AirPlay discovery Wi-Fi lock released (wasHeld=$wasHeld, held=${it.isHeld})")
+        }
+        wifiLock = null
+        backgroundHealthCheck = false
+        healthPolicy.reset()
         socket?.close()
         socket = null
         onReady = null
@@ -361,9 +391,61 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
         }
     }
 
-    /** Verifies both DNS-SD records after registration without blocking receiver startup. */
-    private fun startSelfDiscovery(generation: Long) {
+    /**
+     * Runs a lightweight mDNS browse+resolve health check while the receiver is idle/waiting in
+     * the background (triggered by [com.weenas.castbay.receiver.WakeJobService]). Healthy devices
+     * see zero disruption; failures trigger NSD re-registration first and fall back to the
+     * built-in [MdnsResponder] on consecutive failures.
+     */
+    fun checkHealth() {
+        mainHandler.post {
+            if (!running) return@post
+            if (ownActive) {
+                record("Background discovery health check: built-in mDNS responder active")
+                return@post
+            }
+            if (discoveryListeners.isNotEmpty()) {
+                record("Background discovery health check skipped: check already in progress")
+                return@post
+            }
+            val generation = registrationGeneration.current()
+            if (registeredTypes.size < 2) {
+                handleBackgroundHealthFailure(generation, "NSD registrations incomplete (${registeredTypes.size}/2)")
+                return@post
+            }
+            record("Background discovery health check started")
+            startSelfDiscovery(generation, isBackgroundHealthCheck = true)
+        }
+    }
+
+    private fun handleBackgroundHealthFailure(generation: Long, reason: String) {
         if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return
+        mainHandler.removeCallbacks(verificationWatchdog)
+        stopSelfDiscovery()
+        backgroundHealthCheck = false
+        when (healthPolicy.onFailed()) {
+            AirPlayDiscoveryHealthPolicy.Action.NONE -> Unit
+            AirPlayDiscoveryHealthPolicy.Action.REREGISTER_NSD -> {
+                record("Background discovery health check failed ($reason); re-registering NSD (attempt ${healthPolicy.consecutiveFailures})")
+                retries = 0
+                readyNotified = true // Receiver is already running; avoid re-invoking onReady.
+                unregisterAll()
+                registerAll?.invoke()
+                mainHandler.postDelayed(watchdog, REGISTER_TIMEOUT_MS)
+            }
+            AirPlayDiscoveryHealthPolicy.Action.FALLBACK_OWN_RESPONDER -> {
+                record("Background discovery health check failed consecutively (${healthPolicy.consecutiveFailures}x: $reason); switching to built-in mDNS responder")
+                if (!startOwnResponder("background health check failed consecutively ($reason)")) {
+                    failDiscovery(AIRPLAY, null, "background health check failed and built-in responder could not start")
+                }
+            }
+        }
+    }
+
+    /** Verifies both DNS-SD records after registration without blocking receiver startup. */
+    private fun startSelfDiscovery(generation: Long, isBackgroundHealthCheck: Boolean = false) {
+        if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return
+        backgroundHealthCheck = isBackgroundHealthCheck
         verifiedTypes.clear()
         candidateTypes.clear()
         resolvingTypes.clear()
@@ -442,7 +524,9 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
                 override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
                     onMain(generation) {
                         record("mDNS self-check could not start for $type (code $errorCode)")
-                        if (!startOwnResponder("self-check could not start for $type (code $errorCode)")) {
+                        if (backgroundHealthCheck) {
+                            handleBackgroundHealthFailure(generation, "self-check could not start for $type (code $errorCode)")
+                        } else if (!startOwnResponder("self-check could not start for $type (code $errorCode)")) {
                             failDiscovery(type, errorCode, "self-check could not start")
                         }
                     }
@@ -467,12 +551,18 @@ class AirPlayDiscoveryAdvertiser(context: Context) {
     private fun finishSelfCheck(generation: Long, resolved: Boolean = true) {
         if (!running || ownActive || !registrationGeneration.isCurrent(generation)) return
         mainHandler.removeCallbacks(verificationWatchdog)
+        val wasBackground = backgroundHealthCheck
+        backgroundHealthCheck = false
         val port = announced?.second ?: return
         update(AIRPLAY, Registration.Registered(port))
         update(RAOP, Registration.Registered(port))
         val elapsed = (System.currentTimeMillis() - verificationStartedAtMs).coerceAtLeast(0)
         if (resolved) {
-            record("AirPlay and RAOP mDNS self-check passed in ${elapsed}ms")
+            healthPolicy.onPassed()
+            record(
+                if (wasBackground) "Background discovery health check passed in ${elapsed}ms"
+                else "AirPlay and RAOP mDNS self-check passed in ${elapsed}ms"
+            )
         } else {
             record("Matching AirPlay and RAOP browse candidates were visible; keeping NSD registrations after resolve did not complete in ${elapsed}ms")
         }

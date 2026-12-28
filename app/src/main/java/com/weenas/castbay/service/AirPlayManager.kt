@@ -501,6 +501,14 @@ class AirPlayManager private constructor(private val context: Context) {
 
     fun snapshot() = ReceiverSnapshot(currentState, currentIssue, listenerPort, discoveryAdvertiser.status)
 
+    /** Verifies mDNS discoverability while idle in the background and self-heals if stalled. */
+    fun checkDiscoveryHealth() {
+        val state = currentState
+        if (state == AirPlayConnectionState.Discovering || state == AirPlayConnectionState.AdvertisingOnly) {
+            discoveryAdvertiser.checkHealth()
+        }
+    }
+
     val isDiscoveryOnly: Boolean
         get() = currentState == AirPlayConnectionState.Registering ||
             currentState == AirPlayConnectionState.AdvertisingOnly
