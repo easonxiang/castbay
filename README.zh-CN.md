@@ -214,3 +214,13 @@ npm test           # 运行 CI 中对 Worker /api/stats 的检查
 ## 免责声明
 
 本项目与 Apple Inc. 或 Google LLC 无关，也未获得其认可。AirPlay、iPhone、iPad 和 Mac 是 Apple Inc. 的商标；Android TV 和 Google TV 是 Google LLC 的商标。
+
+## Star 历史
+
+<a href="https://www.star-history.com/?repos=weenas%2Fcastbay&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=weenas/castbay&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=weenas/castbay&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=weenas/castbay&type=date&legend=top-left" />
+ </picture>
+</a>

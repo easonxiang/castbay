@@ -223,3 +223,13 @@ See the LICENSE file for details. Third-party library notices are listed in [THI
 
 This project is not affiliated with or endorsed by Apple Inc. or Google LLC.
 AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc.; Android TV and Google TV are trademarks of Google LLC.
+
+## Star History
+
+<a href="https://www.star-history.com/?repos=weenas%2Fcastbay&type=date&legend=top-left">
+ <picture>
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=weenas/castbay&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=weenas/castbay&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=weenas/castbay&type=date&legend=top-left" />
+ </picture>
+</a>
