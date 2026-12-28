@@ -21,7 +21,7 @@
 
 **Cast it, it's there. Kick back with CastBay.**
 
-**Website: [castbay.app](https://castbay.app)** · [User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [How it works](https://castbay.app/tech) · **Download: [CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)** ([all releases](https://github.com/weenas/castbay/releases)) · [Privacy policy](https://castbay.app/privacy)
+**Website: [castbay.app](https://castbay.app)** · [User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [How it works](https://castbay.app/tech) · **Download: [CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)** ([all releases](https://github.com/weenas/castbay/releases)) · [Privacy policy](https://castbay.app/privacy) · **X: [@weenas_studio](https://x.com/weenas_studio)**
 
 The F-Droid build is reviewed before publication and may lag behind the GitHub release. It is signed by F-Droid and cannot update over the website or GitHub build (or vice versa). Uninstall CastBay before switching channels. See the [FAQ](https://castbay.app/faq#where-can-i-get-castbay-and-can-i-switch-between-sources).
 

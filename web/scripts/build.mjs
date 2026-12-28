@@ -130,11 +130,13 @@ function renderPage(pageTemplate, { lang, page, title, description, extraHead = 
     index: s.home, download: s.download, guide: s.guide, 'desktop-guide': s.desktopGuide, tech: s.tech, faq: s.faq, changelog: s.changelog,
     compatibility: s.compatibility, compare: s.compare, feedback: s.feedback, voices: s.voices, privacy: s.privacy,
   };
+  const X_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
   const footerLinks = [
     ...footerPages.filter((p) => p !== page).map((p) => ({ href: pagePath(lang, p), text: labels[p] })),
     { href: 'https://launcher.castbay.app', text: lang === 'zh' ? '映湾桌面' : 'CastBay Launcher' },
     { href: 'https://github.com/weenas/castbay/releases', text: s.releases },
     { href: 'https://github.com/weenas/castbay', text: 'GitHub' },
+    { href: 'https://x.com/weenas_studio', text: '@weenas_studio', icon: X_ICON, ariaLabel: 'X (@weenas_studio)' },
   ];
 
   const structuredData =
@@ -205,7 +207,13 @@ function renderPage(pageTemplate, { lang, page, title, description, extraHead = 
     body,
     copyright: lang === 'en' ? '<div>© 2026 CastBay · Yingwan</div>' : '<div>© 2026 映湾投屏 · 映湾科技</div>',
     trademarks: s.trademarks,
-    footerLinks: footerLinks.map(({ href, text }) => `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`).join(''),
+    footerLinks: footerLinks
+      .map(({ href, text, icon, ariaLabel }) =>
+        icon
+          ? `<a class="social-link" href="${escapeHtml(href)}" aria-label="${escapeHtml(ariaLabel)}" target="_blank" rel="noopener noreferrer">${icon}<span>${escapeHtml(text)}</span></a>`
+          : `<a href="${escapeHtml(href)}">${escapeHtml(text)}</a>`,
+      )
+      .join(''),
   });
 }
 

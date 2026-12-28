@@ -254,7 +254,8 @@ a.card .more { display: inline-block; margin-top: auto; padding-top: 14px; color
 footer { border-top: 1px solid var(--line); padding: 36px 0 48px; color: var(--text-3); font-size: 14px; }
 footer .wrap { display: flex; flex-wrap: wrap; gap: 16px 32px; justify-content: space-between; }
 footer a { color: var(--text-2); }
-footer .links { display: flex; gap: 20px; flex-wrap: wrap; }
+footer .links { display: flex; gap: 20px; flex-wrap: wrap; align-items: center; }
+footer .links a.social-link { display: inline-flex; align-items: center; gap: 5px; }
 
 /* Legal pages */
 .doc { max-width: 780px; padding-top: 64px; padding-bottom: 80px; }
