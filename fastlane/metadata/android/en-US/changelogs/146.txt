@@ -1,0 +1,4 @@
+• Fixed AirPlay mirroring freezing during long sessions
+• Significantly reduced decode latency and added 4K60 capability check
+• Improved disconnect notices (neutral text, auto-dismiss)
+• Fixed marquee text overlap in home info panel and lyrics
