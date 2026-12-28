@@ -32,33 +32,28 @@ F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本�
 
 映湾投屏可以把 Android TV、电视盒子、车载屏幕或平板变成接收端，让 iPhone、iPad 和 Mac 投屏、播放音乐和视频，也能接收视频及音乐 App 内置的投屏按钮（DLNA）。**映湾电脑端**还可以把 Windows 或 Linux 电脑的屏幕或窗口投到电视上（[下载](https://castbay.app/zh/download) · [使用指南](https://castbay.app/zh/desktop-guide) · [源码](desktop/)）。免费、开源、无广告。
 
-![映湾投屏主界面](web/public/assets/screens/home-1280.webp)
-
-<p align="center"><em>主界面显示接收器名称、网络状态与已启用的投屏协议。</em></p>
-
-![映湾投屏 AirPlay 屏幕镜像](web/public/assets/screens/mirror-1280.webp)
-
-<p align="center"><em>来自 iPhone、iPad 或 Mac 的实时 AirPlay 屏幕镜像。</em></p>
-
-![映湾投屏 DLNA 视频投屏](web/public/assets/screens/dlna-1280.webp)
-
-<p align="center"><em>DLNA 视频播放与快捷控制菜单（支持音轨与字幕切换）。</em></p>
-
-![映湾投屏小米妙播 MiPlay](web/public/assets/screens/miplay-1280.webp)
-
-<p align="center"><em>兼容小米妙播（MiPlay）的共享音乐播放器界面。</em></p>
-
-![映湾投屏音乐与同步歌词](web/public/assets/screens/music-1280.webp)
-
-<p align="center"><em>模糊专辑封面背景、同步歌词与播放控制。</em></p>
-
-![映湾投屏连接设置](web/public/assets/screens/settings-1280.webp)
-
-<p align="center"><em>连接设置：协议开关、投屏验证与抢占策略。</em></p>
-
-![映湾投屏遥控与触控帮助](web/public/assets/screens/help-1280.webp)
-
-<p align="center"><em>内置遥控器与触摸屏操作指南。</em></p>
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/home-1280.webp" alt="映湾投屏主界面" /><br />
+      <em>主界面：显示接收器名称、网络状态与已启用协议。</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/mirror-1280.webp" alt="映湾投屏 AirPlay 屏幕镜像" /><br />
+      <em>AirPlay 镜像：来自 iPhone、iPad 或 Mac 的实时屏幕镜像。</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/music-1280.webp" alt="映湾投屏音乐与同步歌词" /><br />
+      <em>AirPlay 与小米妙播（MiPlay）音乐：模糊封面背景与同步歌词。</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/dlna-1280.webp" alt="映湾投屏 DLNA 视频投屏" /><br />
+      <em>DLNA 视频投屏：快捷控制菜单，支持音轨与字幕切换。</em>
+    </td>
+  </tr>
+</table>
 
 ## 功能
 

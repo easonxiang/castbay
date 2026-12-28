@@ -33,33 +33,28 @@ The F-Droid build is reviewed before publication and may lag behind the GitHub r
 
 CastBay turns an Android TV, TV box, car display or tablet into a receiver for iPhone, iPad and Mac: AirPlay screen mirroring, music and video, plus the cast button in video and music apps (DLNA). **CastBay for PC** casts a Windows or Linux computer's screen or a window to it too ([download](https://castbay.app/download) · [guide](https://castbay.app/desktop-guide) · [source](desktop/)). Free, open source, no ads.
 
-![CastBay home screen](web/public/assets/screens/home-1280.webp)
-
-<p align="center"><em>Home screen showing the receiver name, network, and enabled casting protocols.</em></p>
-
-![CastBay AirPlay screen mirroring](web/public/assets/screens/mirror-1280.webp)
-
-<p align="center"><em>Real-time AirPlay screen mirroring from iPhone, iPad, or Mac.</em></p>
-
-![CastBay DLNA video casting](web/public/assets/screens/dlna-1280.webp)
-
-<p align="center"><em>DLNA video playback with quick controls and audio/subtitle options.</em></p>
-
-![CastBay Xiaomi MiPlay audio](web/public/assets/screens/miplay-1280.webp)
-
-<p align="center"><em>Xiaomi MiPlay music casting on the shared player interface.</em></p>
-
-![CastBay music player with lyrics](web/public/assets/screens/music-1280.webp)
-
-<p align="center"><em>Music screen with blurred cover backdrop, synced lyrics, and playback controls.</em></p>
-
-![CastBay connection settings](web/public/assets/screens/settings-1280.webp)
-
-<p align="center"><em>Connection settings for protocols, verification, and takeover behavior.</em></p>
-
-![CastBay remote and touch help](web/public/assets/screens/help-1280.webp)
-
-<p align="center"><em>Built-in guide for TV remote and touch screen controls.</em></p>
+<table>
+  <tr>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/home-1280.webp" alt="CastBay home screen" /><br />
+      <em>Home screen showing receiver name, network, and enabled protocols.</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/mirror-1280.webp" alt="CastBay AirPlay screen mirroring" /><br />
+      <em>Real-time AirPlay screen mirroring from iPhone, iPad, or Mac.</em>
+    </td>
+  </tr>
+  <tr>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/music-1280.webp" alt="CastBay music player with lyrics" /><br />
+      <em>AirPlay &amp; Xiaomi MiPlay music with blurred cover backdrop and synced lyrics.</em>
+    </td>
+    <td width="50%" align="center">
+      <img src="web/public/assets/screens/dlna-1280.webp" alt="CastBay DLNA video casting" /><br />
+      <em>DLNA video playback with quick controls and audio/subtitle options.</em>
+    </td>
+  </tr>
+</table>
 
 ## Features
 
