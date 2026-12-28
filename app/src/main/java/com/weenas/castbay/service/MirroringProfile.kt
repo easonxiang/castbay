@@ -11,11 +11,13 @@ data class HevcSupport(
     val hardware: Boolean,
     /** That decoder handles 3840x2160 at 30 fps. */
     val uhd: Boolean,
+    /** That decoder handles 3840x2160 at 60 fps (landscape iPhone mirroring). */
+    val uhd60: Boolean = uhd,
     /** The hardware HEVC decoders found, for the log. */
     val decoders: List<String> = emptyList()
 ) {
     companion object {
-        val NONE = HevcSupport(hardware = false, uhd = false)
+        val NONE = HevcSupport(hardware = false, uhd = false, uhd60 = false)
 
         /** Queries the platform decoders once; cheap enough to call at receiver start. */
         fun detect(): HevcSupport {
@@ -30,7 +32,13 @@ data class HevcSupport(
                         .videoCapabilities?.areSizeAndRateSupported(3840, 2160, 30.0) == true
                 }.getOrDefault(false)
             }
-            return HevcSupport(hardware = true, uhd = uhd, decoders = decoders.map { it.name })
+            val uhd60 = decoders.any { info ->
+                runCatching {
+                    info.getCapabilitiesForType(MediaFormat.MIMETYPE_VIDEO_HEVC)
+                        .videoCapabilities?.areSizeAndRateSupported(3840, 2160, 60.0) == true
+                }.getOrDefault(false)
+            }
+            return HevcSupport(hardware = true, uhd = uhd, uhd60 = uhd60, decoders = decoders.map { it.name })
         }
 
         private fun isHardware(info: MediaCodecInfo): Boolean =
@@ -55,7 +63,9 @@ data class MirroringProfile(
     val height: Int,
     val cap: Cap? = null,
     /** The panel's height in lines, for [Cap.SCREEN]. */
-    val panelLines: Int = 0
+    val panelLines: Int = 0,
+    /** Maximum frame rate this profile can sustain (e.g. 30 when a 4K30 decoder caps 4K). */
+    val maxFps: Int = 60
 ) {
     /** Why mirroring isn't offered in 4K. */
     enum class Cap { SCREEN, DECODER, NEEDS_H265, NO_HW_DECODER }
@@ -99,6 +109,8 @@ data class MirroringProfile(
             val (width, height) = settings.displaySize(panelWidth, panelHeight, allowUhd = allowUhd)
             // At 1080p senders send H.264 anyway, so offering H.265 there would change nothing.
             val h265 = hevcAllowed && hevc.uhd && height > FHD_HEIGHT
+            val requestedFps = settings.maxFps()
+            val effectiveFps = if (height >= UHD_HEIGHT && !hevc.uhd60) minOf(requestedFps, 30) else requestedFps
             val panel = minOf(panelWidth, panelHeight)
             val cap = when {
                 settings.resolution != ReceiverSettings.RESOLUTION_AUTO || height >= UHD_HEIGHT -> null
@@ -108,7 +120,7 @@ data class MirroringProfile(
                 settings.videoCodec == ReceiverSettings.CODEC_H264_ONLY -> Cap.NEEDS_H265
                 else -> Cap.NO_HW_DECODER
             }
-            return MirroringProfile(h265, width, height, cap, panel)
+            return MirroringProfile(h265, width, height, cap, panel, effectiveFps)
         }
 
         /** Offer the one-off manual 4K test on any device whose hardware HEVC decoder supports 4K30. */

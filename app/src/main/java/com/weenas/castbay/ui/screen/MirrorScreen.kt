@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.MarqueeSpacing
 import androidx.compose.foundation.basicMarquee
 import com.weenas.castbay.ui.MediaIcons
 import androidx.compose.foundation.border
@@ -452,7 +453,12 @@ fun DiscoveringScreen(viewModel: AirPlayViewModel, issue: ReceiverIssue? = null)
         )
         if (issue != null) {
             Spacer(modifier = Modifier.height(16.dp))
-            Text(receiverIssueText(issue), color = Color(0xFFFFB4AB), fontSize = 18.sp)
+            val color = if (issue.kind == ReceiverIssue.Kind.REMOTE_DISCONNECTED) {
+                Color(0xB3FFFFFF)
+            } else {
+                Color(0xFFFFB4AB)
+            }
+            Text(receiverIssueText(issue), color = color, fontSize = 18.sp)
         }
     }
 }
@@ -1180,9 +1186,9 @@ private fun InfoRow(label: String, value: String, compact: Boolean = false) {
     Row(modifier = Modifier.fillMaxWidth().padding(vertical = if (compact) 6.dp else 11.dp)) {
         Text(
             label, color = Color.Gray, fontSize = 18.sp, maxLines = 1,
-            modifier = Modifier.weight(0.4f).padding(end = 12.dp).marquee()
+            modifier = Modifier.weight(0.4f).padding(end = 12.dp).clipToBounds().marquee()
         )
-        Text(value, color = Color.White, fontSize = 18.sp, maxLines = 1, modifier = Modifier.weight(0.6f).marquee())
+        Text(value, color = Color.White, fontSize = 18.sp, maxLines = 1, modifier = Modifier.weight(0.6f).clipToBounds().marquee())
     }
 }
 
@@ -1553,6 +1559,7 @@ private fun Modifier.marquee(): Modifier = basicMarquee(
     iterations = Int.MAX_VALUE,
     initialDelayMillis = 2000,
     repeatDelayMillis = 2000,
+    spacing = MarqueeSpacing(32.dp),
     velocity = 40.dp
 )
 /**
@@ -1563,6 +1570,7 @@ private fun Modifier.marquee(): Modifier = basicMarquee(
 private fun Modifier.lyricMarquee(): Modifier = basicMarquee(
     iterations = 1,
     initialDelayMillis = 500,
+    spacing = MarqueeSpacing(40.dp),
     velocity = 90.dp
 )
 /** A lighter tint of the app's purple, bright enough on dark backdrops (progress, the focus glow). */
@@ -1642,7 +1650,9 @@ private fun LyricsView(lyrics: Lyrics, positionSec: Double, contextLines: Int) {
                     maxLines = 1,
                     overflow = if (active) TextOverflow.Clip else TextOverflow.Ellipsis,
                     modifier = Modifier
+                        .fillMaxWidth()
                         .padding(vertical = 3.dp)
+                        .clipToBounds()
                         .then(if (active) Modifier.lyricMarquee() else Modifier)
                 )
             }

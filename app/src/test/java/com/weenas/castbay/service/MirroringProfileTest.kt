@@ -56,4 +56,18 @@ class MirroringProfileTest {
         assertEquals(false, MirroringProfile.experimentalUhdTestSupported(hevc1080))
         assertEquals(false, MirroringProfile.experimentalUhdTestSupported(none))
     }
+
+    @Test
+    fun uhd4k60SupportAdvertises60FpsWhile4k30OnlyCapsAt30Fps() {
+        val hevc4k60 = HevcSupport(hardware = true, uhd = true, uhd60 = true)
+        val hevc4k30Only = HevcSupport(hardware = true, uhd = true, uhd60 = false)
+
+        val profile60 = MirroringProfile.of(ReceiverSettings(), hevc4k60, 3840, 2160)
+        assertEquals(3840 to 2160, profile60.width to profile60.height)
+        assertEquals(60, profile60.maxFps)
+
+        val profile30 = MirroringProfile.of(ReceiverSettings(), hevc4k30Only, 3840, 2160)
+        assertEquals(3840 to 2160, profile30.width to profile30.height)
+        assertEquals(30, profile30.maxFps)
+    }
 }

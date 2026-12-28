@@ -74,6 +74,7 @@ class VideoRenderer(
 
     private class Frame(val data: ByteArray, val presentationTimeUs: Long, val flags: Int) {
         val isConfig: Boolean get() = flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG != 0
+        val isKeyFrame: Boolean get() = flags and MediaCodec.BUFFER_FLAG_KEY_FRAME != 0
     }
 
     fun setSurface(value: Surface?) {
@@ -158,15 +159,20 @@ class VideoRenderer(
             }
 
             if (pendingFrames.size >= MAX_PENDING_FRAMES) {
-                // The decoder cannot keep up. Dropping arbitrary P-frames would corrupt the
-                // picture, so flush the backlog and resume cleanly from the next key frame.
-                Log.w(TAG, "Decoder backlog of ${pendingFrames.size} frames, resyncing on next key frame")
-                droppedFrames += pendingFrames.count { !it.isConfig }
-                pendingFrames.removeAll { !it.isConfig }
-                awaitingKeyFrame = true
-                if (!nal.hasRandomAccess) {
-                    droppedFrames++
+                val resync = applyBacklogPolicy(
+                    pendingFrames = pendingFrames,
+                    incomingIsKey = nal.hasRandomAccess,
+                    isConfig = { it.isConfig },
+                    isKey = { it.isKeyFrame }
+                )
+                droppedFrames += resync.droppedCount
+                if (resync.shouldDropIncoming) {
                     return false
+                }
+                if (resync.droppedCount > 0) {
+                    Log.w(TAG, "Decoder backlog of ${pendingFrames.size + resync.droppedCount} frames, jumped to key frame (dropped ${resync.droppedCount})")
+                } else {
+                    noteBacklog()
                 }
             }
 
@@ -182,9 +188,17 @@ class VideoRenderer(
     }
 
     private var lastWaitingLogMs = 0L
+    private var lastBacklogLogMs = 0L
     private var framesSinceKey = 0
     private var longestKeyGap = 0
     private var keyFramesSeen = 0
+
+    private fun noteBacklog() {
+        val now = SystemClock.elapsedRealtime()
+        if (now - lastBacklogLogMs < 3000) return
+        lastBacklogLogMs = now
+        Log.w(TAG, "Decoder backlog of ${pendingFrames.size} frames without a key frame; keeping P-frames to avoid freeze")
+    }
 
     /** How far apart the sender's key frames are, in frames: a sender that rarely sends one leaves any damage on screen. */
     private fun noteKeyFrameInterval(isKey: Boolean) {
@@ -354,6 +368,11 @@ class VideoRenderer(
         if (!lowLatency) return format
         // Real-time priority: decode frames as they come rather than at a relaxed pace.
         format.setInteger(MediaFormat.KEY_PRIORITY, 0)
+        // Ask the hardware decoder to clock up for 60 fps+ live mirroring instead of staying in
+        // a power-saving 30 fps operating point (observed on MediaTek OMX decoders).
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            format.setInteger(MediaFormat.KEY_OPERATING_RATE, OPERATING_RATE_HZ)
+        }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val supported = runCatching {
                 decoder.codecInfo.getCapabilitiesForType(mimeType)
@@ -528,10 +547,17 @@ class VideoRenderer(
         return NalSummary(parameterSets, slice, randomAccess)
     }
 
-    private companion object {
+    internal data class BacklogResyncResult(
+        val droppedCount: Int,
+        val shouldDropIncoming: Boolean
+    )
+
+    internal companion object {
         const val TAG = "CastBayVideo"
         /** About two seconds at 60 fps before the backlog is flushed. */
         const val MAX_PENDING_FRAMES = 120
+        /** Minimum operating rate (Hz) requested from hardware decoders to prevent 30 fps throttling. */
+        const val OPERATING_RATE_HZ = 120
         /** Bound per-session diagnostic memory while retaining enough samples for percentiles. */
         const val MAX_FRAME_TIMING_SAMPLES = 10_000
         // MediaFormat.KEY_CROP_* are only public from API 33.
@@ -539,5 +565,43 @@ class VideoRenderer(
         const val KEY_CROP_RIGHT = "crop-right"
         const val KEY_CROP_TOP = "crop-top"
         const val KEY_CROP_BOTTOM = "crop-bottom"
+
+        /**
+         * Handles a full [pendingFrames] queue without setting `awaitingKeyFrame = true`:
+         * AirPlay mirroring senders rarely emit IDR frames during normal browsing, so dropping
+         * P-frames and waiting for a key frame would freeze the picture indefinitely.
+         *
+         * Only drops stale P-frames when a newer key frame is already available (either the
+         * incoming frame itself or the latest key frame inside [pendingFrames]).
+         */
+        internal fun <T> applyBacklogPolicy(
+            pendingFrames: ArrayDeque<T>,
+            incomingIsKey: Boolean,
+            isConfig: (T) -> Boolean,
+            isKey: (T) -> Boolean
+        ): BacklogResyncResult {
+            if (incomingIsKey) {
+                val dropped = pendingFrames.count { !isConfig(it) }
+                val configs = pendingFrames.filter(isConfig)
+                pendingFrames.clear()
+                configs.forEach { pendingFrames.addLast(it) }
+                return BacklogResyncResult(droppedCount = dropped, shouldDropIncoming = false)
+            }
+            val list = pendingFrames.toList()
+            val latestKeyIdx = list.indexOfLast { isKey(it) }
+            if (latestKeyIdx >= 0) {
+                var dropped = 0
+                pendingFrames.clear()
+                for ((i, item) in list.withIndex()) {
+                    if (isConfig(item) || i >= latestKeyIdx) {
+                        pendingFrames.addLast(item)
+                    } else {
+                        dropped++
+                    }
+                }
+                return BacklogResyncResult(droppedCount = dropped, shouldDropIncoming = false)
+            }
+            return BacklogResyncResult(droppedCount = 0, shouldDropIncoming = false)
+        }
     }
 }

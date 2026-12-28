@@ -172,9 +172,9 @@ class AirPlayManager private constructor(private val context: Context) {
             .map { "${it.physicalWidth}x${it.physicalHeight}@${it.refreshRate.toInt()}" }.distinct()
         Log.i(
             TAG,
-            "Mirroring offer: ${profile.label}; codec setting ${settings.videoCodec}, " +
+            "Mirroring offer: ${profile.label} @ ${profile.maxFps}fps; codec setting ${settings.videoCodec}, " +
                 "resolution ${settings.resolution}; hardware HEVC decoders ${hevcSupport.decoders.ifEmpty { listOf("none") }} " +
-                "(4K: ${hevcSupport.uhd}); display modes $modes"
+                "(4K30: ${hevcSupport.uhd}, 4K60: ${hevcSupport.uhd60}); display modes $modes"
         )
     }
 
@@ -547,7 +547,7 @@ class AirPlayManager private constructor(private val context: Context) {
             settings.advertisedName,
             hardwareAddress,
             profile.also { advertised = it },
-            settings.maxFps(),
+            profile.maxFps,
             settings.requiredPassword(),
             settings.usesPin(),
             pairedKeys,

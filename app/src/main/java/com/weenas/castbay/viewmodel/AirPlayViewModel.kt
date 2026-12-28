@@ -89,6 +89,20 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
 
     private val stateCallback: (AirPlayConnectionState, StreamInfo, ReceiverIssue?) -> Unit = { state, streamInfo, issue ->
         _state.value = AirPlayUiState(state, streamInfo, issue)
+        scheduleIssueDismiss(state, issue)
+    }
+
+    private val clearIssueRunnable = Runnable {
+        if (_state.value.connectionState == AirPlayConnectionState.Discovering && _state.value.receiverIssue != null) {
+            _state.value = _state.value.copy(receiverIssue = null)
+        }
+    }
+
+    private fun scheduleIssueDismiss(state: AirPlayConnectionState, issue: ReceiverIssue?) {
+        startHandler.removeCallbacks(clearIssueRunnable)
+        if (state == AirPlayConnectionState.Discovering && issue != null) {
+            startHandler.postDelayed(clearIssueRunnable, ISSUE_AUTO_DISMISS_MS)
+        }
     }
 
     private val startHandler = android.os.Handler(android.os.Looper.getMainLooper())
@@ -137,6 +151,7 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
         startChecks = 0
         startHandler.removeCallbacks(startCheck)
         startHandler.removeCallbacks(askServiceLater)
+        startHandler.removeCallbacks(clearIssueRunnable)
         val sinceStop = android.os.SystemClock.elapsedRealtime() - com.weenas.castbay.service.AirPlayService.lastStopRequestedAt
         if (com.weenas.castbay.service.AirPlayService.lastStopRequestedAt != 0L && sinceStop < QUICK_REOPEN_MS) {
             // Opened again soon after quitting: on the Allwinner board of #239 the system lost every start
@@ -184,6 +199,7 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
         stoppedByPerson = true
         startHandler.removeCallbacks(startCheck)
         startHandler.removeCallbacks(askServiceLater)
+        startHandler.removeCallbacks(clearIssueRunnable)
         com.weenas.castbay.service.AirPlayService.lastStopRequestedAt = android.os.SystemClock.elapsedRealtime()
         getApplication<Application>().startService(
             Intent(getApplication(), com.weenas.castbay.service.AirPlayService::class.java)
@@ -450,6 +466,7 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
         super.onCleared()
         startHandler.removeCallbacks(startCheck)
         startHandler.removeCallbacks(askServiceLater)
+        startHandler.removeCallbacks(clearIssueRunnable)
         networkMonitor.stop()
         manager.unregisterStateCallback(stateCallback)
     }
@@ -460,5 +477,6 @@ class AirPlayViewModel(application: Application) : AndroidViewModel(application)
         const val START_CHECK_MS = 5_000L
         const val START_CHECK_SERVICE_TRIES = 2
         const val START_CHECK_MAX = 3
+        const val ISSUE_AUTO_DISMISS_MS = 4_000L
     }
 }
