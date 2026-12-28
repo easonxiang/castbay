@@ -16,19 +16,17 @@
   <a href="https://github.com/weenas/castbay/commits/main"><img src="https://img.shields.io/github/last-commit/weenas/castbay" alt="最近提交"></a>
 </p>
 
-# 映湾投屏：适用于 Android TV、车载屏幕和平板的 AirPlay 与 DLNA 接收器
+# 映湾投屏：适用于 Android TV、车载屏幕和平板的 AirPlay、MiPlay 与 DLNA 接收器
 
-**一投即达，自在映湾。**
-
-**官网：[castbay.app](https://castbay.app)** · [使用指南](https://castbay.app/zh/guide) · [下载页面](https://castbay.app/zh/download) · [工作原理](https://castbay.app/zh/tech) · **下载：[CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)**（[全部版本](https://github.com/weenas/castbay/releases)） · [隐私政策](https://castbay.app/zh/privacy) · **X：[@weenas_studio](https://x.com/weenas_studio)**
-
-F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本由 F-Droid 签名，无法与官网或 GitHub 版互相覆盖升级，切换渠道前需先卸载映湾投屏。详见[常见问题](https://castbay.app/zh/faq#在哪里可以下载映湾投屏不同渠道之间能互相升级吗)。
+[使用指南](https://castbay.app/zh/guide) · [下载页面](https://castbay.app/zh/download) · [工作原理](https://castbay.app/zh/tech) · [隐私政策](https://castbay.app/zh/privacy)
 
 <p align="center">
   <a href="https://github.com/weenas/castbay/releases/latest/download/CastBay.apk"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="从 GitHub 下载" height="60"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/weenas/castbay"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="通过 Obtainium 获取更新" height="60"></a>
   <a href="https://f-droid.org/packages/com.weenas.castbay"><img src="https://f-droid.org/badge/get-it-on-zh-cn.png" alt="从 F-Droid 获取" height="60"></a>
 </p>
+
+F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本由 F-Droid 签名，无法与官网或 GitHub 版互相覆盖升级，切换渠道前需先卸载映湾投屏。详见[常见问题](https://castbay.app/zh/faq#在哪里可以下载映湾投屏不同渠道之间能互相升级吗)。
 
 映湾投屏可以把 Android TV、电视盒子、车载屏幕或平板变成接收端，让 iPhone、iPad 和 Mac 投屏、播放音乐和视频，也能接收视频及音乐 App 内置的投屏按钮（DLNA）。**映湾电脑端**还可以把 Windows 或 Linux 电脑的屏幕或窗口投到电视上（[下载](https://castbay.app/zh/download) · [使用指南](https://castbay.app/zh/desktop-guide) · [源码](desktop/)）。免费、开源、无广告。
 
@@ -195,6 +193,13 @@ npm test           # 运行 CI 中对 Worker /api/stats 的检查
 ## 参与贡献
 
 欢迎贡献，请先阅读 [CONTRIBUTING.md](CONTRIBUTING.md)。欢迎通过 [Hosted Weblate](https://hosted.weblate.org/engage/castbay/) 参与翻译。问题反馈、功能建议和设备测试报告可以从[社区欢迎帖](https://github.com/weenas/castbay/discussions/205)开始，也可以浏览[全部讨论](https://github.com/weenas/castbay/discussions)。安全问题请按照 [SECURITY.md](SECURITY.md) 私下报告。所有参与者均应遵守[行为准则](CODE_OF_CONDUCT.md)。
+
+## 社区与支持
+
+- **官网**：[castbay.app](https://castbay.app)
+- **Twitter / X**：关注 [@weenas_studio](https://x.com/weenas_studio) 获取版本更新与公告。
+- **问题反馈**：[GitHub Issues](https://github.com/weenas/castbay/issues)
+- **支持项目**：如果这个项目对你有帮助，欢迎点亮 Star 支持！
 
 ## 许可证
 

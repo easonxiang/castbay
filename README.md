@@ -17,19 +17,17 @@
   <a href="https://scorecard.dev/viewer/?uri=github.com/weenas/castbay"><img src="https://api.scorecard.dev/projects/github.com/weenas/castbay/badge" alt="OpenSSF Scorecard"></a>
 </p>
 
-# CastBay: AirPlay and DLNA Receiver for Android TVs, Car Displays and Tablets
+# CastBay: AirPlay, MiPlay and DLNA Receiver for Android TVs, Car Displays and Tablets
 
-**Cast it, it's there. Kick back with CastBay.**
-
-**Website: [castbay.app](https://castbay.app)** · [User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [How it works](https://castbay.app/tech) · **Download: [CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)** ([all releases](https://github.com/weenas/castbay/releases)) · [Privacy policy](https://castbay.app/privacy) · **X: [@weenas_studio](https://x.com/weenas_studio)**
-
-The F-Droid build is reviewed before publication and may lag behind the GitHub release. It is signed by F-Droid and cannot update over the website or GitHub build (or vice versa). Uninstall CastBay before switching channels. See the [FAQ](https://castbay.app/faq#where-can-i-get-castbay-and-can-i-switch-between-sources).
+[User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [How it works](https://castbay.app/tech) · [Privacy policy](https://castbay.app/privacy)
 
 <p align="center">
   <a href="https://github.com/weenas/castbay/releases/latest/download/CastBay.apk"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
   <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/weenas/castbay"><img src="https://raw.githubusercontent.com/ImranR98/Obtainium/main/assets/graphics/badge_obtainium.png" alt="Get it on Obtainium" height="60"></a>
   <a href="https://f-droid.org/packages/com.weenas.castbay"><img src="https://f-droid.org/badge/get-it-on.png" alt="Get it on F-Droid" height="60"></a>
 </p>
+
+The F-Droid build is reviewed before publication and may lag behind the GitHub release. It is signed by F-Droid and cannot update over the website or GitHub build (or vice versa). Uninstall CastBay before switching channels. See the [FAQ](https://castbay.app/faq#where-can-i-get-castbay-and-can-i-switch-between-sources).
 
 CastBay turns an Android TV, TV box, car display or tablet into a receiver for iPhone, iPad and Mac: AirPlay screen mirroring, music and video, plus the cast button in video and music apps (DLNA). **CastBay for PC** casts a Windows or Linux computer's screen or a window to it too ([download](https://castbay.app/download) · [guide](https://castbay.app/desktop-guide) · [source](desktop/)). Free, open source, no ads.
 
@@ -202,6 +200,13 @@ Cloudflare builds and publishes the site from `web/` whenever `main` changes (`w
 ## Contributing
 
 Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To translate the app into your language, use [Hosted Weblate](https://hosted.weblate.org/engage/castbay/). Questions, ideas and device reports: start with the [community welcome discussion](https://github.com/weenas/castbay/discussions/205) or browse [all Discussions](https://github.com/weenas/castbay/discussions); security issues are reported privately ([SECURITY.md](SECURITY.md)). Everyone is expected to follow the [code of conduct](CODE_OF_CONDUCT.md).
+
+## Community & Support
+
+- **Website**: [castbay.app](https://castbay.app)
+- **Twitter / X**: Follow [@weenas_studio](https://x.com/weenas_studio) for updates and announcements.
+- **Feedback**: [GitHub Issues](https://github.com/weenas/castbay/issues)
+- **Show Support**: Star this repo if you find it useful!
 
 ## License
 
