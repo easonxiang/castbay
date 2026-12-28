@@ -32,17 +32,33 @@ F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本�
 
 映湾投屏可以把 Android TV、电视盒子、车载屏幕或平板变成接收端，让 iPhone、iPad 和 Mac 投屏、播放音乐和视频，也能接收视频及音乐 App 内置的投屏按钮（DLNA）。**映湾电脑端**还可以把 Windows 或 Linux 电脑的屏幕或窗口投到电视上（[下载](https://castbay.app/zh/download) · [使用指南](https://castbay.app/zh/desktop-guide) · [源码](desktop/)）。免费、开源、无广告。
 
-![映湾投屏主界面](fastlane/metadata/android/zh-CN/images/tvScreenshots/1.png)
+![映湾投屏主界面](web/public/assets/screens/home-1280.webp)
 
-<p align="center"><em>主界面显示接收器名称和网络。</em></p>
+<p align="center"><em>主界面显示接收器名称、网络状态与已启用的投屏协议。</em></p>
 
-![映湾投屏播放快捷控制](fastlane/metadata/android/zh-CN/images/tvScreenshots/2.png)
+![映湾投屏 AirPlay 屏幕镜像](web/public/assets/screens/mirror-1280.webp)
 
-<p align="center"><em>播放时打开快捷控制。</em></p>
+<p align="center"><em>来自 iPhone、iPad 或 Mac 的实时 AirPlay 屏幕镜像。</em></p>
 
-![映湾投屏连接设置](fastlane/metadata/android/zh-CN/images/tvScreenshots/3.png)
+![映湾投屏 DLNA 视频投屏](web/public/assets/screens/dlna-1280.webp)
 
-<p align="center"><em>连接设置中的投屏功能与验证选项。</em></p>
+<p align="center"><em>DLNA 视频播放与快捷控制菜单（支持音轨与字幕切换）。</em></p>
+
+![映湾投屏小米妙播 MiPlay](web/public/assets/screens/miplay-1280.webp)
+
+<p align="center"><em>兼容小米妙播（MiPlay）的共享音乐播放器界面。</em></p>
+
+![映湾投屏音乐与同步歌词](web/public/assets/screens/music-1280.webp)
+
+<p align="center"><em>模糊专辑封面背景、同步歌词与播放控制。</em></p>
+
+![映湾投屏连接设置](web/public/assets/screens/settings-1280.webp)
+
+<p align="center"><em>连接设置：协议开关、投屏验证与抢占策略。</em></p>
+
+![映湾投屏遥控与触控帮助](web/public/assets/screens/help-1280.webp)
+
+<p align="center"><em>内置遥控器与触摸屏操作指南。</em></p>
 
 ## 功能
 
@@ -74,7 +90,7 @@ AirPlay 和 DLNA 视频由电视直接从网络获取（类似 Apple TV），因
 - **音频输出**：使用 AudioTrack；AirPlay 音乐按每个音频帧的 NTP 时间播放，镜像音频则在收到后播放。
 - **视频播放**：通过 Media3/ExoPlayer 播放 AirPlay（HLS）视频、DLNA 视频和音乐。
 - **DLNA**：应用内置 UPnP 媒体渲染器，包含 SSDP、AVTransport/RenderingControl 和 GENA 事件。
-- **mDNS 发现**：使用 Android NsdManager 发布服务记录；异步自检发现 AirPlay 服务不可见时，回退到内置 responder。
+- **mDNS 发现**：使用 Android NsdManager 发布服务记录；启动自检与后台周期健康检查会在系统发现停滞时自动重注册 NSD 或回退到内置 mDNS responder。
 
 ## 从源码构建
 

@@ -33,17 +33,33 @@ The F-Droid build is reviewed before publication and may lag behind the GitHub r
 
 CastBay turns an Android TV, TV box, car display or tablet into a receiver for iPhone, iPad and Mac: AirPlay screen mirroring, music and video, plus the cast button in video and music apps (DLNA). **CastBay for PC** casts a Windows or Linux computer's screen or a window to it too ([download](https://castbay.app/download) · [guide](https://castbay.app/desktop-guide) · [source](desktop/)). Free, open source, no ads.
 
-![CastBay home screen](fastlane/metadata/android/en-US/images/tvScreenshots/1.png)
+![CastBay home screen](web/public/assets/screens/home-1280.webp)
 
-<p align="center"><em>The home screen shows the receiver name and network.</em></p>
+<p align="center"><em>Home screen showing the receiver name, network, and enabled casting protocols.</em></p>
 
-![CastBay playback quick controls](fastlane/metadata/android/en-US/images/tvScreenshots/2.png)
+![CastBay AirPlay screen mirroring](web/public/assets/screens/mirror-1280.webp)
 
-<p align="center"><em>Playback with the quick controls open.</em></p>
+<p align="center"><em>Real-time AirPlay screen mirroring from iPhone, iPad, or Mac.</em></p>
 
-![CastBay connection settings](fastlane/metadata/android/en-US/images/tvScreenshots/3.png)
+![CastBay DLNA video casting](web/public/assets/screens/dlna-1280.webp)
 
-<p align="center"><em>Connection settings for the receiver and casting verification.</em></p>
+<p align="center"><em>DLNA video playback with quick controls and audio/subtitle options.</em></p>
+
+![CastBay Xiaomi MiPlay audio](web/public/assets/screens/miplay-1280.webp)
+
+<p align="center"><em>Xiaomi MiPlay music casting on the shared player interface.</em></p>
+
+![CastBay music player with lyrics](web/public/assets/screens/music-1280.webp)
+
+<p align="center"><em>Music screen with blurred cover backdrop, synced lyrics, and playback controls.</em></p>
+
+![CastBay connection settings](web/public/assets/screens/settings-1280.webp)
+
+<p align="center"><em>Connection settings for protocols, verification, and takeover behavior.</em></p>
+
+![CastBay remote and touch help](web/public/assets/screens/help-1280.webp)
+
+<p align="center"><em>Built-in guide for TV remote and touch screen controls.</em></p>
 
 ## Features
 
@@ -75,7 +91,7 @@ AirPlay and DLNA video are fetched by the TV itself (as on an Apple TV), so the 
 - **Audio Output**: AudioTrack; AirPlay music is played at each frame's NTP time, mirroring audio as it arrives
 - **Video casting**: Media3/ExoPlayer for AirPlay (HLS) and DLNA video and music
 - **DLNA**: an in-app UPnP media renderer (SSDP, AVTransport/RenderingControl, GENA events)
-- **mDNS Discovery**: Android NsdManager publishes the service records; an asynchronous self-check falls back to the built-in responder if the AirPlay services cannot be discovered.
+- **mDNS Discovery**: Android NsdManager publishes the service records; startup self-check and periodic background health checks re-register NSD or fall back to the built-in mDNS responder if system discovery stalls.
 
 ## Building from Source
 
