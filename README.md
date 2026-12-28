@@ -171,11 +171,6 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To translate 
 - **Feedback**: [GitHub Issues](https://github.com/weenas/castbay/issues) · [Discussions](https://github.com/weenas/castbay/discussions)
 - **Show Support**: Star this repo if you find it useful!
 
-## License
-
-This project is licensed under the GNU General Public License v3.0.
-See the LICENSE file for details. Third-party library notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
-
 ## Credits
 
 - [UxPlay](https://github.com/FDH2/UxPlay) - AirPlay protocol library (mirroring, audio, HLS video)
@@ -187,11 +182,6 @@ See the LICENSE file for details. Third-party library notices are listed in [THI
 - [LRCLIB](https://lrclib.net) - synced lyrics
 - Android Open Source Project - Base platform
 
-## Disclaimer
-
-This project is not affiliated with or endorsed by Apple Inc. or Google LLC.
-AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc.; Android TV and Google TV are trademarks of Google LLC.
-
 ## Star History
 
 <a href="https://www.star-history.com/?repos=weenas%2Fcastbay&type=date&legend=top-left">
@@ -201,3 +191,13 @@ AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc.; Android TV and Googl
    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=weenas/castbay&type=date&legend=top-left" />
  </picture>
 </a>
+
+## Disclaimer
+
+This project is not affiliated with or endorsed by Apple Inc. or Google LLC.
+AirPlay, iPhone, iPad and Mac are trademarks of Apple Inc.; Android TV and Google TV are trademarks of Google LLC.
+
+## License
+
+This project is licensed under the GNU General Public License v3.0.
+See the LICENSE file for details. Third-party library notices are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

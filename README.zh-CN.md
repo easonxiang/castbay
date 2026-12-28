@@ -164,10 +164,6 @@ castbay/
 - **问题反馈**：[GitHub Issues](https://github.com/weenas/castbay/issues) · [Discussions](https://github.com/weenas/castbay/discussions)
 - **支持项目**：如果这个项目对你有帮助，欢迎点亮 Star 支持！
 
-## 许可证
-
-本项目采用 GNU 通用公共许可证第 3 版（GPL-3.0），详见 [LICENSE](LICENSE)。第三方库许可声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
-
 ## 致谢
 
 - [UxPlay](https://github.com/FDH2/UxPlay)：AirPlay 协议库（镜像、音频和 HLS 视频）
@@ -179,10 +175,6 @@ castbay/
 - [LRCLIB](https://lrclib.net)：同步歌词
 - Android 开源项目（AOSP）：基础平台
 
-## 免责声明
-
-本项目与 Apple Inc. 或 Google LLC 无关，也未获得其认可。AirPlay、iPhone、iPad 和 Mac 是 Apple Inc. 的商标；Android TV 和 Google TV 是 Google LLC 的商标。
-
 ## Star 历史
 
 <a href="https://www.star-history.com/?repos=weenas%2Fcastbay&type=date&legend=top-left">
@@ -192,3 +184,11 @@ castbay/
    <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=weenas/castbay&type=date&legend=top-left" />
  </picture>
 </a>
+
+## 免责声明
+
+本项目与 Apple Inc. 或 Google LLC 无关，也未获得其认可。AirPlay、iPhone、iPad 和 Mac 是 Apple Inc. 的商标；Android TV 和 Google TV 是 Google LLC 的商标。
+
+## 许可证
+
+本项目采用 GNU 通用公共许可证第 3 版（GPL-3.0），详见 [LICENSE](LICENSE)。第三方库许可声明见 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md)。
