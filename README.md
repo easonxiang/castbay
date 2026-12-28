@@ -19,7 +19,7 @@
 
 # CastBay: AirPlay, MiPlay and DLNA Receiver for Android TVs, Car Displays and Tablets
 
-[User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [How it works](https://castbay.app/tech) · [Privacy policy](https://castbay.app/privacy)
+[User guide](https://castbay.app/guide) · [All downloads](https://castbay.app/download) · [Releases](https://github.com/weenas/castbay/releases) · [How it works](https://castbay.app/tech) · [Privacy policy](https://castbay.app/privacy)
 
 <p align="center">
   <a href="https://github.com/weenas/castbay/releases/latest/download/CastBay.apk"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="Get it on GitHub" height="60"></a>
@@ -130,12 +130,6 @@ tools/sim log                  # CastBay's recent log
 Use `-s SERIAL` (or `ANDROID_SERIAL`) to pick the TV or an emulator. The debug app doesn't start
 at boot, so it only runs while you test.
 
-## Versions and CI
-
-Versions follow [semantic versioning](https://semver.org): the middle number goes up for a release with new features (1.1.0), the last for a release that only fixes things (1.1.1), the first for big changes. `versionName` and `versionCode` (one more each release) in `app/build.gradle.kts` change only when releasing; a debug build's version names the commit it was built from (`1.1.0-dev+6228385`).
-
-CI builds only what a change touches: the app (`Android` workflow) for `app/`, `airplay/`, `third_party/` and the Gradle files, the website (`Website` workflow) for `web/`. The other job shows as skipped.
-
 ## Project Structure
 
 ```
@@ -159,43 +153,12 @@ castbay/
 ├── third_party/            # Pinned UxPlay, libplist, ALAC and OpenSSL submodules
 ├── tools/                  # sim (drive the debug app over adb), link-send (test CastBay Link sender),
 │                           # device-stats.mjs (usage stats per model), build-openssl.sh, ci/
-├── web/                    # castbay.app (static HTML), built and published by Cloudflare
+├── web/                    # castbay.app (static HTML), built by Cloudflare; stats: https://castbay.app/stats
 ├── fastlane/               # F-Droid store texts and changelogs
 ├── docs/                   # Design notes and store recipes
 ├── branding/               # Logo and wordmark masters (SVG and PNG)
 └── README.md
 ```
-
-### Website
-
-The website uses static HTML, native JavaScript and a small Node.js build script in `web/`:
-
-- `web/src/pages/`: English and Chinese HTML and Markdown pages.
-- `web/templates/page.html` and `doc.html`: shared page and document templates, including navigation and footer.
-- `web/src/i18n.mjs`: shared text for each website language.
-- `web/scripts/build.mjs`: generates the static site and sitemap in `dist/`.
-- `web/src/content/releases/<en|zh>/<version>.md`: the release notes, shown on the changelog pages, used as the GitHub release notes, and, as plain text, in the app (About → What's New, from the latest ten versions in `latest.json`): keep each bullet one self-contained point. Add both before tagging a release (`vX.Y.Z`); the release workflow refuses a full release without them. Add the same points, shorter (500 characters at most), as `fastlane/metadata/android/<en-US|zh-CN>/changelogs/<versionCode>.txt`, which F-Droid shows. The changelog also lists each APK's SHA-256, fetched from GitHub when the site is built; with a Cloudflare deploy hook URL in the `CLOUDFLARE_DEPLOY_HOOK` secret, the release workflow rebuilds the site so a new release's appears at once. Each release also carries `CastBay-<version>-mapping.txt`, R8's name map: `retrace` (Android SDK command-line tools) turns a release build's obfuscated crash stack trace back into source names with it.
-- `web/public/`: styles, images, scripts, and `robots.txt`, published as they are.
-
-```bash
-cd web
-npm install        # once
-npm run build      # build into dist/, as Cloudflare does
-python3 -m http.server 4321 --directory dist  # preview at http://localhost:4321
-npm test           # the Worker's checks of /api/stats, as CI runs them
-```
-
-Cloudflare builds and publishes the site from `web/` whenever `main` changes (`web/wrangler.jsonc`); CI checks that it builds. A new page also goes in `PAGES` (`web/src/i18n.mjs`), and the build script uses it to generate the sitemap.
-
-`web/worker/index.js` answers `/api/*`: problem reports (R2 bucket `castbay-reports`) and opt-in usage statistics (D1 database `castbay-stats`). For the maintainer, behind Cloudflare Access (an email login):
-
-- **https://castbay.app/stats**: the usage statistics' totals (data: `/api/stats/summary`). Also listed in the Access app launcher, https://easonxiang.cloudflareaccess.com.
-- A problem report by its ID: `cd web && npx wrangler r2 object get castbay-reports/reports/CB-XXXXXX.txt --remote --pipe` (after `npx wrangler login`).
-- Any question the page doesn't answer: `npx wrangler d1 execute castbay-stats --remote --command "SELECT …"`; see `docs/design/usage-stats-and-reports.md`.
-
-## App stores
-
-`fastlane/metadata/android/` holds the store listing (title, descriptions, icon, TV screenshots, per-version changelogs) in English and Chinese, which F-Droid reads. Build `standard` for GitHub releases and `fdroid` for the store; the F-Droid flavor has no in-app updater or its installer permissions.
 
 ## Contributing
 
@@ -205,7 +168,7 @@ Contributions are welcome: see [CONTRIBUTING.md](CONTRIBUTING.md). To translate 
 
 - **Website**: [castbay.app](https://castbay.app)
 - **Twitter / X**: Follow [@weenas_studio](https://x.com/weenas_studio) for updates and announcements.
-- **Feedback**: [GitHub Issues](https://github.com/weenas/castbay/issues)
+- **Feedback**: [GitHub Issues](https://github.com/weenas/castbay/issues) · [Discussions](https://github.com/weenas/castbay/discussions)
 - **Show Support**: Star this repo if you find it useful!
 
 ## License
