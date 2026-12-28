@@ -24,7 +24,7 @@ Architecture: $arch
 Depends: libwebkit2gtk-4.1-0, libgtk-3-0, libayatana-appindicator3-1 | libappindicator3-1, libpipewire-0.3-0, xdg-desktop-portal, xdg-utils, curl
 Recommends: gnome-shell-extension-appindicator | xfce4-statusnotifier-plugin
 Maintainer: CastBay <noreply@weenas.com>
-Homepage: https://castbay.weenas.com
+Homepage: https://castbay.app
 Description: Cast your screen to CastBay receivers
  CastBay Desktop sends your screen and its sound to a CastBay receiver on the
  same network. The system asks which screen or window to share.

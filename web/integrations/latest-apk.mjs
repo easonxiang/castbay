@@ -124,8 +124,8 @@ export default async function buildLatestApk({ dir, logger = console }) {
     latest = {
       version: String(release.tag_name).replace(/^v/, ''),
       sha256,
-      // The app tries these in order; GitHub's copy is the same file.
-      urls: ['https://castbay.weenas.com/CastBay.apk', asset.browser_download_url],
+      // The app tries these in order; legacy domain and GitHub's copy are fallbacks.
+      urls: ['https://castbay.app/CastBay.apk', 'https://castbay.weenas.com/CastBay.apk', asset.browser_download_url],
       page: release.html_url,
     };
     try {

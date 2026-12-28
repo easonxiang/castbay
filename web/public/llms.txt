@@ -2,14 +2,14 @@
 
 > CastBay is a free, open-source AirPlay and DLNA receiver for Android TV, TV boxes, car displays and tablets (Android 6.0+). No account, no ads, no time limit, no third-party analytics. It does not support Google Cast (Chromecast) or Miracast.
 
-- [Home](https://castbay.weenas.com/)
-- [Download](https://castbay.weenas.com/download/)
-- [User guide](https://castbay.weenas.com/guide/)
-- [FAQ](https://castbay.weenas.com/faq/)
-- [CastBay vs AirScreen, Lebo and Dangbei](https://castbay.weenas.com/compare/)
-- [Compatibility](https://castbay.weenas.com/compatibility/)
-- [Changelog](https://castbay.weenas.com/changelog/)
-- [Privacy policy](https://castbay.weenas.com/privacy/)
+- [Home](https://castbay.app/)
+- [Download](https://castbay.app/download)
+- [User guide](https://castbay.app/guide)
+- [FAQ](https://castbay.app/faq)
+- [CastBay vs AirScreen, Lebo and Dangbei](https://castbay.app/compare)
+- [Compatibility](https://castbay.app/compatibility)
+- [Changelog](https://castbay.app/changelog)
+- [Privacy policy](https://castbay.app/privacy)
 - [Source code](https://github.com/weenas/castbay)
 - [F-Droid listing](https://f-droid.org/packages/com.weenas.castbay)
 

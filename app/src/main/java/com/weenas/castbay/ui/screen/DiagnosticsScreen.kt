@@ -188,7 +188,7 @@ private fun UploadPanel(upload: Upload, onUpload: (String) -> Unit, onCancel: ()
     }
 }
 
-private const val FEEDBACK_URL = "https://castbay.weenas.com/feedback"
+private const val FEEDBACK_URL = "https://castbay.app/feedback"
 
 @Composable
 private fun PanelText(text: String, color: Color = Color.White.copy(alpha = 0.85f)) {

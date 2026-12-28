@@ -5,7 +5,7 @@ body:
   - type: markdown
     attributes:
       value: |
-        The list: https://castbay.weenas.com/compatibility · 兼容性列表：https://castbay.weenas.com/zh/compatibility
+        The list: https://castbay.app/compatibility · 兼容性列表：https://castbay.app/zh/compatibility
   - type: input
     id: version
     attributes:

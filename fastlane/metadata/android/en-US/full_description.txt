@@ -15,4 +15,4 @@
 
 <p>The phone and the screen need to be on the same local network. Music from the Mac's Music app isn't supported (a FairPlay mode UxPlay can't handle).</p>
 
-<p>CastBay is free software (GPL-3.0), built on UxPlay, libplist, Apple's ALAC, OpenSSL and Media3. User guide and FAQ: https://castbay.weenas.com</p>
+<p>CastBay is free software (GPL-3.0), built on UxPlay, libplist, Apple's ALAC, OpenSSL and Media3. User guide and FAQ: https://castbay.app</p>

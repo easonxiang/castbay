@@ -15,4 +15,4 @@
 
 <p>手机和大屏需要在同一个局域网内。暂不支持 Mac"音乐"App 的 AirPlay 音乐（UxPlay 无法处理它使用的 FairPlay 模式）。</p>
 
-<p>映湾投屏是自由软件（GPL-3.0），基于 UxPlay、libplist、Apple ALAC、OpenSSL 和 Media3 构建。使用说明和常见问题：https://castbay.weenas.com/zh/</p>
+<p>映湾投屏是自由软件（GPL-3.0），基于 UxPlay、libplist、Apple ALAC、OpenSSL 和 Media3 构建。使用说明和常见问题：https://castbay.app/zh/</p>

@@ -62,7 +62,7 @@ data class AppUpdate(
 }
 
 /**
- * Looks for a newer release at most once every 24 hours: first on the website (castbay.weenas.com
+ * Looks for a newer release at most once every 24 hours: first on the website (castbay.app, with legacy castbay.weenas.com fallback,
  * publishes latest.json with each release), through its relay where the website can't be
  * reached, then on GitHub. The one request sends nothing about the TV (the server sees an address, as for
  * any web page). The result is kept, so the home screen can show it at once and without

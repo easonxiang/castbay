@@ -26,7 +26,7 @@ object UpnpDescriptions {
     <deviceType>${Ssdp.MEDIA_RENDERER}</deviceType>
     <friendlyName>${Soap.escape(friendlyName)}</friendlyName>
     <manufacturer>CastBay</manufacturer>
-    <manufacturerURL>https://castbay.weenas.com</manufacturerURL>
+    <manufacturerURL>https://castbay.app</manufacturerURL>
     <modelDescription>AirPlay and DLNA receiver for Android TVs, car displays and tablets</modelDescription>
     <modelName>CastBay</modelName>
     <modelNumber>1</modelNumber>

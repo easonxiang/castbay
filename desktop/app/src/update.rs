@@ -15,8 +15,9 @@ const DOWNLOADS: &str = "https://github.com/weenas/castbay/releases/download/des
 /// For networks that cannot reach GitHub's downloads (as for the Android app's updates): castbay.weenas.com
 /// holds the newest release's installers (and cast.weenas.com mirrors latest.json). The file
 /// is checked against the SHA-256 in the description either way.
-const SITE: &str = "https://castbay.weenas.com/desktop/";
+const SITE: &str = "https://castbay.app/desktop/";
 const MIRROR: &str = "https://cast.weenas.com/desktop/";
+const LEGACY_SITE: &str = "https://castbay.weenas.com/desktop/";
 /// Far more than any installer of this program; stops a wrong file from filling the disk.
 const MAX_BYTES: u64 = 300_000_000;
 
@@ -72,9 +73,13 @@ fn sha256_file(path: &Path) -> Result<String, String> {
     Ok(hasher.finalize().iter().map(|b| format!("{b:02x}")).collect())
 }
 
-/// Where a release file can be had: the website, then GitHub.
-fn file_urls(version: &str, name: &str) -> [String; 2] {
-    [format!("{SITE}{version}/{name}"), format!("{DOWNLOADS}{version}/{name}")]
+/// Where a release file can be had: the website, legacy domain, then GitHub.
+fn file_urls(version: &str, name: &str) -> [String; 3] {
+    [
+        format!("{SITE}{version}/{name}"),
+        format!("{LEGACY_SITE}{version}/{name}"),
+        format!("{DOWNLOADS}{version}/{name}"),
+    ]
 }
 
 /// The SHA-256 (lower case hex) of the file `name` in the website's description of the release
@@ -113,6 +118,7 @@ fn digest_of(name: &str, version: &str) -> Result<String, String> {
         (format!("{RELEASES}{version}"), false),
         (format!("{MIRROR}latest.json"), true),
         (format!("{SITE}latest.json"), true),
+        (format!("{LEGACY_SITE}latest.json"), true),
     ];
     let mut failure = String::new();
     for (url, site) in sources {
@@ -303,8 +309,9 @@ mod tests {
 
     #[test]
     fn files_come_from_the_website_then_github() {
-        let [site, github] = file_urls("0.1.3", "a.deb");
-        assert_eq!(site, "https://castbay.weenas.com/desktop/0.1.3/a.deb");
+        let [site, legacy, github] = file_urls("0.1.3", "a.deb");
+        assert_eq!(site, "https://castbay.app/desktop/0.1.3/a.deb");
+        assert_eq!(legacy, "https://castbay.weenas.com/desktop/0.1.3/a.deb");
         assert_eq!(github, "https://github.com/weenas/castbay/releases/download/desktop-v0.1.3/a.deb");
     }
 

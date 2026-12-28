@@ -58,7 +58,7 @@ Android 在“设置 → 通用”提供一个合并开关，控制匿名统计�
 
 **发送到哪里以及如何删除**
 
-报告通过 HTTPS 发送到映湾投屏的 Cloudflare 服务（cast.weenas.com，备用地址为 castbay.weenas.com），并保存在 Cloudflare R2 私有存储。报告记录包含应用版本、报告类型和接收时间。来源 IP 用于限制上传频率，不写入报告存储对象。报告自动过期由 R2 生命周期配置控制，App 仓库不能控制该配置。你可以在 GitHub 提交问题并附上报告编号，申请提前删除。报告编号不会与帐号关联。
+报告通过 HTTPS 发送到映湾投屏的 Cloudflare 服务（cast.weenas.com，备用地址为 castbay.app 与旧域名 castbay.weenas.com），并保存在 Cloudflare R2 私有存储。报告记录包含应用版本、报告类型和接收时间。来源 IP 用于限制上传频率，不写入报告存储对象。报告自动过期由 R2 生命周期配置控制，App 仓库不能控制该配置。你可以在 GitHub 提交问题并附上报告编号，申请提前删除。报告编号不会与帐号关联。
 
 ## 映湾电脑端
 

@@ -502,6 +502,7 @@ fn project_page(url: &str) -> bool {
     (url.starts_with("https://github.com/weenas/castbay/releases/")
         || url.starts_with("https://github.com/weenas/castbay/blob/")
         || url == "https://github.com/weenas/castbay"
+        || url.starts_with("https://castbay.app/")
         || url.starts_with("https://castbay.weenas.com/"))
         && !url.chars().any(|c| c.is_control() || c == '"' || c == ' ' || c == '\\')
 }

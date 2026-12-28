@@ -7,7 +7,7 @@ import java.net.URL
 
 /**
  * Where CastBay's own requests go (the update check, problem reports, usage statistics): the
- * website, castbay.weenas.com, on Cloudflare; and cast.weenas.com, a relay that passes the same
+ * website, castbay.app (with legacy castbay.weenas.com fallback), on Cloudflare; and cast.weenas.com, a relay that passes the same
  * requests on to it, for networks where Cloudflare can't be reached (common in mainland China).
  * A request tries them in turn, starting with the one that answered last.
  */
@@ -42,5 +42,8 @@ object Servers {
 
     private fun bases(context: Context): List<String> =
         listOf(context.getString(R.string.server_url)) +
-            listOfNotNull(context.getString(R.string.relay_url).takeIf { it.isNotEmpty() })
+            listOfNotNull(
+                context.getString(R.string.relay_url).takeIf { it.isNotEmpty() },
+                context.getString(R.string.legacy_relay_url).takeIf { it.isNotEmpty() },
+            )
 }

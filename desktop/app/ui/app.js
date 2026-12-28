@@ -465,9 +465,9 @@ async function checkUpdate() {
   try {
     const current = await window.__TAURI__.app.getVersion();
     if (current === "0.0.0") return "dev";
-    // GitHub's list of releases; where GitHub cannot be reached, cast.weenas.com, else castbay.weenas.com.
+    // GitHub's list of releases; where GitHub cannot be reached, cast.weenas.com, castbay.app, else castbay.weenas.com.
     let releases = null;
-    for (const url of ["https://api.github.com/repos/weenas/castbay/releases?per_page=30", "https://cast.weenas.com/desktop/latest.json", "https://castbay.weenas.com/desktop/latest.json"]) {
+    for (const url of ["https://api.github.com/repos/weenas/castbay/releases?per_page=30", "https://cast.weenas.com/desktop/latest.json", "https://castbay.app/desktop/latest.json", "https://castbay.weenas.com/desktop/latest.json"]) {
       try {
         const response = await fetch(url, { signal: AbortSignal.timeout(10000) });
         if (!response.ok) continue;
@@ -515,7 +515,7 @@ function openAbout() {
 }
 
 function changelogUrl(version) {
-  return `https://castbay.weenas.com/${lang === "zh" ? "zh/" : ""}changelog#desktop-v${version}`;
+  return `https://castbay.app/${lang === "zh" ? "zh/" : ""}changelog#desktop-v${version}`;
 }
 
 function showUpdateResult(result, loud) {
@@ -638,7 +638,7 @@ function wire() {
   // The website's feedback page, which says what version this is (and that it comes from the program).
   $("feedback").addEventListener("click", async () => {
     const version = await window.__TAURI__.app.getVersion().catch(() => "");
-    invoke("open_release", { url: `https://castbay.weenas.com/${lang === "zh" ? "zh/" : ""}feedback?from=desktop&v=${encodeURIComponent(version)}` }).catch(() => {});
+    invoke("open_release", { url: `https://castbay.app/${lang === "zh" ? "zh/" : ""}feedback?from=desktop&v=${encodeURIComponent(version)}` }).catch(() => {});
   });
   $("minimize-on-cast").addEventListener("click", async () => { await save({ minimize_on_cast: settings.minimize_on_cast === false }); renderSettings(); });
   $("usage-stats").addEventListener("click", async () => { await save({ usage_stats: !settings.usage_stats }); renderSettings(); });

@@ -10,8 +10,9 @@ use std::process::Command;
 /// The website takes up to 512 KB.
 const MAX_CHARS: usize = 400_000;
 const SITE: &str = "https://cast.weenas.com";
-/// Legacy fallback URL kept for compatibility with older deployments.
-const RELAY: &str = "https://castbay.weenas.com";
+/// Primary Cloudflare URL; legacy fallback URL kept for compatibility with older deployments.
+const RELAY: &str = "https://castbay.app";
+const LEGACY_RELAY: &str = "https://castbay.weenas.com";
 
 /// What went wrong with an upload, for the page.
 #[derive(Debug, PartialEq)]
@@ -182,7 +183,7 @@ pub fn post(path: &str, content_type: &str, headers: &[String], text: &str, dir:
     let file = dir.join("post.txt");
     std::fs::write(&file, text).map_err(|e| Refusal::Network(e.to_string()))?;
     let mut last = Refusal::Network("no address".into());
-    for base in [SITE, RELAY] {
+    for base in [SITE, RELAY, LEGACY_RELAY] {
         let mut command = Command::new("curl");
         command
             .args(["--silent", "--show-error", "--proto", "=https", "--connect-timeout", "15", "--max-time", "90", "--request", "POST"])
@@ -310,7 +311,8 @@ mod tests {
     #[test]
     fn requests_go_to_the_right_addresses() {
         assert_eq!(address(SITE, "/api/reports"), "https://cast.weenas.com/api/reports");
-        assert_eq!(address(RELAY, "/api/stats"), "https://castbay.weenas.com/api/stats");
+        assert_eq!(address(RELAY, "/api/stats"), "https://castbay.app/api/stats");
+        assert_eq!(address(LEGACY_RELAY, "/api/stats"), "https://castbay.weenas.com/api/stats");
         assert_eq!(address(SITE, "/api/stats/delete"), "https://cast.weenas.com/api/stats/delete");
     }
 

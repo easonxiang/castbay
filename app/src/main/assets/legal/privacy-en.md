@@ -54,7 +54,7 @@ Only when you choose **Download and install** on the About screen does CastBay d
 
 **Where it goes and how deletion works**
 
-Reports are sent over HTTPS to CastBay's Cloudflare-hosted service (cast.weenas.com, with castbay.weenas.com as a fallback) and stored in private Cloudflare R2. The report record includes the app version, report type and receipt time. The source IP is used for upload rate limiting and is not included in the stored report object. Automated report expiry is controlled by the R2 lifecycle configuration; the app repository does not control that setting. To request earlier deletion, open a GitHub issue with the report ID. The ID is not otherwise linked to an account.
+Reports are sent over HTTPS to CastBay's Cloudflare-hosted service (cast.weenas.com, with castbay.app and legacy castbay.weenas.com as fallbacks) and stored in private Cloudflare R2. The report record includes the app version, report type and receipt time. The source IP is used for upload rate limiting and is not included in the stored report object. Automated report expiry is controlled by the R2 lifecycle configuration; the app repository does not control that setting. To request earlier deletion, open a GitHub issue with the report ID. The ID is not otherwise linked to an account.
 
 ## CastBay for PC (the computer program)
 

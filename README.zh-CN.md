@@ -12,7 +12,7 @@
   <a href="https://github.com/weenas/castbay/releases/latest"><img src="https://img.shields.io/github/v/release/weenas/castbay?filter=v*&amp;label=Android" alt="最新 Android 版本"></a>
   <a href="https://github.com/weenas/castbay/releases"><img src="https://img.shields.io/github/downloads/weenas/castbay/total" alt="下载量"></a>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/weenas/castbay" alt="GPL-3.0 许可证"></a>
-  <a href="https://castbay.weenas.com/compatibility"><img src="https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 6.0 及以上"></a>
+  <a href="https://castbay.app/compatibility"><img src="https://img.shields.io/badge/Android-6.0%2B-3DDC84?logo=android&amp;logoColor=white" alt="Android 6.0 及以上"></a>
   <a href="https://github.com/weenas/castbay/commits/main"><img src="https://img.shields.io/github/last-commit/weenas/castbay" alt="最近提交"></a>
 </p>
 
@@ -20,9 +20,9 @@
 
 **一投即达，自在映湾。**
 
-**官网：[castbay.weenas.com](https://castbay.weenas.com)** · [使用指南](https://castbay.weenas.com/zh/guide) · [下载页面](https://castbay.weenas.com/zh/download) · [工作原理](https://castbay.weenas.com/zh/tech) · **下载：[CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)**（[全部版本](https://github.com/weenas/castbay/releases)） · [隐私政策](https://castbay.weenas.com/zh/privacy)
+**官网：[castbay.app](https://castbay.app)** · [使用指南](https://castbay.app/zh/guide) · [下载页面](https://castbay.app/zh/download) · [工作原理](https://castbay.app/zh/tech) · **下载：[CastBay.apk](https://github.com/weenas/castbay/releases/latest/download/CastBay.apk)**（[全部版本](https://github.com/weenas/castbay/releases)） · [隐私政策](https://castbay.app/zh/privacy)
 
-F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本由 F-Droid 签名，无法与官网或 GitHub 版互相覆盖升级，切换渠道前需先卸载映湾投屏。详见[常见问题](https://castbay.weenas.com/zh/faq#在哪里可以下载映湾投屏不同渠道之间能互相升级吗)。
+F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本由 F-Droid 签名，无法与官网或 GitHub 版互相覆盖升级，切换渠道前需先卸载映湾投屏。详见[常见问题](https://castbay.app/zh/faq#在哪里可以下载映湾投屏不同渠道之间能互相升级吗)。
 
 <p align="center">
   <a href="https://github.com/weenas/castbay/releases/latest/download/CastBay.apk"><img src="https://raw.githubusercontent.com/Kunzisoft/Github-badge/main/get-it-on-github.png" alt="从 GitHub 下载" height="60"></a>
@@ -30,7 +30,7 @@ F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本�
   <a href="https://f-droid.org/packages/com.weenas.castbay"><img src="https://f-droid.org/badge/get-it-on-zh-cn.png" alt="从 F-Droid 获取" height="60"></a>
 </p>
 
-映湾投屏可以把 Android TV、电视盒子、车载屏幕或平板变成接收端，让 iPhone、iPad 和 Mac 投屏、播放音乐和视频，也能接收视频及音乐 App 内置的投屏按钮（DLNA）。**映湾电脑端**还可以把 Windows 或 Linux 电脑的屏幕或窗口投到电视上（[下载](https://castbay.weenas.com/zh/download) · [使用指南](https://castbay.weenas.com/zh/desktop-guide) · [源码](desktop/)）。免费、开源、无广告。
+映湾投屏可以把 Android TV、电视盒子、车载屏幕或平板变成接收端，让 iPhone、iPad 和 Mac 投屏、播放音乐和视频，也能接收视频及音乐 App 内置的投屏按钮（DLNA）。**映湾电脑端**还可以把 Windows 或 Linux 电脑的屏幕或窗口投到电视上（[下载](https://castbay.app/zh/download) · [使用指南](https://castbay.app/zh/desktop-guide) · [源码](desktop/)）。免费、开源、无广告。
 
 ![映湾投屏主界面](fastlane/metadata/android/zh-CN/images/tvScreenshots/1.png)
 
@@ -49,7 +49,7 @@ F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本�
 - **屏幕镜像**：接收 iPhone、iPad 和 Mac 的屏幕镜像，最高 60 帧/秒；支持 H.265 的 4K 电视可使用硬件 HEVC 解码，最高可达 4K。
 - **音乐播放**：显示模糊专辑封面背景，可选同步歌词（来自 lrclib.net）和圆形播放控制。AirPlay 音乐以 ALAC 无损格式接收；实际格式和音质还取决于发送端及音频输出路径。
 - **视频投放**：兼容的 AirPlay 视频（例如 YouTube、爱奇艺）由电视直接从来源播放，并可选择音轨和字幕。
-- **DLNA**：接收哔哩哔哩、爱奇艺、网易云音乐、QQ 音乐等 App 内置的投屏按钮，支持 iPhone 和 Android 手机；可投放视频（MP4、MKV、WebM、FLV、HLS、DASH 等）和音乐（MP3、AAC、FLAC 等），不支持图片。详见[兼容性说明](https://castbay.weenas.com/zh/compatibility)。
+- **DLNA**：接收哔哩哔哩、爱奇艺、网易云音乐、QQ 音乐等 App 内置的投屏按钮，支持 iPhone 和 Android 手机；可投放视频（MP4、MKV、WebM、FLV、HLS、DASH 等）和音乐（MP3、AAC、FLAC 等），不支持图片。详见[兼容性说明](https://castbay.app/zh/compatibility)。
 - **兼容 MiPlay 音频接收（基于 miconnect）**：通过独立 clean-room 音频接收库接收兼容小米妙播协议的音乐投放，接入共享音乐播放器（支持封面、进度、同步歌词与遥控器控制），并遵循统一的单一投屏源仲裁策略。
 - **遥控器或触摸屏操作**：播放时按遥控器下键或触摸屏幕打开快捷菜单，可调整画面比例、查看播放统计、选择音轨和字幕、暂停或快进视频。媒体按键（例如方向盘上的按键）可暂停和切换曲目；连按两次返回键可结束投放，按 Home 可让播放继续。
 - **注重隐私**：可选择允许任何设备、仅允许电视上已授权的设备、首次输入电视显示的 PIN 码或输入密码；也可单独允许或屏蔽设备，以及决定是否接受另一台设备接管。无需帐号、付款或订阅。匿名使用统计和自动错误报告默认关闭；自动检查更新默认开启，会发送应用版本。
@@ -60,7 +60,7 @@ F-Droid 版本经审核后发布，版本可能落后于 GitHub 版。该版本�
 - Android 6.0（API 23）或更高版本的设备：电视、电视盒子、车载屏幕或平板。
 - 发送设备和映湾投屏接收设备需要处于同一个本地网络。
 
-已在 TCL（Android 9）、Sony BRAVIA（Android 12）电视和比亚迪车载屏幕上与 iPhone 测试。更多设备和 App 的测试结果见[兼容性列表](https://castbay.weenas.com/zh/compatibility)。
+已在 TCL（Android 9）、Sony BRAVIA（Android 12）电视和比亚迪车载屏幕上与 iPhone 测试。更多设备和 App 的测试结果见[兼容性列表](https://castbay.app/zh/compatibility)。
 
 Mac 屏幕镜像可用，但 Mac「音乐」App 的音乐无法投到映湾投屏：该 App 使用 UxPlay 尚不支持的 FairPlay type 2（详见 [UxPlay#570](https://github.com/FDH2/UxPlay/issues/570)）。
 
@@ -173,7 +173,7 @@ npm test           # 运行 CI 中对 Worker /api/stats 的检查
 
 `web/worker/index.js` 处理 `/api/*`：错误报告存放在 R2（`castbay-reports`），用户选择加入的使用统计存放在 D1（`castbay-stats`）。维护者可通过 Cloudflare Access（邮箱登录）访问：
 
-- **[https://castbay.weenas.com/stats](https://castbay.weenas.com/stats)**：使用统计汇总，数据接口为 `/api/stats/summary`；也可通过 Cloudflare Access 应用启动器访问：<https://easonxiang.cloudflareaccess.com>。
+- **[https://castbay.app/stats](https://castbay.app/stats)**：使用统计汇总，数据接口为 `/api/stats/summary`；也可通过 Cloudflare Access 应用启动器访问：<https://easonxiang.cloudflareaccess.com>。
 - 按报告 ID 下载问题报告：登录 Wrangler 后执行 `cd web && npx wrangler r2 object get castbay-reports/reports/CB-XXXXXX.txt --remote --pipe`。
 - 页面未覆盖的问题可用 D1 查询：`npx wrangler d1 execute castbay-stats --remote --command "SELECT …"`；详见 `docs/design/usage-stats-and-reports.md`。
 

@@ -147,7 +147,7 @@
     <string name="setting_check_updates">Güncellemeleri Denetle</string>
     <string name="setting_test_versions">Test Sürümleri</string>
     <string name="setting_test_versions_note">Yayımlandığında bir düzeltmeyi kontrol etmeye yardımcı olmak için CastBay\'in (beta işaretli) test sürümlerini de sunar. Daha az kararlı olabilir; sonraki sürüm bunların yerini alır. GitHub\'a sorar; bu TV hakkında hiçbir şey gönderilmez.</string>
-    <string name="setting_check_updates_note">En son sürüm numarası için castbay.weenas.com (veya GitHub) adresini günde en fazla bir kez kontrol eder; bu TV hakkında hiçbir şey gönderilmez.</string>
+    <string name="setting_check_updates_note">En son sürüm numarası için castbay.app (veya GitHub) adresini günde en fazla bir kez kontrol eder; bu TV hakkında hiçbir şey gönderilmez.</string>
     <string name="setting_start_on_boot">Açılışta başlat</string>
     <string name="setting_start_on_boot_note">Açıkken CastBay, uygulamayı açmadan TV açıldıktan sonra almaya hazır olur. Kapalıyken yalnızca siz açtığınızda başlar.</string>
     <string name="setting_error_reports">Hata Raporları Gönder</string>

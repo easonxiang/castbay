@@ -8,6 +8,7 @@
 <network-security-config>
     <base-config cleartextTrafficPermitted="true" />
     <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">castbay.app</domain>
         <domain includeSubdomains="true">castbay.weenas.com</domain>
         <domain includeSubdomains="true">cast.weenas.com</domain>
         <domain includeSubdomains="true">lrclib.net</domain>
