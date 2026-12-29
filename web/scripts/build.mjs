@@ -206,7 +206,7 @@ function renderPage(pageTemplate, { lang, page, title, description, extraHead = 
     otherLangLabel: strings[other].label,
     menuLabel: s.menu,
     body,
-    copyright: lang === 'en' ? '<div>© 2026 CastBay · Yingwan</div>' : '<div>© 2026 映湾投屏 · 映湾科技</div>',
+    copyright: lang === 'en' ? '<div>© 2026 CastBay · Weenas</div>' : '<div>© 2026 映湾投屏 · 映湾科技</div>',
     trademarks: s.trademarks,
     footerLinks: footerLinks
       .map(({ href, text, icon, ariaLabel }) =>
