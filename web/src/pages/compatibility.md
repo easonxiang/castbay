@@ -66,6 +66,7 @@ CastBay needs an Android device on Android 6.0 or later. A few TV boxes (an oper
 | iQiyi | AirPlay, screen mirroring | ✅ Works |
 | Bilibili | DLNA | ⚠️ Works, up to 720p (Bilibili's limit for other devices) |
 | QQ Music | DLNA | ❔ Not yet confirmed |
+| iOS Photos | AirPlay | ✅ Works: swipe between photos, videos play automatically (without Control Center screen mirroring) |
 | Any app | Screen mirroring | ✅ Whatever is on the phone's screen |
 
 ## Media formats (DLNA)
@@ -79,7 +80,7 @@ Apps' own cast button (DLNA) sends the TV a link, and the TV plays it. CastBay t
 | Music | MP3, AAC (M4A), WAV, Ogg (Vorbis, Opus) | ✅ Plays, with the music screen |
 | Music | FLAC | ✅ On Android 8.1 and later; earlier versions have no FLAC decoder, so CastBay doesn't offer it there |
 | Subtitle files | SRT, WebVTT, ASS/SSA, TTML | ✅ Shown when the app sends them with the video (e.g. NAS and media-server apps); Chinese files in GBK are read correctly; they can be turned off in the quick menu |
-| Pictures | JPEG, PNG, … | ❌ Not shown: photo apps don't offer CastBay, and a picture sent anyway is refused |
+| Pictures | JPEG, PNG, … | ⚠️ Via AirPlay: iOS Photos can cast photos directly via AirPlay (swipe to switch, videos play automatically without screen mirroring); DLNA photo casting is not supported |
 
 A link the TV can't play shows "This TV can't play the video's format" and ends the cast. AirPlay video from iPhone apps always arrives as HLS. Copy-protected (DRM) videos and Microsoft Smooth Streaming aren't supported.
 
@@ -87,4 +88,4 @@ A link the TV can't play shows "This TV can't play the video's format" and ends 
 
 - **Google Cast (Chromecast)**: CastBay currently does not support Google Cast media casting or screen mirroring. Use AirPlay or DLNA instead.
 - **Miracast and Android's own screen mirroring**: they need system access an app doesn't get.
-- **Photos over DLNA**: CastBay plays video and music, not pictures; to show photos, mirror the phone's screen.
+- **Photos over DLNA**: DLNA receives video and music rather than photos; on iPhone/iPad, use AirPlay in the Photos app instead (or screen mirroring on other devices).
