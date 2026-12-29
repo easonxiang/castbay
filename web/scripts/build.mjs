@@ -478,6 +478,11 @@ function renderDevicesHtml(lang, stats) {
         </tbody>
       </table>
     </div>
+    <div class="devices-optin">
+      <p>${zh
+        ? '<strong>你的设备不在列表里？</strong>在 CastBay 设置 → 通用中开启「匿名使用统计」，你的设备型号就会自动出现在这个列表里，帮助其他用户确认兼容性。只统计型号和投屏成功率，不收集任何个人信息，可随时关闭。'
+        : "<strong>Don't see your device?</strong> Turn on anonymous usage statistics in CastBay Settings → General, and your device model will appear here automatically, helping others check compatibility. Only the model and casting success rate are counted — no personal data, and you can turn it off anytime."}</p>
+    </div>
   </section>
 
   <section>
@@ -501,6 +506,11 @@ function renderDevicesHtml(lang, stats) {
           ${otherRow}
         </tbody>
       </table>
+    </div>
+    <div class="devices-optin">
+      <p>${zh
+        ? '<strong>你的设备不在列表里？</strong>在 CastBay 设置 → 通用中开启「匿名使用统计」，你的设备型号就会自动出现在这个列表里，帮助其他用户确认兼容性。只统计型号和投屏成功率，不收集任何个人信息，可随时关闭。'
+        : "<strong>Don't see your device?</strong> Turn on anonymous usage statistics in CastBay Settings → General, and your device model will appear here automatically, helping others check compatibility. Only the model and casting success rate are counted — no personal data, and you can turn it off anytime."}</p>
     </div>
   </section>
 

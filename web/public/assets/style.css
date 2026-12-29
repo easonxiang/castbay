@@ -411,3 +411,10 @@ footer .links a.social-link { display: inline-flex; align-items: center; gap: 5p
 }
 .devices-table-wrap { overflow-x: auto; margin-top: 12px; }
 .devices-other-row td { color: var(--text-2); font-style: italic; }
+.devices-optin {
+  margin-top: 20px; padding: 16px 20px; border-radius: 12px;
+  border-inline-start: 3px solid var(--accent);
+  background: var(--card); color: var(--text-2);
+}
+.devices-optin strong { color: var(--text); }
+.devices-optin p { margin: 0; }
