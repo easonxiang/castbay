@@ -3,15 +3,17 @@
     "updatedAt": "2026-12-29T00:00:00.000Z",
     "minThreshold": 3,
     "totalInstalls": 228,
-    "totalModels": 188,
-    "listedModels": 7,
-    "otherModels": 181
+    "totalReports": 127,
+    "totalModels": 230,
+    "listedModels": 20,
+    "otherModels": 210
   },
   "models": [
     {
       "maker": "Sony",
       "model": "BRAVIA 4K VH22",
       "installs": 6,
+      "reportCount": 12,
       "deviceType": "tv",
       "protocols": [
         "AirPlay",
@@ -31,26 +33,29 @@
     {
       "maker": "Xiaomi",
       "model": "MIBOX4",
-      "installs": 5,
+      "installs": 6,
+      "reportCount": 0,
       "deviceType": "tv",
       "protocols": [
         "AirPlay"
       ],
       "androidVersions": [
+        "6.0.1",
         "9"
       ],
       "maxMirror": "1080p",
       "maxCodec": "H.264",
       "maxScreen": "1080p",
       "latestApp": "1.11.0",
-      "castCount": 12,
+      "castCount": 13,
       "failCount": 1,
-      "successRate": 92.3
+      "successRate": 92.9
     },
     {
       "maker": "Google",
       "model": "Google TV Streamer",
       "installs": 4,
+      "reportCount": 5,
       "deviceType": "tv",
       "protocols": [
         "AirPlay",
@@ -71,6 +76,7 @@
       "maker": "TCL",
       "model": "Smart TV",
       "installs": 4,
+      "reportCount": 2,
       "deviceType": "tv",
       "protocols": [
         "AirPlay"
@@ -82,7 +88,7 @@
       "maxMirror": "2160p",
       "maxCodec": "H.265",
       "maxScreen": "1080p",
-      "latestApp": "1.14.0",
+      "latestApp": "1.15.0",
       "castCount": 58,
       "failCount": 1,
       "successRate": 98.3
@@ -91,6 +97,7 @@
       "maker": "Xiaomi",
       "model": "MiTV-AFKR0",
       "installs": 3,
+      "reportCount": 0,
       "deviceType": "tv",
       "protocols": [
         "AirPlay"
@@ -111,6 +118,7 @@
       "maker": "Google",
       "model": "ADT-3",
       "installs": 3,
+      "reportCount": 0,
       "deviceType": "tv",
       "protocols": [
         "AirPlay",
@@ -124,14 +132,15 @@
       "maxCodec": "H.264",
       "maxScreen": "720p",
       "latestApp": "1.14.0",
-      "castCount": 143,
-      "failCount": 27,
-      "successRate": 84.1
+      "castCount": 146,
+      "failCount": 29,
+      "successRate": 83.4
     },
     {
       "maker": "TCL Multimedia",
       "model": "ak30a5",
       "installs": 3,
+      "reportCount": 0,
       "deviceType": "tv",
       "protocols": [
         "AirPlay",
@@ -147,11 +156,261 @@
       "castCount": 47,
       "failCount": 6,
       "successRate": 88.7
+    },
+    {
+      "maker": "XGIMI Technology Co.,Ltd",
+      "model": "XGIMI TV",
+      "installs": 3,
+      "reportCount": 0,
+      "deviceType": "tv",
+      "protocols": [
+        "AirPlay",
+        "DLNA"
+      ],
+      "androidVersions": [
+        "8.0.0",
+        "9",
+        "11"
+      ],
+      "maxMirror": "1080p",
+      "maxCodec": "H.264",
+      "maxScreen": "1080p",
+      "latestApp": "1.13.1",
+      "castCount": 24,
+      "failCount": 0,
+      "successRate": 100
+    },
+    {
+      "maker": "BBK",
+      "model": "VHIX-65U169MSY",
+      "installs": 2,
+      "reportCount": 3,
+      "deviceType": "tv",
+      "protocols": [
+        "AirPlay",
+        "DLNA"
+      ],
+      "androidVersions": [
+        "11"
+      ],
+      "maxMirror": "2160p",
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.15.1",
+      "castCount": 325,
+      "failCount": 11,
+      "successRate": 96.7
+    },
+    {
+      "maker": "TCL",
+      "model": "Smart TV Pro",
+      "installs": 1,
+      "reportCount": 5,
+      "deviceType": "tv",
+      "protocols": [
+        "AirPlay"
+      ],
+      "androidVersions": [
+        "11"
+      ],
+      "maxMirror": "1080p",
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.10.2",
+      "castCount": 61,
+      "failCount": 0,
+      "successRate": 100
+    },
+    {
+      "maker": "alps",
+      "model": "TEST9278B",
+      "installs": 1,
+      "reportCount": 3,
+      "deviceType": "tablet",
+      "protocols": [
+        "AirPlay"
+      ],
+      "androidVersions": [
+        "9.1",
+        "10.0"
+      ],
+      "maxMirror": "smaller",
+      "maxCodec": "H.265",
+      "maxScreen": "smaller",
+      "latestApp": "1.9.0",
+      "castCount": 19,
+      "failCount": 0,
+      "successRate": 100
+    },
+    {
+      "maker": "xiaomi",
+      "model": "MiTV4-ANSM0",
+      "installs": 1,
+      "reportCount": 3,
+      "deviceType": "tv",
+      "protocols": [
+        "AirPlay"
+      ],
+      "androidVersions": [
+        "6.0.1"
+      ],
+      "maxMirror": "1080p",
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.5.2",
+      "castCount": 3,
+      "failCount": 0,
+      "successRate": 100
+    },
+    {
+      "maker": "Allwinner",
+      "model": "orangepizero2w",
+      "installs": 0,
+      "reportCount": 7,
+      "deviceType": "tablet",
+      "protocols": [],
+      "androidVersions": [
+        "12"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.8.7",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "OnePlus",
+      "model": "OnePlus8Pro",
+      "installs": 0,
+      "reportCount": 7,
+      "deviceType": "tablet",
+      "protocols": [],
+      "androidVersions": [
+        "11"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "smaller",
+      "latestApp": "1.8.11",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "Google",
+      "model": "SuperBOX_S6MAX",
+      "installs": 0,
+      "reportCount": 6,
+      "deviceType": "tv",
+      "protocols": [],
+      "androidVersions": [
+        "12"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.11.0",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "BYD",
+      "model": "AUTO DiLink5.0 For BYD AUTO",
+      "installs": 0,
+      "reportCount": 5,
+      "deviceType": "car",
+      "protocols": [],
+      "androidVersions": [
+        "12"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.9.1-beta.1",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "motorola",
+      "model": "moto g24",
+      "installs": 0,
+      "reportCount": 4,
+      "deviceType": "tablet",
+      "protocols": [],
+      "androidVersions": [
+        "14"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "720p",
+      "latestApp": "1.10.2",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "HONOR",
+      "model": "JMS-W09",
+      "installs": 0,
+      "reportCount": 3,
+      "deviceType": "tablet",
+      "protocols": [],
+      "androidVersions": [
+        "15"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "720p",
+      "latestApp": "1.15.1",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "nubia",
+      "model": "NX721J",
+      "installs": 0,
+      "reportCount": 3,
+      "deviceType": "tablet",
+      "protocols": [],
+      "androidVersions": [
+        "15"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.9.0",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "XGIMI",
+      "model": "Technology Co.,Ltd XGIMI TV",
+      "installs": 0,
+      "reportCount": 3,
+      "deviceType": "tv",
+      "protocols": [],
+      "androidVersions": [
+        "9"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.10.2",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
     }
   ],
   "other": {
-    "modelCount": 181,
-    "installs": 200,
+    "modelCount": 210,
+    "installs": 191,
+    "reportCount": 56,
     "deviceTypes": [
       "tablet",
       "tv",
@@ -166,8 +425,8 @@
     "maxCodec": "H.265",
     "maxScreen": "2160p",
     "latestApp": "1.16.1",
-    "castCount": 2479,
-    "failCount": 632,
-    "successRate": 79.7
+    "castCount": 2057,
+    "failCount": 621,
+    "successRate": 76.8
   }
 }

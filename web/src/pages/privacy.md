@@ -97,6 +97,8 @@ Never sent in the statistics request body: device or sender names, song or video
 
 We may aggregate enabled statistics by device model (without installation IDs, device names, or any personal identifiers, and grouping models with fewer than 3 devices under "Other") to publish device compatibility information on our website.
 
+In addition, we may extract de-identified device model, OS version, and decoder capability details (excluding report IDs, IP addresses, device names, or log contents) from uploaded diagnostics reports and combine them with aggregated statistics to publish model-level compatibility on our website; models below the 3-sample threshold are likewise grouped under "Other".
+
 **CastBay for PC** has a separate **Send anonymous usage statistics** setting (off by default). When enabled, it sends a daily summary with a random installation ID, app version, operating system, screen class, available encoders, aggregate casting counts, failures, and settings. Turning it off clears the local ID and counts and requests deletion of the matching server rows. The server retains statistics for up to 365 days.
 
 | Sent | Example |

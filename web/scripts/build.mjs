@@ -422,7 +422,7 @@ function renderDevicesHtml(lang, stats) {
     return `<tr data-device-row data-search="${escapeHtml(search)}">
       <td><strong>${escapeHtml(m.maker)}</strong> ${escapeHtml(m.model)}</td>
       <td>${typeText}</td>
-      <td>${Number(m.installs) || 0}</td>
+      <td>${Number(m.installs) > 0 ? Number(m.installs) : '—'}</td>
       <td>${protocolsText}</td>
       <td>${mirrorText}</td>
       <td>${codecText}</td>
@@ -447,8 +447,8 @@ function renderDevicesHtml(lang, stats) {
   return `<main class="wrap doc devices">
   <h1>${zh ? '支持设备列表' : 'Supported devices'}</h1>
   <p class="lead">${zh
-    ? `结合官方实测与用户自愿开启的匿名使用统计聚合生成，仅展示型号级汇总（不含安装 ID、IP 或设备名称）。`
-    : `Combined from our direct tests and opted-in anonymous usage statistics. Only model-level aggregates are shown (no installation IDs, IPs, or device names).`}</p>
+    ? `结合官方实测与用户自愿开启的匿名使用统计、主动上传的诊断报告聚合生成，仅展示型号级汇总（装机数仅统计匿名统计；不含安装 ID、报告编号、IP 或设备名称）。`
+    : `Combined from our direct tests, opted-in anonymous usage statistics, and uploaded diagnostics reports. Only model-level aggregates are shown (install counts come from usage statistics only; no installation IDs, report IDs, IPs, or device names).`}</p>
 
   <div class="devices-summary">
     <div class="devices-stat">
@@ -456,11 +456,15 @@ function renderDevicesHtml(lang, stats) {
       <strong class="devices-stat-val">${Number(summary.totalInstalls) || 0}</strong>
     </div>
     <div class="devices-stat">
-      <span class="devices-stat-label">${zh ? `单独展示型号（≥${threshold} 台）` : `Listed models (≥${threshold})`}</span>
+      <span class="devices-stat-label">${zh ? '已聚合诊断报告' : 'Diagnostic reports'}</span>
+      <strong class="devices-stat-val">${Number(summary.totalReports) || 0}</strong>
+    </div>
+    <div class="devices-stat">
+      <span class="devices-stat-label">${zh ? `单独展示型号（≥${threshold}）` : `Listed models (≥${threshold})`}</span>
       <strong class="devices-stat-val">${Number(summary.listedModels) || 0}</strong>
     </div>
     <div class="devices-stat">
-      <span class="devices-stat-label">${zh ? `合并为“其他”（<${threshold} 台）` : `Merged in “Other” (<${threshold})`}</span>
+      <span class="devices-stat-label">${zh ? `合并为“其他”（<${threshold}）` : `Merged in “Other” (<${threshold})`}</span>
       <strong class="devices-stat-val">${Number(summary.otherModels) || 0}</strong>
     </div>
     <div class="devices-stat">
@@ -498,10 +502,10 @@ function renderDevicesHtml(lang, stats) {
   </section>
 
   <section>
-    <h2>${zh ? '匿名统计聚合设备' : 'Community statistics (opt-in)'}</h2>
+    <h2>${zh ? '统计与诊断日志聚合设备' : 'Community statistics & diagnostics (opt-in)'}</h2>
     <p>${zh
-      ? `数据来自在“设置 → 通用”主动开启匿名统计的设备（保留最近 365 天）。为防止反推单个设备，样本少于 ${threshold} 台的型号会合并显示为“其他”。详见 <a href="/zh/privacy">隐私政策</a>。`
-      : `Aggregated from devices where anonymous usage statistics were turned on in Settings → General (365-day window). Models with fewer than ${threshold} installations are grouped under “Other” to protect privacy. See our <a href="/privacy">Privacy Policy</a>.`}</p>
+      ? `数据来自在“设置 → 通用”主动开启匿名统计的设备（保留最近 365 天）以及用户主动上传的诊断报告（保留最近 90 天）。装机数仅统计匿名统计；诊断报告仅补充型号覆盖、系统版本与解码器规格（纯日志型号装机数显示“—”）。样本少于 ${threshold} 的型号合并显示为“其他”。详见 <a href="/zh/privacy">隐私政策</a>。`
+      : `Aggregated from opted-in anonymous usage statistics (365-day window) and uploaded diagnostics reports (90-day retention). Install counts come strictly from usage statistics; diagnostics reports only supplement model coverage, OS versions, and decoder capabilities (report-only models show “—” for installs). Models below ${threshold} samples are grouped under “Other”. See our <a href="/privacy">Privacy Policy</a>.`}</p>
     <div class="devices-table-wrap">
       <table>
         <thead>
