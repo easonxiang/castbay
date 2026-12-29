@@ -5,7 +5,7 @@ page: compatibility
 title: 'Compatibility – CastBay'
 description: 'Which TVs, phones and apps CastBay has been tested with, and how well each works.'
 heading: 'Compatibility'
-intro: 'What CastBay has been tested with so far. Tried it on something not listed, or found something that doesn''t work? <a href="/feedback">Tell us</a>.'
+intro: 'What CastBay has been tested with so far. Also see the searchable <a href="/devices">supported devices list</a> (official tests + aggregated anonymous statistics). Tried it on something not listed, or found something that doesn''t work? <a href="/feedback">Tell us</a>.'
 ---
 
 ## How to read the status
@@ -15,7 +15,7 @@ intro: 'What CastBay has been tested with so far. Tried it on something not list
 - ❔ **Not yet confirmed**: expected to work, nobody has checked.
 - ❌ **Not supported**.
 
-Everything below is what we tested ourselves. A model that only shows up in the optional anonymous statistics is not listed on that basis alone: it needs at least five devices of that model, so no single person's device can be picked out.
+Everything below is what we tested ourselves. A model that only shows up in the optional anonymous statistics is not listed on that basis alone: it needs at least three installations of that model, so no single person's device can be picked out (see the <a href="/devices">supported devices list</a>).
 
 ## Supported casting features
 

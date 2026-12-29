@@ -1,6 +1,6 @@
 // The words the shared header and footer use, and where each page lives in each language.
 /** Every public page, each in English and Chinese; the sitemap lists them all. */
-export const PAGES = ['index', 'download', 'guide', 'desktop-guide', 'tech', 'faq', 'changelog', 'compatibility', 'compare', 'feedback', 'voices', 'privacy'];
+export const PAGES = ['index', 'download', 'guide', 'desktop-guide', 'tech', 'faq', 'changelog', 'compatibility', 'devices', 'compare', 'feedback', 'voices', 'privacy'];
 
 export const BASE_URL = 'https://castbay.app';
 
@@ -21,6 +21,7 @@ export const strings = {
     tech: 'How it works',
     changelog: 'Changelog',
     compatibility: 'Compatibility',
+    devices: 'Devices',
     compare: 'Compare',
     feedback: 'Feedback',
     voices: 'User reviews',
@@ -45,6 +46,7 @@ export const strings = {
     tech: '技术原理',
     changelog: '更新日志',
     compatibility: '兼容性',
+    devices: '支持设备',
     compare: '对比',
     feedback: '反馈',
     voices: '用户评价',

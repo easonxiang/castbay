@@ -42,6 +42,12 @@ test('thin proxy forwards /api/stats, /api/stats/delete, /api/reports to CAST_OP
   const getRes = await worker.fetch(new Request('https://castbay.weenas.com/api/stats', { method: 'GET' }), getEnv, { waitUntil() {} });
   assert.equal(getRes.status, 405);
   assert.equal(getRes.headers.get('Allow'), 'POST');
+
+  // GET /api/stats/devices forwards to CAST_OPS
+  const devicesEnv = { CAST_OPS: { fetch: async () => new Response('{"models":[]}', { status: 200 }) } };
+  const devicesRes = await worker.fetch(new Request('https://castbay.app/api/stats/devices', { method: 'GET' }), devicesEnv, { waitUntil() {} });
+  assert.equal(devicesRes.status, 200);
+  assert.equal(await devicesRes.text(), '{"models":[]}');
 });
 
 test('thin proxy returns 503/404 with no-store when CAST_OPS is missing or route is unknown', async () => {

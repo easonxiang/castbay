@@ -7,6 +7,7 @@ import buildLatestApk from '../integrations/latest-apk.mjs';
 import buildLatestDesktop from '../integrations/latest-desktop.mjs';
 import { releaseApks } from '../src/checksums.mjs';
 import { APK_URL, BASE_URL, CERT_SHA256, PAGES, formatDate, otherLang, pagePath, strings } from '../src/i18n.mjs';
+import { TESTED_DEVICES, loadDeviceStats } from '../src/device-stats.mjs';
 import { voices } from '../src/voices.mjs';
 
 const ROOT = new URL('../', import.meta.url);
@@ -125,10 +126,10 @@ function renderPage(pageTemplate, { lang, page, title, description, extraHead = 
     { href: 'https://github.com/weenas/castbay', text: 'GitHub' },
   ];
 
-  const footerPages = ['index', 'download', 'guide', 'desktop-guide', 'tech', 'faq', 'changelog', 'compatibility', 'compare', 'feedback', 'voices', 'privacy'];
+  const footerPages = ['index', 'download', 'guide', 'desktop-guide', 'tech', 'faq', 'changelog', 'compatibility', 'devices', 'compare', 'feedback', 'voices', 'privacy'];
   const labels = {
     index: s.home, download: s.download, guide: s.guide, 'desktop-guide': s.desktopGuide, tech: s.tech, faq: s.faq, changelog: s.changelog,
-    compatibility: s.compatibility, compare: s.compare, feedback: s.feedback, voices: s.voices, privacy: s.privacy,
+    compatibility: s.compatibility, devices: s.devices, compare: s.compare, feedback: s.feedback, voices: s.voices, privacy: s.privacy,
   };
   const X_ICON = '<svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>';
   const footerLinks = [
@@ -371,6 +372,160 @@ function renderChangelogHtml(lang, androidReleases, desktopList, apks) {
   return { androidHtml, desktopHtml };
 }
 
+function renderDevicesHtml(lang, stats) {
+  const zh = lang === 'zh';
+  const summary = stats?.summary || {};
+  const models = Array.isArray(stats?.models) ? stats.models : [];
+  const other = stats?.other || null;
+  const threshold = summary.minThreshold ?? 3;
+  const updatedDate = summary.updatedAt ? formatDate(lang, new Date(summary.updatedAt)) : formatDate(lang, new Date());
+
+  const formatMirror = (maxMirror, maxScreen) => {
+    if (maxMirror) return escapeHtml(maxMirror);
+    if (maxScreen) return zh ? `${escapeHtml(maxScreen)}（屏幕）` : `${escapeHtml(maxScreen)} (screen)`;
+    return '—';
+  };
+  const formatRate = (rate, castCount, failCount) => {
+    if (rate == null || (castCount ?? 0) + (failCount ?? 0) === 0) return '—';
+    const total = (castCount ?? 0) + (failCount ?? 0);
+    return zh ? `${rate}%（${total} 次）` : `${rate}% (${total})`;
+  };
+
+  const testedRows = TESTED_DEVICES.map((d) => {
+    const search = `${d.maker} ${d.model} ${d.android} ${d.maxMirror} ${d.status[lang]}`.toLowerCase();
+    return `<tr data-device-row data-search="${escapeHtml(search)}">
+      <td><strong>${escapeHtml(d.maker)}</strong> ${escapeHtml(d.model)}</td>
+      <td>${escapeHtml(d.android)}</td>
+      <td>${escapeHtml(d.maxMirror)}</td>
+      <td>${escapeHtml(d.status[lang])}</td>
+    </tr>`;
+  }).join('\n');
+
+  const modelRows = models.map((m) => {
+    const androidText = Array.isArray(m.androidVersions) && m.androidVersions.length
+      ? m.androidVersions.join(', ')
+      : '—';
+    const mirrorText = formatMirror(m.maxMirror, m.maxScreen);
+    const rateText = formatRate(m.successRate, m.castCount, m.failCount);
+    const search = `${m.maker} ${m.model} ${androidText} ${mirrorText}`.toLowerCase();
+    return `<tr data-device-row data-search="${escapeHtml(search)}">
+      <td><strong>${escapeHtml(m.maker)}</strong> ${escapeHtml(m.model)}</td>
+      <td>${Number(m.installs) || 0}</td>
+      <td>${rateText}</td>
+      <td>${mirrorText}</td>
+      <td>${escapeHtml(androidText)}</td>
+    </tr>`;
+  }).join('\n');
+
+  const otherRow = other && other.modelCount > 0
+    ? `<tr class="devices-other-row" data-device-row data-search="${zh ? '其他 other' : 'other'}">
+      <td>${zh ? `其他（${other.modelCount} 个小样本型号合并）` : `Other (${other.modelCount} models merged)`}</td>
+      <td>${Number(other.installs) || 0}</td>
+      <td>${formatRate(other.successRate, other.castCount, other.failCount)}</td>
+      <td>${formatMirror(other.maxMirror, other.maxScreen)}</td>
+      <td>—</td>
+    </tr>`
+    : '';
+
+  return `<main class="wrap doc devices">
+  <h1>${zh ? '支持设备列表' : 'Supported devices'}</h1>
+  <p class="lead">${zh
+    ? `结合官方实测与用户自愿开启的匿名使用统计聚合生成，仅展示型号级汇总（不含安装 ID、IP 或设备名称）。`
+    : `Combined from our direct tests and opted-in anonymous usage statistics. Only model-level aggregates are shown (no installation IDs, IPs, or device names).`}</p>
+
+  <div class="devices-summary">
+    <div class="devices-stat">
+      <span class="devices-stat-label">${zh ? '统计总安装数' : 'Opted-in installs'}</span>
+      <strong class="devices-stat-val">${Number(summary.totalInstalls) || 0}</strong>
+    </div>
+    <div class="devices-stat">
+      <span class="devices-stat-label">${zh ? `单独展示型号（≥${threshold} 台）` : `Listed models (≥${threshold})`}</span>
+      <strong class="devices-stat-val">${Number(summary.listedModels) || 0}</strong>
+    </div>
+    <div class="devices-stat">
+      <span class="devices-stat-label">${zh ? `合并为“其他”（<${threshold} 台）` : `Merged in “Other” (<${threshold})`}</span>
+      <strong class="devices-stat-val">${Number(summary.otherModels) || 0}</strong>
+    </div>
+    <div class="devices-stat">
+      <span class="devices-stat-label">${zh ? '数据更新时间' : 'Last updated'}</span>
+      <strong class="devices-stat-val">${escapeHtml(updatedDate)}</strong>
+    </div>
+  </div>
+
+  <div class="devices-search-wrap">
+    <label class="sr-only" for="device-search">${zh ? '搜索厂商、型号或 Android 版本' : 'Search maker, model or Android version'}</label>
+    <input id="device-search" class="device-search" type="search" placeholder="${zh ? '搜索厂商、型号、Android 版本或分辨率（如 Sony、MIBOX4、2160p）…' : 'Search maker, model, Android version or resolution (e.g. Sony, MIBOX4, 2160p)…'}" autocomplete="off">
+  </div>
+  <p id="devices-empty" class="devices-empty" hidden>${zh ? '没有找到匹配的设备型号。' : 'No matching device models found.'}</p>
+
+  <section>
+    <h2>${zh ? '官方实测设备' : 'Tested by us'}</h2>
+    <p>${zh
+      ? '以下设备由开发团队直接测试验证；手机端、App 与媒体格式兼容性请查看 <a href="/zh/compatibility">兼容性说明</a>。'
+      : 'Verified directly by the CastBay team. For phones, apps and media formats, see the <a href="/compatibility">compatibility guide</a>.'}</p>
+    <div class="devices-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>${zh ? '厂商 / 型号' : 'Maker / Model'}</th>
+            <th>Android</th>
+            <th>${zh ? '最高镜像规格' : 'Max mirroring'}</th>
+            <th>${zh ? '实测说明' : 'Notes'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${testedRows}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <h2>${zh ? '匿名统计聚合设备' : 'Community statistics (opt-in)'}</h2>
+    <p>${zh
+      ? `数据来自在“设置 → 通用”主动开启匿名统计的设备（保留最近 365 天）。为防止反推单个设备，样本少于 ${threshold} 台的型号会合并显示为“其他”。详见 <a href="/zh/privacy">隐私政策</a>。`
+      : `Aggregated from devices where anonymous usage statistics were turned on in Settings → General (365-day window). Models with fewer than ${threshold} installations are grouped under “Other” to protect privacy. See our <a href="/privacy">Privacy Policy</a>.`}</p>
+    <div class="devices-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>${zh ? '厂商 / 型号' : 'Maker / Model'}</th>
+            <th>${zh ? '装机数' : 'Installs'}</th>
+            <th>${zh ? '投屏成功率' : 'Success rate'}</th>
+            <th>${zh ? '最高镜像规格' : 'Max mirroring'}</th>
+            <th>${zh ? 'Android 版本' : 'Android'}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${modelRows}
+          ${otherRow}
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <script>
+  (function () {
+    var input = document.getElementById('device-search');
+    var empty = document.getElementById('devices-empty');
+    if (!input) return;
+    var rows = Array.prototype.slice.call(document.querySelectorAll('[data-device-row]'));
+    input.addEventListener('input', function () {
+      var q = input.value.trim().toLowerCase();
+      var visible = 0;
+      for (var i = 0; i < rows.length; i++) {
+        var text = rows[i].getAttribute('data-search') || '';
+        var match = !q || text.indexOf(q) !== -1;
+        rows[i].hidden = !match;
+        if (match) visible++;
+      }
+      if (empty) empty.hidden = visible > 0;
+    });
+  })();
+  </script>
+</main>`;
+}
+
 function renderVoicesHtml(lang) {
   const zh = lang === 'zh';
   const groups = [
@@ -484,6 +639,7 @@ function renderSitemap(latestAndroid, latestDesktop) {
     const dir = lang === 'en' ? 'src/pages/' : `src/pages/${lang}/`;
     const candidates = [`.md`, `.html`].map((ext) => dir + page + ext);
     if (page === 'voices') candidates.push('src/voices.mjs');
+    if (page === 'devices') candidates.push('src/device-stats.mjs', 'src/data/device-stats.fallback.json');
     if (page === 'changelog') candidates.push(`src/content/releases/${lang}`);
     const file = candidates.find((f) => existsSync(new URL(f, ROOT)));
     return file ? git('log', '-1', '--format=%cs', '--', file) : '';
@@ -535,12 +691,13 @@ async function main() {
     readFile(new URL('doc.html', TEMPLATES_DIR), 'utf8'),
   ]);
 
-  const [enReleases, zhReleases, enDesktop, zhDesktop, apks] = await Promise.all([
+  const [enReleases, zhReleases, enDesktop, zhDesktop, apks, deviceStats] = await Promise.all([
     loadReleases(RELEASES_DIR, 'en'),
     loadReleases(RELEASES_DIR, 'zh'),
     loadReleases(DESKTOP_DIR, 'en'),
     loadReleases(DESKTOP_DIR, 'zh'),
     releaseApks(),
+    loadDeviceStats(console),
   ]);
 
   const releasesByLang = { en: enReleases, zh: zhReleases };
@@ -667,6 +824,19 @@ async function main() {
           ? '映湾投屏用户的真实评价：Threads、X 与 ZNDS 上的推荐，以及 GitHub 上确认问题已修好的反馈。每条都链到原帖或原评论。'
           : 'Real words from CastBay users: recommendations on Threads, X and ZNDS, and confirmations on GitHub that a fix works. Every card links to the original post or comment.',
         body: renderVoicesHtml(lang),
+      }),
+    );
+
+    await writeDist(
+      `${prefix}devices.html`,
+      renderPage(pageTemplate, {
+        lang,
+        page: 'devices',
+        title: zh ? '支持设备列表 – 映湾投屏' : 'Supported devices – CastBay',
+        description: zh
+          ? '映湾投屏官方实测与匿名统计聚合的 Android TV、电视盒子和车机支持设备列表，支持按型号搜索。'
+          : 'Searchable list of Android TVs, TV boxes and car displays supported by CastBay, combining direct tests and opted-in anonymous usage statistics.',
+        body: renderDevicesHtml(lang, deviceStats),
       }),
     );
 

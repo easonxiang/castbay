@@ -5,7 +5,7 @@
 const GOOGLE_VERIFICATION_PATH = '/google4a41bd36656ece7a.html';
 const GOOGLE_VERIFICATION = 'google-site-verification: google4a41bd36656ece7a.html';
 const LEGACY_HOSTS = new Set(['castbay.weenas.com', 'castbay.yingwan.net']);
-const OPS_PATHS = new Set(['/api/stats', '/api/stats/delete', '/api/reports']);
+const OPS_PATHS = new Set(['/api/stats', '/api/stats/devices', '/api/stats/delete', '/api/reports']);
 
 export default {
   async fetch(request, env, ctx) {

@@ -1,0 +1,98 @@
+{
+  "summary": {
+    "updatedAt": "2026-12-28T00:00:00.000Z",
+    "minThreshold": 3,
+    "totalInstalls": 228,
+    "totalModels": 188,
+    "listedModels": 7,
+    "otherModels": 181
+  },
+  "models": [
+    {
+      "maker": "Sony",
+      "model": "BRAVIA 4K VH22",
+      "installs": 6,
+      "androidVersions": ["12"],
+      "maxMirror": "2160p",
+      "maxScreen": "2160p",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "Xiaomi",
+      "model": "MIBOX4",
+      "installs": 5,
+      "androidVersions": ["9"],
+      "maxMirror": null,
+      "maxScreen": "1080p",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "Google",
+      "model": "Google TV Streamer",
+      "installs": 4,
+      "androidVersions": ["14"],
+      "maxMirror": "2160p",
+      "maxScreen": "2160p",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "TCL",
+      "model": "Smart TV",
+      "installs": 4,
+      "androidVersions": ["11"],
+      "maxMirror": "1080p",
+      "maxScreen": "1080p",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "Google",
+      "model": "ADT-3",
+      "installs": 3,
+      "androidVersions": ["12"],
+      "maxMirror": "1080p",
+      "maxScreen": "1080p",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "TCL Multimedia",
+      "model": "ak30a5",
+      "installs": 3,
+      "androidVersions": ["11"],
+      "maxMirror": "1080p",
+      "maxScreen": "1080p",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    },
+    {
+      "maker": "Xiaomi",
+      "model": "MiTV-AFKR0",
+      "installs": 3,
+      "androidVersions": ["9"],
+      "maxMirror": "1080p",
+      "maxScreen": "1080p",
+      "castCount": 0,
+      "failCount": 0,
+      "successRate": null
+    }
+  ],
+  "other": {
+    "modelCount": 181,
+    "installs": 200,
+    "maxMirror": "2160p",
+    "maxScreen": "2160p",
+    "castCount": 0,
+    "failCount": 0,
+    "successRate": null
+  }
+}

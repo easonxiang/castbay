@@ -95,6 +95,8 @@ On Android, the combined statistics and automatic error-report control is in Set
 
 Never sent in the statistics request body: device or sender names, song or video titles, links, network or hardware addresses, Wi-Fi names, location, exact casting times, passwords or PINs. The request reaches Cloudflare, which can see its network address and uses it for rate limiting; the app's statistics row does not store that address. The service stores one row per installation and day in Cloudflare D1 and deletes rows older than 365 days. Turning statistics off clears the local ID and counts and requests deletion of the matching server rows.
 
+We may aggregate enabled statistics by device model (without installation IDs, device names, or any personal identifiers, and grouping models with fewer than 3 devices under "Other") to publish device compatibility information on our website.
+
 **CastBay for PC** has a separate **Send anonymous usage statistics** setting (off by default). When enabled, it sends a daily summary with a random installation ID, app version, operating system, screen class, available encoders, aggregate casting counts, failures, and settings. Turning it off clears the local ID and counts and requests deletion of the matching server rows. The server retains statistics for up to 365 days.
 
 | Sent | Example |
