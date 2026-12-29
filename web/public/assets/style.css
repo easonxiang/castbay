@@ -65,8 +65,8 @@ img { max-width: 100%; display: block; }
 }
 .top .wrap { display: flex; align-items: center; gap: 28px; height: 84px; }
 /* A single-language wordmark; its fonts aren't on every system. */
-.brand { display: flex; align-items: center; }
-.brand img { width: 250px; height: auto; }
+.brand { display: flex; align-items: center; flex: none; }
+.brand img { width: 250px; height: 60px; max-width: none; aspect-ratio: 250 / 60; }
 .nav { display: flex; gap: 22px; margin-left: auto; }
 .nav a { color: var(--text-2); font-size: 15px; white-space: nowrap; }
 .nav a:hover { color: var(--text); text-decoration: none; }
@@ -81,7 +81,7 @@ img { max-width: 100%; display: block; }
 /* Below this the mark, five links and the two buttons don't fit a line: the links fold into a
    menu under the three-line button, which opens them as a panel below the header. */
 .menu-btn { display: none; }
-@media (max-width: 920px) {
+@media (max-width: 1080px) {
   .nav { display: none; }
   .nav-cta { margin-left: auto; }
   .menu-btn {
@@ -106,7 +106,7 @@ img { max-width: 100%; display: block; }
 .lang {
   border: 1px solid var(--card-border); background: var(--card); color: var(--text);
   border-radius: 999px; padding: 6px 14px; font-size: 14px;
-  white-space: nowrap;
+  white-space: nowrap; flex: none;
 }
 .lang:hover { border-color: var(--accent); text-decoration: none; }
 
@@ -322,7 +322,7 @@ footer .links a.social-link { display: inline-flex; align-items: center; gap: 5p
 @media (max-width: 720px) {
   .top:not(.menu-open) .nav { display: none; }
   .top .wrap { gap: 12px; height: 72px; }
-  .brand img { width: 200px; height: auto; } /* leaves room for the language button on phones */
+  .brand img { width: 200px; height: 48px; } /* leaves room for the language button on phones */
   .theme { margin-left: auto; }
   .hero .wrap { padding-top: 72px; padding-bottom: 96px; }
   .hero::after { background: linear-gradient(0deg, var(--bg) 0%, rgba(var(--veil), 0.85) 60%, rgba(var(--veil), 0.7) 100%); }
