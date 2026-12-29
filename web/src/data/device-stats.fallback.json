@@ -1,6 +1,6 @@
 {
   "summary": {
-    "updatedAt": "2026-12-28T00:00:00.000Z",
+    "updatedAt": "2026-12-29T00:00:00.000Z",
     "minThreshold": 3,
     "totalInstalls": 228,
     "totalModels": 188,
@@ -14,21 +14,21 @@
       "installs": 6,
       "androidVersions": ["12"],
       "maxMirror": "2160p",
-      "maxScreen": "2160p",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
+      "maxScreen": "1080p",
+      "castCount": 118,
+      "failCount": 9,
+      "successRate": 92.9
     },
     {
       "maker": "Xiaomi",
       "model": "MIBOX4",
       "installs": 5,
       "androidVersions": ["9"],
-      "maxMirror": null,
+      "maxMirror": "1080p",
       "maxScreen": "1080p",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
+      "castCount": 12,
+      "failCount": 1,
+      "successRate": 92.3
     },
     {
       "maker": "Google",
@@ -36,54 +36,54 @@
       "installs": 4,
       "androidVersions": ["14"],
       "maxMirror": "2160p",
-      "maxScreen": "2160p",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
+      "maxScreen": "1080p",
+      "castCount": 97,
+      "failCount": 4,
+      "successRate": 96
     },
     {
       "maker": "TCL",
       "model": "Smart TV",
       "installs": 4,
-      "androidVersions": ["11"],
-      "maxMirror": "1080p",
+      "androidVersions": ["11", "14"],
+      "maxMirror": "2160p",
       "maxScreen": "1080p",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
-    },
-    {
-      "maker": "Google",
-      "model": "ADT-3",
-      "installs": 3,
-      "androidVersions": ["12"],
-      "maxMirror": "1080p",
-      "maxScreen": "1080p",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
-    },
-    {
-      "maker": "TCL Multimedia",
-      "model": "ak30a5",
-      "installs": 3,
-      "androidVersions": ["11"],
-      "maxMirror": "1080p",
-      "maxScreen": "1080p",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
+      "castCount": 58,
+      "failCount": 1,
+      "successRate": 98.3
     },
     {
       "maker": "Xiaomi",
       "model": "MiTV-AFKR0",
       "installs": 3,
+      "androidVersions": ["11", "14"],
+      "maxMirror": "2160p",
+      "maxScreen": "1080p",
+      "castCount": 221,
+      "failCount": 8,
+      "successRate": 96.5
+    },
+    {
+      "maker": "Google",
+      "model": "ADT-3",
+      "installs": 3,
+      "androidVersions": ["12", "13"],
+      "maxMirror": "1080p",
+      "maxScreen": "720p",
+      "castCount": 143,
+      "failCount": 27,
+      "successRate": 84.1
+    },
+    {
+      "maker": "TCL Multimedia",
+      "model": "ak30a5",
+      "installs": 3,
       "androidVersions": ["9"],
       "maxMirror": "1080p",
       "maxScreen": "1080p",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
+      "castCount": 47,
+      "failCount": 6,
+      "successRate": 88.7
     }
   ],
   "other": {
@@ -91,8 +91,8 @@
     "installs": 200,
     "maxMirror": "2160p",
     "maxScreen": "2160p",
-    "castCount": 0,
-    "failCount": 0,
-    "successRate": null
+    "castCount": 2479,
+    "failCount": 632,
+    "successRate": 79.7
   }
 }
