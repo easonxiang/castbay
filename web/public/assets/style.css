@@ -386,6 +386,7 @@ footer .links a.social-link { display: inline-flex; align-items: center; gap: 5p
   position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
   overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0;
 }
+.devices { max-width: var(--max); }
 .devices .lead { color: var(--text-2); margin: 0 0 22px; }
 .devices-summary {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
