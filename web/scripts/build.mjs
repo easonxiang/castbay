@@ -176,8 +176,8 @@ function renderPage(pageTemplate, { lang, page, title, description, extraHead = 
 
   const brandWordmark =
     lang === 'zh'
-      ? '<img class="wm-dark" src="/assets/wordmark-zh-dark@2x.png?v=4" srcset="/assets/wordmark-zh-dark@2x.png?v=4 2x, /assets/wordmark-zh-dark@3x.png?v=4 3x" alt="映湾投屏" width="250" height="64"><img class="wm-light" src="/assets/wordmark-zh-light@2x.png?v=4" srcset="/assets/wordmark-zh-light@2x.png?v=4 2x, /assets/wordmark-zh-light@3x.png?v=4 3x" alt="映湾投屏" width="250" height="64">'
-      : '<img class="wm-dark" src="/assets/wordmark-en-dark@2x.png?v=4" srcset="/assets/wordmark-en-dark@2x.png?v=4 2x, /assets/wordmark-en-dark@3x.png?v=4 3x" alt="CastBay" width="250" height="64"><img class="wm-light" src="/assets/wordmark-en-light@2x.png?v=4" srcset="/assets/wordmark-en-light@2x.png?v=4 2x, /assets/wordmark-en-light@3x.png?v=4 3x" alt="CastBay" width="250" height="64">';
+      ? '<img class="wm-dark" src="/assets/wordmark-zh-dark@2x.png?v=4" srcset="/assets/wordmark-zh-dark@2x.png?v=4 2x, /assets/wordmark-zh-dark@3x.png?v=4 3x" alt="映湾投屏" width="250" height="60"><img class="wm-light" src="/assets/wordmark-zh-light@2x.png?v=4" srcset="/assets/wordmark-zh-light@2x.png?v=4 2x, /assets/wordmark-zh-light@3x.png?v=4 3x" alt="映湾投屏" width="250" height="60">'
+      : '<img class="wm-dark" src="/assets/wordmark-en-dark@2x.png?v=4" srcset="/assets/wordmark-en-dark@2x.png?v=4 2x, /assets/wordmark-en-dark@3x.png?v=4 3x" alt="CastBay" width="250" height="60"><img class="wm-light" src="/assets/wordmark-en-light@2x.png?v=4" srcset="/assets/wordmark-en-light@2x.png?v=4 2x, /assets/wordmark-en-light@3x.png?v=4 3x" alt="CastBay" width="250" height="60">';
 
   return renderTemplate(pageTemplate, {
     htmlLang: s.htmlLang,
