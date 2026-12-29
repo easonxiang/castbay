@@ -2,11 +2,11 @@
   "summary": {
     "updatedAt": "2026-12-29T00:00:00.000Z",
     "minThreshold": 3,
-    "totalInstalls": 228,
-    "totalReports": 127,
-    "totalModels": 230,
-    "listedModels": 20,
-    "otherModels": 210
+    "totalInstalls": 223,
+    "totalReports": 108,
+    "totalModels": 216,
+    "listedModels": 16,
+    "otherModels": 200
   },
   "models": [
     {
@@ -56,7 +56,7 @@
       "model": "Google TV Streamer",
       "installs": 4,
       "reportCount": 5,
-      "deviceType": "tv",
+      "deviceType": "box",
       "protocols": [
         "AirPlay",
         "DLNA"
@@ -94,6 +94,30 @@
       "successRate": 98.3
     },
     {
+      "maker": "XGIMI",
+      "model": "XGIMI TV",
+      "installs": 3,
+      "reportCount": 4,
+      "deviceType": "tv",
+      "protocols": [
+        "AirPlay",
+        "DLNA"
+      ],
+      "androidVersions": [
+        "8.0.0",
+        "9",
+        "11",
+        "13"
+      ],
+      "maxMirror": "1080p",
+      "maxCodec": "H.265",
+      "maxScreen": "1080p",
+      "latestApp": "1.13.1",
+      "castCount": 24,
+      "failCount": 0,
+      "successRate": 100
+    },
+    {
       "maker": "Xiaomi",
       "model": "MiTV-AFKR0",
       "installs": 3,
@@ -119,7 +143,7 @@
       "model": "ADT-3",
       "installs": 3,
       "reportCount": 0,
-      "deviceType": "tv",
+      "deviceType": "box",
       "protocols": [
         "AirPlay",
         "DLNA"
@@ -156,29 +180,6 @@
       "castCount": 47,
       "failCount": 6,
       "successRate": 88.7
-    },
-    {
-      "maker": "XGIMI Technology Co.,Ltd",
-      "model": "XGIMI TV",
-      "installs": 3,
-      "reportCount": 0,
-      "deviceType": "tv",
-      "protocols": [
-        "AirPlay",
-        "DLNA"
-      ],
-      "androidVersions": [
-        "8.0.0",
-        "9",
-        "11"
-      ],
-      "maxMirror": "1080p",
-      "maxCodec": "H.264",
-      "maxScreen": "1080p",
-      "latestApp": "1.13.1",
-      "castCount": 24,
-      "failCount": 0,
-      "successRate": 100
     },
     {
       "maker": "BBK",
@@ -222,6 +223,26 @@
       "successRate": 100
     },
     {
+      "maker": "BYD",
+      "model": "DiLink5.0 For BYD AUTO",
+      "installs": 1,
+      "reportCount": 5,
+      "deviceType": "car",
+      "protocols": [
+        "AirPlay"
+      ],
+      "androidVersions": [
+        "12"
+      ],
+      "maxMirror": null,
+      "maxCodec": "H.265",
+      "maxScreen": "1440p",
+      "latestApp": "1.9.1-beta.1",
+      "castCount": 36,
+      "failCount": 0,
+      "successRate": 100
+    },
+    {
       "maker": "alps",
       "model": "TEST9278B",
       "installs": 1,
@@ -243,7 +264,7 @@
       "successRate": 100
     },
     {
-      "maker": "xiaomi",
+      "maker": "Xiaomi",
       "model": "MiTV4-ANSM0",
       "installs": 1,
       "reportCount": 3,
@@ -267,7 +288,7 @@
       "model": "orangepizero2w",
       "installs": 0,
       "reportCount": 7,
-      "deviceType": "tablet",
+      "deviceType": "tv",
       "protocols": [],
       "androidVersions": [
         "12"
@@ -276,24 +297,6 @@
       "maxCodec": "H.265",
       "maxScreen": "1080p",
       "latestApp": "1.8.7",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
-    },
-    {
-      "maker": "OnePlus",
-      "model": "OnePlus8Pro",
-      "installs": 0,
-      "reportCount": 7,
-      "deviceType": "tablet",
-      "protocols": [],
-      "androidVersions": [
-        "11"
-      ],
-      "maxMirror": null,
-      "maxCodec": "H.265",
-      "maxScreen": "smaller",
-      "latestApp": "1.8.11",
       "castCount": 0,
       "failCount": 0,
       "successRate": null
@@ -317,42 +320,6 @@
       "successRate": null
     },
     {
-      "maker": "BYD",
-      "model": "AUTO DiLink5.0 For BYD AUTO",
-      "installs": 0,
-      "reportCount": 5,
-      "deviceType": "car",
-      "protocols": [],
-      "androidVersions": [
-        "12"
-      ],
-      "maxMirror": null,
-      "maxCodec": "H.265",
-      "maxScreen": "1080p",
-      "latestApp": "1.9.1-beta.1",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
-    },
-    {
-      "maker": "motorola",
-      "model": "moto g24",
-      "installs": 0,
-      "reportCount": 4,
-      "deviceType": "tablet",
-      "protocols": [],
-      "androidVersions": [
-        "14"
-      ],
-      "maxMirror": null,
-      "maxCodec": "H.265",
-      "maxScreen": "720p",
-      "latestApp": "1.10.2",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
-    },
-    {
       "maker": "HONOR",
       "model": "JMS-W09",
       "installs": 0,
@@ -369,53 +336,18 @@
       "castCount": 0,
       "failCount": 0,
       "successRate": null
-    },
-    {
-      "maker": "nubia",
-      "model": "NX721J",
-      "installs": 0,
-      "reportCount": 3,
-      "deviceType": "tablet",
-      "protocols": [],
-      "androidVersions": [
-        "15"
-      ],
-      "maxMirror": null,
-      "maxCodec": "H.265",
-      "maxScreen": "1080p",
-      "latestApp": "1.9.0",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
-    },
-    {
-      "maker": "XGIMI",
-      "model": "Technology Co.,Ltd XGIMI TV",
-      "installs": 0,
-      "reportCount": 3,
-      "deviceType": "tv",
-      "protocols": [],
-      "androidVersions": [
-        "9"
-      ],
-      "maxMirror": null,
-      "maxCodec": "H.265",
-      "maxScreen": "1080p",
-      "latestApp": "1.10.2",
-      "castCount": 0,
-      "failCount": 0,
-      "successRate": null
     }
   ],
   "other": {
-    "modelCount": 210,
-    "installs": 191,
-    "reportCount": 56,
+    "modelCount": 200,
+    "installs": 185,
+    "reportCount": 50,
     "deviceTypes": [
-      "tablet",
       "tv",
+      "tablet",
       "other",
-      "car"
+      "car",
+      "box"
     ],
     "protocols": [
       "AirPlay",
@@ -425,8 +357,8 @@
     "maxCodec": "H.265",
     "maxScreen": "2160p",
     "latestApp": "1.16.1",
-    "castCount": 2057,
-    "failCount": 621,
-    "successRate": 76.8
+    "castCount": 1964,
+    "failCount": 617,
+    "successRate": 76.1
   }
 }

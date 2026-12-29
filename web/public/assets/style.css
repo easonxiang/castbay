@@ -411,11 +411,14 @@ footer .links a.social-link { display: inline-flex; align-items: center; gap: 5p
   border: 1px solid var(--card-border); color: var(--text-2);
 }
 .devices-table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin-top: 12px; max-width: 100%; }
-.devices-table-wrap table { display: table; width: 100%; min-width: 700px; }
+.devices-table-wrap table { display: table; width: 100%; }
 .devices-table-wrap thead { display: table-header-group; }
 .devices-table-wrap tbody { display: table-row-group; }
 .devices-table-wrap tr { display: table-row; }
-.devices-table-wrap th, .devices-table-wrap td { display: table-cell; white-space: nowrap; }
+.devices-table-wrap th { display: table-cell; white-space: nowrap; }
+.devices-table-wrap td { display: table-cell; white-space: normal; word-break: break-word; }
+.devices-table-wrap td:nth-child(n+2) { white-space: nowrap; }
+@media (max-width: 820px) { .devices-table-wrap table { min-width: 680px; } }
 .devices-other-row td { color: var(--text-2); font-style: italic; }
 .devices-optin {
   margin-top: 20px; padding: 16px 20px; border-radius: 12px;

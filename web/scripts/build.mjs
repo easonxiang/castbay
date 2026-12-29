@@ -386,8 +386,8 @@ function renderDevicesHtml(lang, stats) {
     return '—';
   };
   const deviceTypeLabels = zh
-    ? { tv: 'TV / 盒子', car: '车机', tablet: '平板', other: '其他' }
-    : { tv: 'TV / Box', car: 'Car', tablet: 'Tablet', other: 'Other' };
+    ? { tv: 'TV', box: '盒子', car: '车机', tablet: '平板', other: '其他' }
+    : { tv: 'TV', box: 'Box', car: 'Car', tablet: 'Tablet', other: 'Other' };
   const formatDeviceType = (dt) => escapeHtml(deviceTypeLabels[dt] || deviceTypeLabels.other);
   const formatOtherTypes = (types) => {
     if (!Array.isArray(types) || !types.length) return '—';
