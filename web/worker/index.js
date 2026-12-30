@@ -18,6 +18,9 @@ export default {
       url.hostname = 'castbay.app';
       return Response.redirect(url.toString(), 301);
     }
+    if (url.hostname === 'castbay.app' && (url.pathname === '/stats' || url.pathname === '/stats/')) {
+      return Response.redirect('https://castbay.app/devices', 301);
+    }
     if (url.pathname === '/latest.json' && (request.method === 'GET' || request.method === 'HEAD')) {
       if (request.method === 'GET' && env.CAST_OPS) {
         const checkReq = new Request('https://cast-ops.internal/internal/update-check', {

@@ -118,3 +118,12 @@ test('new host serves pages; legacy page paths redirect while API and latest.jso
     assert.equal(stats.headers.get('Location'), null);
   }
 });
+
+test('obsolete /stats page redirects permanently to /devices', async () => {
+  const env = { ASSETS: { fetch: async () => new Response('ok', { status: 200 }) } };
+  for (const path of ['/stats', '/stats/']) {
+    const res = await worker.fetch(new Request(`https://castbay.app${path}`), env, { waitUntil() {} });
+    assert.equal(res.status, 301);
+    assert.equal(res.headers.get('Location'), 'https://castbay.app/devices');
+  }
+});

@@ -145,7 +145,7 @@ castbay/
 ├── desktop/                # 映湾电脑端（Rust；Windows 和 Linux）
 ├── third_party/            # 固定版本的 UxPlay、libplist、ALAC 和 OpenSSL 子模块
 ├── tools/                  # sim、link-send、device-stats.mjs、build-openssl.sh、ci 等工具
-├── web/                    # 静态 HTML 官网，由 Cloudflare 构建和发布；统计：https://castbay.app/stats
+├── web/                    # 静态 HTML 官网，由 Cloudflare 构建和发布
 ├── fastlane/               # F-Droid 商店文案和更新日志
 ├── docs/                   # 设计文档和商店发布说明
 ├── branding/               # Logo 和字标源文件（SVG 和 PNG）

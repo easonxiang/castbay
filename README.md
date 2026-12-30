@@ -153,7 +153,7 @@ castbay/
 ├── third_party/            # Pinned UxPlay, libplist, ALAC and OpenSSL submodules
 ├── tools/                  # sim (drive the debug app over adb), link-send (test CastBay Link sender),
 │                           # device-stats.mjs (usage stats per model), build-openssl.sh, ci/
-├── web/                    # castbay.app (static HTML), built by Cloudflare; stats: https://castbay.app/stats
+├── web/                    # castbay.app (static HTML), built by Cloudflare
 ├── fastlane/               # F-Droid store texts and changelogs
 ├── docs/                   # Design notes and store recipes
 ├── branding/               # Logo and wordmark masters (SVG and PNG)
