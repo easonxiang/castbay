@@ -68,6 +68,28 @@ class SimulatorReceiver : BroadcastReceiver() {
             "crash" -> android.os.Handler(android.os.Looper.getMainLooper()).post {
                 throw IllegalStateException("Simulated crash (tools/sim crash)")
             }
+            // Built-in MdnsResponder unicast copy toggle (experiment for #584).
+            "mdns_unicast" -> {
+                val enabled = intent.getBooleanExtra("enabled", true)
+                com.weenas.castbay.service.MdnsResponder.setUnicastCopyEnabled(context, enabled)
+                Log.i(
+                    com.weenas.castbay.service.MdnsResponder.TAG,
+                    "Debug unicast copy set to $enabled via adb"
+                )
+            }
+            // Force built-in MdnsResponder instead of NsdManager (restart receiver to apply).
+            "own_mdns" -> {
+                val enabled = intent.getBooleanExtra("enabled", true)
+                context.applicationContext
+                    .getSharedPreferences("airplay_identity", Context.MODE_PRIVATE)
+                    .edit()
+                    .putBoolean("force_own_mdns", enabled)
+                    .apply()
+                Log.i(
+                    com.weenas.castbay.service.MdnsResponder.TAG,
+                    "Debug force_own_mdns set to $enabled via adb (restart receiver to apply)"
+                )
+            }
             else -> Log.w(SimulatedSender.TAG, "Unknown command: $cmd")
         }
     }

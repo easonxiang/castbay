@@ -210,6 +210,22 @@ private fun ColumnScope.ConnectionPage(settings: ReceiverSettings, viewModel: Ai
     ) { choice -> viewModel.updateSettings { it.copy(allowTakeover = choice == TAKEOVER_ALLOW) } }
     CardDivider()
     KnownDevicesSetting(viewModel)
+    if (BuildConfig.DEBUG) {
+        val context = LocalContext.current
+        var unicastCopy by remember {
+            mutableStateOf(com.weenas.castbay.service.MdnsResponder.isUnicastCopyEnabled(context))
+        }
+        CardDivider()
+        SwitchSetting("Debug: mDNS unicast copy", unicastCopy) { enabled ->
+            com.weenas.castbay.service.MdnsResponder.setUnicastCopyEnabled(context, enabled)
+            unicastCopy = enabled
+        }
+        Text(
+            "Also send a unicast copy to querier IP:5353 when the built-in mDNS responder answers.",
+            color = Color.Gray,
+            fontSize = 14.sp
+        )
+    }
 }
 
 /**

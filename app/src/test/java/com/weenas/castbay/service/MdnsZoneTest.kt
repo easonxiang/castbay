@@ -208,4 +208,29 @@ class MdnsZoneTest {
         assertTrue(response.size < 1500)
         assertEquals(1, records(response).count { it.type == MdnsZone.TYPE_PTR })
     }
+
+    @Test
+    fun `answerWithDetails reports QM and QU bits accurately`() {
+        fun queryWithClass(name: String, type: Int, qclass: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            out.write(byteArrayOf(0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0))
+            for (label in name.split('.')) {
+                out.write(label.length)
+                out.write(label.toByteArray())
+            }
+            out.write(0)
+            out.write(byteArrayOf((type shr 8).toByte(), type.toByte(), (qclass shr 8).toByte(), qclass.toByte()))
+            return out.toByteArray()
+        }
+
+        val qm = zone.answerWithDetails(queryWithClass("_airplay._tcp.local", MdnsZone.TYPE_PTR, 0x0001))!!
+        assertEquals(1, qm.matchedQuestions.size)
+        assertEquals(false, qm.matchedQuestions[0].unicastRequested)
+        assertEquals(MdnsZone.TYPE_PTR, qm.matchedQuestions[0].type)
+
+        val qu = zone.answerWithDetails(queryWithClass("_airplay._tcp.local", MdnsZone.TYPE_PTR, 0x8001))!!
+        assertEquals(1, qu.matchedQuestions.size)
+        assertEquals(true, qu.matchedQuestions[0].unicastRequested)
+        assertEquals(MdnsZone.TYPE_PTR, qu.matchedQuestions[0].type)
+    }
 }

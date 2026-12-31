@@ -2,6 +2,7 @@ package com.weenas.castbay.service
 
 import android.content.Context
 import android.net.wifi.WifiManager
+import com.weenas.castbay.BuildConfig
 import com.weenas.castbay.util.Diagnostics
 import com.weenas.castbay.util.Log
 import java.net.DatagramPacket
@@ -51,7 +52,7 @@ class MdnsResponder(context: Context) {
             zone = z
             thread = Thread({ listen(s, z) }, "CastBay-mDNS").apply { isDaemon = true; start() }
             Thread({ announce(s, z) }, "CastBay-mDNS-announce").apply { isDaemon = true; start() }
-            Log.i(TAG, "Announcing ${services.joinToString { it.fullName }} by itself (no NsdManager)")
+            Log.i(TAG, "Announcing ${services.joinToString { it.fullName }} by itself (no NsdManager, unicastCopy=${isUnicastCopyEnabled(appContext)})")
             Diagnostics.record("discovery", "Announcing by itself: ${services.joinToString { it.type }}")
             true
         } catch (error: Exception) {
@@ -96,18 +97,44 @@ class MdnsResponder(context: Context) {
             try {
                 val packet = DatagramPacket(buffer, buffer.size)
                 s.receive(packet)
-                val reply = z.answer(packet.data.copyOf(packet.length)) ?: continue
+                val details = z.answerWithDetails(packet.data.copyOf(packet.length)) ?: continue
                 // Many hosts ask at once; one answer per 100 ms is enough for all of them.
                 val now = System.nanoTime() / 1_000_000
                 if (now - lastReply < 100) continue
                 lastReply = now
-                send(s, reply)
+                send(s, details.response)
+                val querierIp = packet.address?.hostAddress ?: "unknown"
+                val querierPort = packet.port
+                val unicastCopy = isUnicastCopyEnabled(appContext)
+                val sendMode = if (unicastCopy && packet.address != null) {
+                    if (sendUnicast(s, details.response, packet.address, PORT)) {
+                        "multicast+unicast($querierIp:$PORT)"
+                    } else {
+                        "multicast+unicast_failed($querierIp:$PORT)"
+                    }
+                } else {
+                    "multicast"
+                }
+                val questionsSummary = details.matchedQuestions.joinToString(", ") { q ->
+                    val bit = if (q.unicastRequested) "QU" else "QM"
+                    "${MdnsZone.typeName(q.type)}(${q.name})[$bit]"
+                }
+                Log.i(TAG, "Query from $querierIp:$querierPort -> $questionsSummary | sent=$sendMode")
             } catch (error: Exception) {
                 if (socket !== s) return
                 Log.w(TAG, "mDNS receive: ${error.message}")
             }
         }
     }
+
+    /** Sends a unicast copy of [data] to [address]:[port] (debug experiment for #584). */
+    private fun sendUnicast(s: MulticastSocket, data: ByteArray, address: InetAddress, port: Int): Boolean =
+        runCatching {
+            s.send(DatagramPacket(data, data.size, address, port))
+            true
+        }.onFailure { error ->
+            Log.w(TAG, "Unicast reply to ${address.hostAddress}:$port failed: ${error.message}")
+        }.getOrDefault(false)
 
     /** Multicasts [data] on every interface that is up (usually one). */
     private fun send(s: MulticastSocket, data: ByteArray) {
@@ -131,9 +158,25 @@ class MdnsResponder(context: Context) {
         interfaces().flatMap { nic -> nic.inetAddresses.toList().filterIsInstance<Inet4Address>().filter { !it.isLinkLocalAddress } }
             .map { it.address }
 
-    private companion object {
+    companion object {
         const val TAG = "MdnsResponder"
-        const val PORT = 5353
+        private const val PORT = 5353
+        private const val PREFS_IDENTITY = "airplay_identity"
+        private const val KEY_UNICAST_COPY = "mdns_unicast_copy"
         val GROUP: InetAddress = InetAddress.getByName("224.0.0.251")
+
+        fun isUnicastCopyEnabled(context: Context): Boolean =
+            BuildConfig.DEBUG && context.applicationContext
+                .getSharedPreferences(PREFS_IDENTITY, Context.MODE_PRIVATE)
+                .getBoolean(KEY_UNICAST_COPY, false)
+
+        fun setUnicastCopyEnabled(context: Context, enabled: Boolean) {
+            if (!BuildConfig.DEBUG) return
+            context.applicationContext
+                .getSharedPreferences(PREFS_IDENTITY, Context.MODE_PRIVATE)
+                .edit()
+                .putBoolean(KEY_UNICAST_COPY, enabled)
+                .apply()
+        }
     }
 }

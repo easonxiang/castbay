@@ -38,13 +38,22 @@ class MdnsZone(
         return packet(records, emptyList())
     }
 
+    data class AnsweredQuery(val name: String, val type: Int, val unicastRequested: Boolean)
+
+    data class AnswerDetails(val response: ByteArray, val matchedQuestions: List<AnsweredQuery>)
+
     /** The answer to a query packet, or null when it asks nothing this receiver knows. */
-    fun answer(query: ByteArray): ByteArray? {
+    fun answer(query: ByteArray): ByteArray? = answerWithDetails(query)?.response
+
+    /** The answer to a query packet together with matched question metadata, or null when nothing matches. */
+    fun answerWithDetails(query: ByteArray): AnswerDetails? {
         val questions = parseQuestions(query) ?: return null
         val answers = linkedSetOf<Record>()
         val extra = linkedSetOf<Record>()
+        val matched = mutableListOf<AnsweredQuery>()
         for (q in questions) {
             val wanted = q.name.lowercase()
+            var questionMatched = false
             for (service in services) {
                 when {
                     wanted == "${service.type}.local".lowercase() && q.type in PTR_OR_ANY -> {
@@ -52,22 +61,34 @@ class MdnsZone(
                         extra += srv(service, TTL_RECORD)
                         extra += txt(service, TTL_RECORD)
                         extra += aRecords(TTL_HOST)
+                        questionMatched = true
                     }
                     wanted == service.fullName.lowercase() && q.type in SRV_TXT_ANY -> {
                         if (q.type == TYPE_SRV || q.type == TYPE_ANY) answers += srv(service, TTL_HOST)
                         if (q.type == TYPE_TXT || q.type == TYPE_ANY) answers += txt(service, TTL_RECORD)
                         extra += aRecords(TTL_HOST)
+                        questionMatched = true
                     }
                 }
             }
-            if (wanted == META_NAME && q.type in PTR_OR_ANY) {
+            if (wanted == META_NAME && q.type in PTR_OR_ANY && services.isNotEmpty()) {
                 for (service in services) answers += Record(META, TYPE_PTR, CLASS_IN, TTL_RECORD, name(service.type + ".local"))
+                questionMatched = true
             }
-            if (wanted == hostName.lowercase() && q.type in A_OR_ANY) answers += aRecords(TTL_HOST)
+            if (wanted == hostName.lowercase() && q.type in A_OR_ANY) {
+                val hostRecords = aRecords(TTL_HOST)
+                if (hostRecords.isNotEmpty()) {
+                    answers += hostRecords
+                    questionMatched = true
+                }
+            }
+            if (questionMatched) {
+                matched += AnsweredQuery(q.name, q.type, q.unicastRequested)
+            }
         }
         if (answers.isEmpty()) return null
         extra.removeAll(answers)
-        return packet(answers.toList(), extra.toList())
+        return AnswerDetails(packet(answers.toList(), extra.toList()), matched)
     }
 
     // ---- records
@@ -122,7 +143,7 @@ class MdnsZone(
         return out.toByteArray()
     }
 
-    private class Question(val name: String, val type: Int)
+    private class Question(val name: String, val type: Int, val unicastRequested: Boolean)
 
     private fun parseQuestions(data: ByteArray): List<Question>? {
         if (data.size < 12) return null
@@ -135,7 +156,9 @@ class MdnsZone(
         repeat(count) {
             val (qname, after) = readName(data, pos) ?: return null
             if (after + 4 > data.size) return null
-            questions += Question(qname, u16(data, after))
+            val qtype = u16(data, after)
+            val qclass = u16(data, after + 2)
+            questions += Question(qname, qtype, (qclass and QU_BIT) != 0)
             pos = after + 4
         }
         return questions
@@ -179,7 +202,17 @@ class MdnsZone(
         const val TYPE_SRV = 33
         const val TYPE_ANY = 255
         private const val CLASS_IN = 1
+        private const val QU_BIT = 0x8000
         private const val CACHE_FLUSH = 0x8000
+
+        fun typeName(type: Int): String = when (type) {
+            TYPE_A -> "A"
+            TYPE_PTR -> "PTR"
+            TYPE_TXT -> "TXT"
+            TYPE_SRV -> "SRV"
+            TYPE_ANY -> "ANY"
+            else -> "TYPE$type"
+        }
         /** Records about the host (A, SRV) live 2 minutes, the others 75 minutes, as the standard advises. */
         private const val TTL_HOST = 120
         const val TTL_RECORD = 4500
