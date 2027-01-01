@@ -84,4 +84,19 @@ export const voices = [
     avatar: 'https://github.com/sawino.png',
     context: '确认把 Fit（适应）作为默认画面模式正是他需要的，并表示会发帖推荐。',
   },
+  {
+    name: 'Stringers',
+    handle: 'Market Pulse',
+    platform: 'Media',
+    badge: 'Media',
+    badgeZh: '媒体',
+    date: '2026-12-29',
+    quote:
+      'On iPhone, tap "Screen Mirroring" in Control Center and the TV shows up; the cast buttons in Bilibili, iQiyi and NetEase Cloud Music recognize it too. For video, the TV pulls the stream itself, so you can lock your phone.',
+    quoteZh:
+      '在 iPhone 控制中心点一下「屏幕镜像」就能看到电视，哔哩哔哩、爱奇艺和网易云音乐里的投屏按钮也能识别。播视频时由电视端直接拉流，手机可以锁屏。',
+    url: 'https://stringers.io/en/news/github-weenas_castbay.html',
+    context: 'Market Pulse product analysis.',
+    contextZh: 'Market Pulse 市场动态产品分析。',
+  },
 ];
