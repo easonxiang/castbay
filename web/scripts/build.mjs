@@ -560,6 +560,7 @@ function renderVoicesHtml(lang) {
     { platform: 'X', heading: 'X' },
     { platform: 'ZNDS', heading: 'ZNDS · 智能电视网' },
     { platform: 'GitHub', heading: 'GitHub' },
+    { platform: 'Media', heading: zh ? '媒体报道' : 'Media coverage' },
   ];
   const dateStr = (iso) => formatDate(lang, new Date(`${iso}T00:00:00Z`));
   const viewOriginal = zh ? '查看原文 ↗' : 'View original ↗';
@@ -573,17 +574,21 @@ function renderVoicesHtml(lang) {
             ? `<img class="avatar" src="${escapeHtml(v.avatar)}" alt="" width="44" height="44" loading="lazy">`
             : `<span class="avatar avatar-initial" aria-hidden="true">${escapeHtml(v.name.trim().charAt(0))}</span>`;
           const handle = v.handle ? `<span class="voice-handle"> ${escapeHtml(v.handle)}</span>` : '';
+          const badgeText = zh ? (v.badgeZh || v.badge) : v.badge;
+          const badge = badgeText ? `<span class="voice-badge">${escapeHtml(badgeText)}</span>` : '';
           const meta = `${dateStr(v.date)}${v.device ? ` · ${escapeHtml(v.device)}` : ''}`;
-          const context = v.context ? `<p class="voice-context">${escapeHtml(v.context)}</p>` : '';
+          const quoteText = zh && v.quoteZh ? v.quoteZh : v.quote;
+          const contextText = zh && v.contextZh ? v.contextZh : v.context;
+          const context = contextText ? `<p class="voice-context">${escapeHtml(contextText)}</p>` : '';
           return `<article class="voice-card">
         <header>
           ${avatar}
           <div>
-            <div class="voice-name">${escapeHtml(v.name)}${handle}</div>
+            <div class="voice-name">${escapeHtml(v.name)}${handle}${badge}</div>
             <div class="voice-meta">${meta}</div>
           </div>
         </header>
-        <blockquote>${escapeHtml(v.quote)}</blockquote>
+        <blockquote>${escapeHtml(quoteText)}</blockquote>
         ${context}
         <p class="voice-source"><a href="${escapeHtml(v.url)}">${viewOriginal}</a></p>
       </article>`;
