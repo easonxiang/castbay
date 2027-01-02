@@ -50,9 +50,14 @@ class VideoRenderer(
 
     /** Latest parameter-set buffer (SPS/PPS, or VPS/SPS/PPS for HEVC). */
     private var codecConfig: ByteArray? = null
+    private var lastKeyFrame: Frame? = null
     private var awaitingKeyFrame = true
-    /** The decoder would not start with the low-latency settings, so they are left out. */
+    /** The decoder would not start (or produced no output) with the low-latency settings, so they are left out. */
     private var lowLatencyRefused = false
+    private var codecLowLatency = false
+    private var outputFormatSeen = false
+    private var keyFrameFed = false
+    private var noOutputWatchdog: Runnable? = null
     private val pendingFrames = ArrayDeque<Frame>()
     private val freeInputs = ArrayDeque<Int>()
     private var droppedFrames = 0L
@@ -116,6 +121,7 @@ class VideoRenderer(
         synchronized(lock) {
             if (this.width == width && this.height == height && mimeType == requestedMime) return
             releaseCodecLocked()
+            lastKeyFrame = null
             if (mimeType != requestedMime) codecConfig = null
             this.width = width
             this.height = height
@@ -270,6 +276,7 @@ class VideoRenderer(
             width = 0
             height = 0
             codecConfig = null
+            lastKeyFrame = null
             pendingFrames.clear()
             awaitingKeyFrame = true
             if (droppedFrames > 0) Log.i(TAG, "Session ended, $droppedFrames video frames dropped")
@@ -310,6 +317,13 @@ class VideoRenderer(
                 input.clear()
                 input.put(frame.data)
                 decoder.queueInputBuffer(index, 0, frame.data.size, frame.presentationTimeUs, frame.flags)
+                if (frame.isKeyFrame) {
+                    lastKeyFrame = frame
+                    if (codecLowLatency && !keyFrameFed && !outputFormatSeen && renderedFrames == 0L) {
+                        keyFrameFed = true
+                        scheduleNoOutputWatchdogLocked(decoder)
+                    }
+                }
             } catch (error: IllegalStateException) {
                 Log.e(TAG, "Video decoder rejected input", error)
                 restartCodecLocked()
@@ -334,6 +348,9 @@ class VideoRenderer(
                 decoder.setCallback(DecoderCallback(decoder), handler)
                 decoder.configure(decoderFormat(decoder, lowLatency), target, null, 0)
                 codec = decoder
+                codecLowLatency = lowLatency
+                outputFormatSeen = false
+                keyFrameFed = false
                 renderedFrames = 0
                 decoder.start()
                 applyScalingMode(decoder, "decoder_start")
@@ -369,14 +386,18 @@ class VideoRenderer(
         // Real-time priority: decode frames as they come rather than at a relaxed pace.
         format.setInteger(MediaFormat.KEY_PRIORITY, 0)
         // Ask the hardware decoder to clock up for 60 fps+ live mirroring instead of staying in
-        // a power-saving 30 fps operating point (observed on MediaTek OMX decoders).
+        // a power-saving 30 fps operating point (observed on MediaTek OMX decoders), capped by the
+        // decoder's advertised rate for this resolution so 4K60 decoders are not asked for 120 Hz.
+        val capabilities = runCatching { decoder.codecInfo.getCapabilitiesForType(mimeType) }.getOrNull()
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-            format.setInteger(MediaFormat.KEY_OPERATING_RATE, OPERATING_RATE_HZ)
+            val operatingRate = resolveOperatingRateHz(width, height) { w, h ->
+                capabilities?.videoCapabilities?.getSupportedFrameRatesFor(w, h)?.upper
+            }
+            format.setInteger(MediaFormat.KEY_OPERATING_RATE, operatingRate)
         }
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             val supported = runCatching {
-                decoder.codecInfo.getCapabilitiesForType(mimeType)
-                    .isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency)
+                capabilities?.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency) == true
             }.getOrDefault(false)
             Log.i(TAG, "${decoder.name} low-latency mode ${if (supported) "supported" else "not advertised"}")
             format.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
@@ -394,7 +415,49 @@ class VideoRenderer(
         placeholder = null
     }
 
+    private fun scheduleNoOutputWatchdogLocked(owner: MediaCodec) {
+        cancelNoOutputWatchdogLocked()
+        val task = Runnable {
+            synchronized(lock) {
+                if (!shouldTriggerNoOutputFallback(
+                        isCurrentCodec = codec === owner,
+                        codecLowLatency = codecLowLatency,
+                        lowLatencyRefused = lowLatencyRefused,
+                        keyFrameFed = keyFrameFed,
+                        outputFormatSeen = outputFormatSeen,
+                        renderedFrames = renderedFrames
+                    )
+                ) {
+                    return@synchronized
+                }
+                noOutputWatchdog = null
+                val name = runCatching { owner.name }.getOrDefault(mimeType)
+                Log.w(TAG, "$name produced no output after $NO_OUTPUT_WATCHDOG_MS ms with low-latency settings, restarting without them")
+                Diagnostics.record("video", "$name produced no output after $NO_OUTPUT_WATCHDOG_MS ms with low-latency settings, restarted without them")
+                lowLatencyRefused = true
+                val replayKeyFrame = lastKeyFrame
+                lastKeyFrame = null
+                restartCodecLocked()
+                if (codec != null && replayKeyFrame != null) {
+                    awaitingKeyFrame = false
+                    enqueueLocked(replayKeyFrame)
+                }
+            }
+        }
+        noOutputWatchdog = task
+        handler.postDelayed(task, NO_OUTPUT_WATCHDOG_MS)
+    }
+
+    private fun cancelNoOutputWatchdogLocked() {
+        noOutputWatchdog?.let { handler.removeCallbacks(it) }
+        noOutputWatchdog = null
+    }
+
     private fun releaseCodecLocked() {
+        cancelNoOutputWatchdogLocked()
+        codecLowLatency = false
+        outputFormatSeen = false
+        keyFrameFed = false
         freeInputs.clear()
         arrivals.clear()
         // Frames buffered before any decoder existed are still decodable by the next one.
@@ -433,7 +496,12 @@ class VideoRenderer(
                     // Mirroring is live: show every decoded frame immediately.
                     mc.releaseOutputBuffer(index, info.size > 0)
                     arrivals.remove(info.presentationTimeUs)?.let { recordDecodeLatency(it) }
-                    if (info.size > 0 && renderedFrames++ == 0L) Log.i(TAG, "First video frame rendered")
+                    if (info.size > 0) {
+                        outputFormatSeen = true
+                        cancelNoOutputWatchdogLocked()
+                        lastKeyFrame = null
+                        if (renderedFrames++ == 0L) Log.i(TAG, "First video frame rendered")
+                    }
                 } catch (error: IllegalStateException) {
                     Log.w(TAG, "Could not release output buffer", error)
                 }
@@ -443,6 +511,9 @@ class VideoRenderer(
         override fun onOutputFormatChanged(mc: MediaCodec, format: MediaFormat) {
             val requestedSize = synchronized(lock) {
                 if (codec !== owner) return
+                outputFormatSeen = true
+                cancelNoOutputWatchdogLocked()
+                lastKeyFrame = null
                 // The platform may reset scaling after output-buffer/format changes. This is
                 // especially important when mirroring switches between portrait and landscape.
                 applyScalingMode(mc, "output_format_changed")
@@ -558,6 +629,39 @@ class VideoRenderer(
         const val MAX_PENDING_FRAMES = 120
         /** Minimum operating rate (Hz) requested from hardware decoders to prevent 30 fps throttling. */
         const val OPERATING_RATE_HZ = 120
+        const val MIN_OPERATING_RATE_HZ = 30
+        const val CONSERVATIVE_OPERATING_RATE_HZ = 60
+        /** Timeout after feeding a key frame in low-latency mode before falling back to plain format. */
+        const val NO_OUTPUT_WATCHDOG_MS = 2500L
+
+        internal fun resolveOperatingRateHz(
+            width: Int,
+            height: Int,
+            targetHz: Int = OPERATING_RATE_HZ,
+            supportedUpperFps: (Int, Int) -> Double?
+        ): Int {
+            if (width <= 0 || height <= 0) return CONSERVATIVE_OPERATING_RATE_HZ
+            val upper = runCatching {
+                supportedUpperFps(width, height)?.toInt()
+            }.getOrNull() ?: return CONSERVATIVE_OPERATING_RATE_HZ
+            if (upper <= 0) return CONSERVATIVE_OPERATING_RATE_HZ
+            return minOf(targetHz, upper).coerceAtLeast(MIN_OPERATING_RATE_HZ)
+        }
+
+        internal fun shouldTriggerNoOutputFallback(
+            isCurrentCodec: Boolean,
+            codecLowLatency: Boolean,
+            lowLatencyRefused: Boolean,
+            keyFrameFed: Boolean,
+            outputFormatSeen: Boolean,
+            renderedFrames: Long
+        ): Boolean =
+            isCurrentCodec &&
+                codecLowLatency &&
+                !lowLatencyRefused &&
+                keyFrameFed &&
+                !outputFormatSeen &&
+                renderedFrames == 0L
         /** Bound per-session diagnostic memory while retaining enough samples for percentiles. */
         const val MAX_FRAME_TIMING_SAMPLES = 10_000
         // MediaFormat.KEY_CROP_* are only public from API 33.
