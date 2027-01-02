@@ -510,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "castbay-desktop"
-version = "0.1.8"
+version = "0.1.9"
 dependencies = [
  "castbay-capture",
  "castbay-link",
