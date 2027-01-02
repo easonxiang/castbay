@@ -1,0 +1,2 @@
+• Cap decoder operating rate to each resolution's supported frame rate and fall back to standard decoding if no output arrives within 2.5 s (Refs #597)
+• Updated Japanese translations
