@@ -433,6 +433,38 @@ pub fn run(options: Options, on_status: OnStatus, code: Box<dyn FnMut(&str) -> O
     }
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum FirstFrame {
+    Size(u32, u32),
+    Failed(String),
+    Ended,
+}
+
+fn wait_for_first_frame(
+    result: &Mutex<Option<FirstFrame>>,
+    max_size: (u32, u32),
+    stop: &AtomicBool,
+    timeout: Duration,
+) -> Result<(u32, u32), Failure> {
+    let waited = Instant::now();
+    loop {
+        if let Some(outcome) = result.lock().unwrap().clone() {
+            return match outcome {
+                FirstFrame::Size(w, h) => Ok(fit_size(w, h, max_size.0, max_size.1)),
+                FirstFrame::Failed(err) => Err(Failure::new("capture", err)),
+                FirstFrame::Ended => Err(Failure::new("no_picture", "no picture from the screen (is it locked, or the window gone?)")),
+            };
+        }
+        if stop.load(Ordering::SeqCst) {
+            return Err(Failure::new("stopped", "stopped"));
+        }
+        if waited.elapsed() > timeout {
+            return Err(Failure::new("no_picture", "no picture from the screen (is it locked, or the window gone?)"));
+        }
+        std::thread::sleep(Duration::from_millis(50));
+    }
+}
+
 fn setup_and_run(options: Options, on_status: OnStatus, code: Box<dyn FnMut(&str) -> Option<String> + Send>, stop: Arc<AtomicBool>, switch: Arc<Mutex<Option<Target>>>, done: std::sync::mpsc::Sender<Result<Report, Failure>>) -> Result<(), Failure> {
     let Options { addr, receiver_id, name, password, target, fps, bitrate_bps, codec, video_format, audio, max_size, data_dir, max_duration } = options;
     castbay_capture::set_data_dir(&data_dir);
@@ -440,29 +472,27 @@ fn setup_and_run(options: Options, on_status: OnStatus, code: Box<dyn FnMut(&str
     let runtime = tokio::runtime::Runtime::new().map_err(|e| Failure::new("other", e.to_string()))?;
 
     // The first picture fixes the size, so the offer waits for it.
-    let first = Arc::new(Mutex::new(None::<(u32, u32)>));
+    let first = Arc::new(Mutex::new(None::<FirstFrame>));
     {
         let (first, target) = (first.clone(), target.clone());
         std::thread::spawn(move || {
-            let _ = castbay_capture::run(&target, || false, move |frame| {
-                *first.lock().unwrap() = Some((frame.width & !1, frame.height & !1));
-                false
+            let outcome = castbay_capture::run(&target, || false, {
+                let first = first.clone();
+                move |frame| {
+                    *first.lock().unwrap() = Some(FirstFrame::Size(frame.width & !1, frame.height & !1));
+                    false
+                }
             });
+            let mut slot = first.lock().unwrap();
+            if slot.is_none() {
+                *slot = Some(match outcome {
+                    Ok(_) => FirstFrame::Ended,
+                    Err(e) => FirstFrame::Failed(e.to_string()),
+                });
+            }
         });
     }
-    let waited = Instant::now();
-    let (width, height) = loop {
-        if let Some((w, h)) = *first.lock().unwrap() {
-            break fit_size(w, h, max_size.0, max_size.1);
-        }
-        if stop.load(Ordering::SeqCst) {
-            return Err(Failure::new("stopped", "stopped"));
-        }
-        if waited.elapsed() > Duration::from_secs(10) {
-            return Err(Failure::new("no_picture", "no picture from the screen (is it locked, or the window gone?)"));
-        }
-        std::thread::sleep(Duration::from_millis(50));
-    };
+    let (width, height) = wait_for_first_frame(&first, max_size, &stop, Duration::from_secs(10))?;
 
     let identity = castbay_link::Identity::load_or_create(&data_dir).map_err(Failure::from)?;
     let mut pins = castbay_link::Pins::load(&data_dir);
@@ -881,5 +911,40 @@ mod tests {
         for other in ["nvenc", "x264", "", "qsv"] {
             assert!(!key_due(other, Some(Duration::from_secs(60))), "{other}");
         }
+    }
+
+    #[test]
+    fn first_frame_probe_propagates_capture_error_immediately() {
+        let slot = Mutex::new(Some(FirstFrame::Failed("capture failed: border config unsupported".into())));
+        let stop = AtomicBool::new(false);
+        let started = Instant::now();
+        let err = wait_for_first_frame(&slot, (1920, 1080), &stop, Duration::from_secs(10)).unwrap_err();
+        assert_eq!(err.code, "capture");
+        assert!(err.detail.contains("border config unsupported"), "unexpected detail: {}", err.detail);
+        assert!(started.elapsed() < Duration::from_secs(1));
+    }
+
+    #[test]
+    fn first_frame_probe_reports_no_picture_when_ended_without_frame() {
+        let slot = Mutex::new(Some(FirstFrame::Ended));
+        let stop = AtomicBool::new(false);
+        let err = wait_for_first_frame(&slot, (1920, 1080), &stop, Duration::from_secs(10)).unwrap_err();
+        assert_eq!(err.code, "no_picture");
+    }
+
+    #[test]
+    fn first_frame_probe_reports_no_picture_on_timeout() {
+        let slot = Mutex::new(None);
+        let stop = AtomicBool::new(false);
+        let err = wait_for_first_frame(&slot, (1920, 1080), &stop, Duration::from_millis(20)).unwrap_err();
+        assert_eq!(err.code, "no_picture");
+    }
+
+    #[test]
+    fn first_frame_probe_returns_fitted_size() {
+        let slot = Mutex::new(Some(FirstFrame::Size(3840, 2160)));
+        let stop = AtomicBool::new(false);
+        let size = wait_for_first_frame(&slot, (1920, 1080), &stop, Duration::from_secs(10)).unwrap();
+        assert_eq!(size, (1920, 1080));
     }
 }

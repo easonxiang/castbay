@@ -27,16 +27,16 @@ struct Flags {
 }
 
 struct Handler {
-    flags: Flags,
+    flags: Arc<std::sync::Mutex<Flags>>,
 }
 
 impl GraphicsCaptureApiHandler for Handler {
-    type Flags = Arc<std::sync::Mutex<Option<Flags>>>;
+    // Keep flags behind Arc<Mutex<Flags>> so a BorderConfigUnsupported retry can reuse them.
+    type Flags = Arc<std::sync::Mutex<Flags>>;
     type Error = Box<dyn std::error::Error + Send + Sync>;
 
     fn new(ctx: Context<Self::Flags>) -> Result<Self, Self::Error> {
-        let flags = ctx.flags.lock().unwrap().take().ok_or("capture flags missing")?;
-        Ok(Handler { flags })
+        Ok(Handler { flags: ctx.flags })
     }
 
     fn on_frame_arrived(
@@ -49,23 +49,26 @@ impl GraphicsCaptureApiHandler for Handler {
         let mut buffer = frame.buffer()?;
         let stride = buffer.row_pitch() as usize;
         let data = buffer.as_raw_buffer();
-        let keep_going = (self.flags.callback)(Frame {
+        let mut flags = self.flags.lock().unwrap();
+        let timestamp = flags.started.elapsed();
+        let keep_going = (flags.callback)(Frame {
             width,
             height,
             stride,
             data,
-            timestamp: self.flags.started.elapsed(),
+            timestamp,
         });
         if !keep_going {
-            self.flags.done.store(true, Ordering::SeqCst);
+            flags.done.store(true, Ordering::SeqCst);
             control.stop();
         }
         Ok(())
     }
 
     fn on_closed(&mut self) -> Result<(), Self::Error> {
-        self.flags.closed.store(true, Ordering::SeqCst);
-        self.flags.done.store(true, Ordering::SeqCst);
+        let flags = self.flags.lock().unwrap();
+        flags.closed.store(true, Ordering::SeqCst);
+        flags.done.store(true, Ordering::SeqCst);
         Ok(())
     }
 }
@@ -80,26 +83,45 @@ pub fn run(
 ) -> Result<Ended, Error> {
     let closed = Arc::new(AtomicBool::new(false));
     let done = Arc::new(AtomicBool::new(false));
-    let flags = Arc::new(std::sync::Mutex::new(Some(Flags {
+    let flags = Arc::new(std::sync::Mutex::new(Flags {
         callback: Box::new(on_frame),
         started: Instant::now(),
         closed: closed.clone(),
         done: done.clone(),
-    })));
+    }));
+
+    let is_border_unsupported = |e: &windows_capture::capture::GraphicsCaptureApiError<
+        Box<dyn std::error::Error + Send + Sync>,
+    >| {
+        matches!(
+            e,
+            windows_capture::capture::GraphicsCaptureApiError::GraphicsCaptureApiError(
+                windows_capture::graphics_capture_api::Error::BorderConfigUnsupported
+            )
+        )
+    };
 
     macro_rules! start {
         ($item:expr) => {{
-            let settings = Settings::new(
-                $item,
-                CursorCaptureSettings::WithCursor,
+            crate::start_with_border_fallback(
                 DrawBorderSettings::WithoutBorder,
-                SecondaryWindowSettings::Default,
-                MinimumUpdateIntervalSettings::Default,
-                DirtyRegionSettings::Default,
-                ColorFormat::Bgra8,
-                flags,
-            );
-            Handler::start_free_threaded(settings).map_err(|e| Error::Platform(e.to_string()))?
+                DrawBorderSettings::Default,
+                |border| {
+                    let settings = Settings::new(
+                        $item,
+                        CursorCaptureSettings::WithCursor,
+                        border,
+                        SecondaryWindowSettings::Default,
+                        MinimumUpdateIntervalSettings::Default,
+                        DirtyRegionSettings::Default,
+                        ColorFormat::Bgra8,
+                        flags.clone(),
+                    );
+                    Handler::start_free_threaded(settings)
+                },
+                is_border_unsupported,
+            )
+            .map_err(|e| Error::Platform(e.to_string()))?
         }};
     }
 

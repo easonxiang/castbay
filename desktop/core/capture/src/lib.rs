@@ -64,6 +64,25 @@ pub enum Ended {
     SourceClosed,
 }
 
+/// Retries `start` with `fallback` only when `is_border_unsupported` says the OS does not
+/// support configuring the capture border (Windows 10 before build 20348). Other errors are
+/// returned unchanged.
+#[cfg(any(windows, test))]
+pub(crate) fn start_with_border_fallback<T, E, B>(
+    preferred: B,
+    fallback: B,
+    mut start: impl FnMut(B) -> Result<T, E>,
+    is_border_unsupported: impl Fn(&E) -> bool,
+) -> Result<T, E>
+where
+    B: Copy,
+{
+    match start(preferred) {
+        Err(e) if is_border_unsupported(&e) => start(fallback),
+        other => other,
+    }
+}
+
 /// Captures `target` until `on_frame` returns false, `stop` says so, or the source closes; frames
 /// are only valid inside the callback. The same call on every platform. (Both look at `stop`
 /// while no picture arrives too: a window that shows nothing new can be left, and the screen
@@ -139,5 +158,92 @@ pub fn window_titles() -> Result<Vec<String>, Error> {
     #[cfg(not(windows))]
     {
         Ok(Vec::new())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Debug, Clone, Copy, PartialEq, Eq)]
+    enum FakeBorder {
+        WithoutBorder,
+        Default,
+    }
+
+    #[derive(Debug, PartialEq, Eq)]
+    enum FakeErr {
+        BorderUnsupported,
+        Other(&'static str),
+    }
+
+    #[test]
+    fn border_unsupported_retries_with_default_border() {
+        let mut attempts = Vec::new();
+        let res = start_with_border_fallback(
+            FakeBorder::WithoutBorder,
+            FakeBorder::Default,
+            |border| {
+                attempts.push(border);
+                match border {
+                    FakeBorder::WithoutBorder => Err(FakeErr::BorderUnsupported),
+                    FakeBorder::Default => Ok("started"),
+                }
+            },
+            |e| matches!(e, FakeErr::BorderUnsupported),
+        );
+        assert_eq!(res, Ok("started"));
+        assert_eq!(attempts, vec![FakeBorder::WithoutBorder, FakeBorder::Default]);
+    }
+
+    #[test]
+    fn other_errors_do_not_retry_border_fallback() {
+        let mut attempts = Vec::new();
+        let res = start_with_border_fallback(
+            FakeBorder::WithoutBorder,
+            FakeBorder::Default,
+            |border| {
+                attempts.push(border);
+                Err::<&str, _>(FakeErr::Other("access denied"))
+            },
+            |e| matches!(e, FakeErr::BorderUnsupported),
+        );
+        assert_eq!(res, Err(FakeErr::Other("access denied")));
+        assert_eq!(attempts, vec![FakeBorder::WithoutBorder]);
+    }
+
+    #[test]
+    fn border_fallback_error_is_returned_without_further_retries() {
+        let mut attempts = Vec::new();
+        let res: Result<&str, FakeErr> = start_with_border_fallback(
+            FakeBorder::WithoutBorder,
+            FakeBorder::Default,
+            |border| {
+                attempts.push(border);
+                match border {
+                    FakeBorder::WithoutBorder => Err(FakeErr::BorderUnsupported),
+                    FakeBorder::Default => Err(FakeErr::Other("device lost")),
+                }
+            },
+            |e| matches!(e, FakeErr::BorderUnsupported),
+        );
+        assert_eq!(res, Err(FakeErr::Other("device lost")));
+        assert_eq!(attempts, vec![FakeBorder::WithoutBorder, FakeBorder::Default]);
+    }
+
+    #[test]
+    fn preferred_border_success_does_not_retry() {
+        let mut attempts = Vec::new();
+        let res = start_with_border_fallback(
+            FakeBorder::WithoutBorder,
+            FakeBorder::Default,
+            |border| {
+                attempts.push(border);
+                Ok::<_, FakeErr>("started")
+            },
+            |e| matches!(e, FakeErr::BorderUnsupported),
+        );
+        assert_eq!(res, Ok("started"));
+        assert_eq!(attempts, vec![FakeBorder::WithoutBorder]);
     }
 }
